@@ -1,7 +1,7 @@
 ---
 type: guide
 status: current
-date: "2026-11-24"
+date: "2026-12-01"
 title: "Self-hosted quickstart: run OmniNode on one machine"
 topics: [getting-started, self-hosting, quickstart, delegation, install, docker]
 refs:
@@ -30,8 +30,10 @@ There are two paths on one machine. Start with the first.
 | Time | A few minutes plus the model setup | Several minutes for the first image build and boot |
 | Use it to | Hand work to your own model and see what it cost | See the event flow and the projections described in [How OmniNode works](how-omninode-works.md) |
 
-State of this page: path 1 was re-run on 2026-11-24 against `omnibase-core 0.47.78`,
-`omnibase-infra 0.38.83` and `omnimarket 0.4.326`. Path 2 was last checked, from source only,
+State of this page: path 1 was re-run on 2026-12-01 (install, `onex local init`, the refusal,
+`onex delegate`, `onex metering`, `onex dashboard`, `onex setup`; the `### ANSWER` rule, `onex secret
+set` and the plugin install were last run on 2026-11-24) against `omnibase-core 0.47.83`,
+`omnibase-infra 0.38.90` and `omnimarket 0.4.332`. Path 2 was last checked, from source only,
 on 2026-11-06 against `omnibase-infra 0.38.76`. The section
 [How this was checked](#how-this-was-checked) says which commands were run and which were only
 read in source.
@@ -39,7 +41,7 @@ read in source.
 ## The path at a glance
 
 Two diagrams follow, one per path, from the first command to the first delegation. Green boxes
-are commands that were run for this page on 2026-11-24. Dashed grey boxes were not run for this
+are commands that were run for this page on 2026-12-01 or 2026-11-24. Dashed grey boxes were not run for this
 page: they were read in the source or in the tool's help. The section
 [How this was checked](#how-this-was-checked) gives the detail for each.
 
@@ -103,8 +105,9 @@ uv tool install --python 3.12 --with 'omnibase-infra>=0.38.67' --with 'omnimarke
 onex --version
 ```
 
-The second command prints `onex version 0.47.78` or newer. On 2026-11-24 the install line above
-resolved to `omnibase-core 0.47.78`, `omnibase-infra 0.38.83` and `omnimarket 0.4.326`. Keep `--python 3.12` as written. On an
+The second command prints `onex version 0.47.82.dev6+g6b3bad5d` on 2026-12-01 (a development
+build string that sorts after 0.47.82); a later release prints its own number. The install line above
+resolved that day to `omnibase-core 0.47.83`, `omnibase-infra 0.38.90` and `omnimarket 0.4.332`. Keep `--python 3.12` as written. On an
 Intel Mac follow the from-source steps in [Supported platforms](supported-platforms.md#intel-macos-build-from-source) first.
 
 **2. Give the machine its identity, once.**
@@ -194,7 +197,7 @@ trust the metering page. `onex metering --json` prints the same figures as one J
 on a provider key was not run for this page.
 
 `onex dashboard` serves a local page on a loopback address only. It stays in the foreground and
-prints one line, `onex dashboard: http://127.0.0.1:<port>/`, with the port chosen at each start.
+prints one line that starts `onex dashboard: http://127.0.0.1:<port>/ is serving and needs this start's token`, with the port chosen at each start.
 **That printed address carries no token, and a request to it without the token is answered
 `401` with `token_required`.** Get the working address from a second terminal with
 `onex dashboard open`, which opens the page in your browser with this start's token in the
@@ -269,7 +272,7 @@ describes this profile next to the larger operator stack and its limits.
   developer): onex setup`, and `onex dashboard status` says to run `onex setup --action repair
   --component dashboard` when no dashboard is running. `setup` is not in the command list
   that `onex --help` prints, and `onex setup` ends with `Error: No such command 'setup'` and exit
-  code 2, both on 0.47.78. Use `onex local init` (step 2) for first-time setup and
+  code 2, both on 0.47.83. Use `onex local init` (step 2) for first-time setup and
   `onex dashboard start` (step 5) for the dashboard.
 - **The hosted service is not open.** Accounts are granted from a waitlist and nothing above
   needs one. See [Connecting to the cloud](connecting-to-the-cloud.md).
@@ -290,12 +293,13 @@ describes this profile next to the larger operator stack and its limits.
 
 ## How this was checked
 
-Path 1 was re-run on 2026-11-24 on a Linux machine, as a user with an empty home directory and no
-`ONEX_*` variables set, from the install line in step 1.
+Path 1 was re-run on 2026-12-01 on a Linux machine, as a user with an empty home directory and no
+`ONEX_*` variables set, from the install line in step 1. The rows for the `### ANSWER` rule, `onex
+secret set` and the plugin install describe the earlier run on 2026-11-24 and were not repeated.
 
 | Step | How it was checked |
 |---|---|
-| Install, `onex --version`, `onex local init` | Run. The install resolved `omnibase-core 0.47.78`, `omnibase-infra 0.38.83` and `omnimarket 0.4.326`; `onex --version` printed `onex version 0.47.78`; `onex local init` minted the tenant identity and wrote the runtime declaration under `~/.omninode/`. |
+| Install, `onex --version`, `onex local init` | Run. The install resolved `omnibase-core 0.47.83`, `omnibase-infra 0.38.90` and `omnimarket 0.4.332`; `onex --version` printed `onex version 0.47.83`; `onex local init` minted the tenant identity and wrote the runtime declaration under `~/.omninode/`. |
 | Delegation refusal without a model | Run. It refused before reaching any model, exit code 1, with the message that no local model is declared. |
 | Declare a model, `onex delegate`, the run folder | Run against a minimal local server that implements the chat-completions route and answers a fixed sentence, so the path from command to receipt was exercised with no provider. The receipt named the declared endpoint and model. The output order and the four-file run folder in step 4 are from these runs. This does not exercise a real model or a provider key. |
 | The `### ANSWER` rule | Run twice against that server with the request `say hello in one word`: a one-word reply with no marker was accepted; a multi-word reply with no marker ended `quality_veto` with exit code 1 after three tries; the same reply after a `### ANSWER` line was accepted and printed without the marker line. |
@@ -304,7 +308,7 @@ Path 1 was re-run on 2026-11-24 on a Linux machine, as a user with an empty home
 | `onex setup` | Run: `No such command 'setup'`, exit code 2. |
 | `onex secret set` | Run only without a value: it refused with `no value was supplied`, exit code 1, and said to pipe the value in or run it on a terminal. Registering a real key was not run. |
 | Plugin install | Run: `claude plugin marketplace add` and `claude plugin install` succeeded on a clean home. `/onex:delegate` inside Claude Code was not run. |
-| Path 2 commands | Not re-run on 2026-11-24: the check machine has no `make`. As checked on 2026-11-06: make targets, the `local` bundle, the env and overlay templates and the ports read from the `omnibase-infra 0.38.76` source. The stack was not started, so image build time, boot time and health are not measured. |
+| Path 2 commands | Not re-run on 2026-11-24 or 2026-12-01: the check machine has no `make`. As checked on 2026-11-06: make targets, the `local` bundle, the env and overlay templates and the ports read from the `omnibase-infra 0.38.76` source. The stack was not started, so image build time, boot time and health are not measured. |
 
 The [public proof index](../reference/public-proof-index.md) records what has been inspected and
 what has not.
