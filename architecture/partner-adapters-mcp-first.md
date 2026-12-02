@@ -63,6 +63,8 @@ Five steps, read-only until the pilot proves the process. Effort is worker-days 
 
 The estimates add up to about 15 worker-days, 18 to 20 with OAuth, before any partner turnaround; treat them as provisional and budget review, credential work and sandbox delays separately.
 
+**Custom APIs, with no spec at all.** The generator takes a third input besides an MCP server and an OpenAPI file: a hand-written mapping for any HTTP API. It is a small declarative file in the same shape as a binding: the method and URL template, the parameters, where the credential reference goes (a header or query field), how to read each contract field from the response, and which status codes map to which typed outcomes. The generator checks it against the contract, produces the fixtures and quickstart from it, and the same HTTP runner executes it, so a custom mapping gets the same checks, receipts and partner ownership as a generated one. It stays declarative on purpose: no scripts or code in a mapping, so the runner can still guarantee what a call may touch.
+
 ## Binding and receipt, concretely
 
 A binding is a small reviewed file, versioned like a contract; turning it on for a tenant is a setting in the store, not a code change. This is a sketch to argue with, not a final schema.
