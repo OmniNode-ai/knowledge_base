@@ -6,6 +6,7 @@ All knowledge base artifacts sorted by date.
 
 ## 2026-12
 
+- **[Technical Design: Partner Adapters, MCP First and OpenAPI When Needed](../architecture/partner-adapters-mcp-first.md)** (architecture) — 2026-12-01
 - **[Self-hosted quickstart: run OmniNode on one machine](../guides/self-hosted-quickstart.md)** (guide) — 2026-12-01
 ## 2026-11
 
