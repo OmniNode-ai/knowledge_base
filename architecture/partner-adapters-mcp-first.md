@@ -115,6 +115,15 @@ A receipt never holds a credential, a raw partner response or personal data. The
 - **Open:** is a ticketing partner the right first partner, and can they give us a sandbox and a test account this month? Is a read-only ticket lookup something their users actually want from a workflow?
 - **Open:** where do bindings live: in a bindings repository reviewed by pull request (my recommendation), or in the store like other settings?
 
+## A2A bridge, after the pilot
+
+Agent2Agent (A2A) fits the same design as a third transport, in both directions, and it is the test of whether the runner abstraction really holds.
+
+- **Outbound, calling a partner's agent:** an A2A runner behind the same contract and binding. The binding pins the partner's Agent Card (its endpoint, skills, accepted input and output modes and auth schemes) by fingerprint, the way an MCP binding pins a tool. The differences the runner must handle: a call creates a task that may run for minutes, so it streams or polls to a final state under a deadline; an agent can stop in input-required or auth-required, which maps to a typed failure, never a silent wait; and results come back as artifacts. Same rule as MCP: use it only when the skill returns structured data parts; an agent that only answers in prose stays out, or goes through MCP or HTTP instead.
+- **Inbound, our workflows as A2A agents:** publish an Agent Card for a workflow so other companies' agents can call it, the same way the separate MCP server work exposes our nodes. It reads the same registry and needs no new runtime path.
+- **Receipts:** the A2A task id, its final state and the Agent Card fingerprint join the receipt, so a workflow that mixed an MCP call, an HTTP call and an A2A task still has one record of what actually ran.
+- **When:** after step 4, once two transports are proven. It adds no new idea to the pilot, only a third runner, so it should cost about what the second runner did.
+
 ## Open-source catalog
 
 Because the runner is generic, we can build bindings for popular open-source tools that already publish an MCP server or an OpenAPI spec without waiting for a partner. That seeds the marketplace and tests the generator on real, varied inputs.
@@ -139,3 +148,5 @@ What we ask the first partner for:
 - [ ] One person who can confirm the mapping and the five expected cases
 
 What we give back within a week of receiving them: a draft binding, a five-minute quickstart, a redacted example receipt, and our time to first verified receipt.
+
+**The demo: an outside agent integrates a partner on its own.** The open-source Hermes agent, which already cold-ran our adapter example from its quickstart with every result checked against captured output, plays the partner's agent. It gets only the generator, the context pack and the quickstart, builds a binding for a real tool (an open-source catalog candidate, or the pilot partner's sandbox), wires it into the release-readiness demo workflow, and runs it until a verified receipt comes back. Every step it takes is checked against captured output, not against what the model says. It shows that a partner can go from nothing to a working, tested integration without us writing code, and how long that takes, which gives step 4 its measured time to first verified receipt.
