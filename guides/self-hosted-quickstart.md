@@ -43,7 +43,7 @@ read in source.
 ## The path at a glance
 
 Two diagrams follow, one per path, from the first command to the first delegation. Green boxes
-are commands that were run for this page on 2026-12-01 or 2026-11-24. Dashed grey boxes were not run for this
+are commands that were run for this page on 2026-12-04, 2026-12-01 or 2026-11-24. Dashed grey boxes were not run for this
 page: they were read in the source or in the tool's help. The section
 [How this was checked](#how-this-was-checked) gives the detail for each.
 
@@ -295,7 +295,7 @@ describes this profile next to the larger operator stack and its limits.
 
 Path 1 was re-run on 2026-12-01 on a Linux machine, as a user with an empty home directory and no
 `ONEX_*` variables set, from the install line step 1 had then (the earlier three-package line).
-On 2026-12-04 the install, `onex local init`, the refusal, adding a local model, `onex delegate`
+On 2026-12-04 the install, `onex --version`, `onex local init`, the refusal, adding a local model, `onex delegate`
 and `onex metering` were re-run with `omninode-onex` 0.0.2; each row says which run it describes. The rows for the `### ANSWER` rule, `onex
 secret set` and the plugin install describe the earlier run on 2026-11-24 and were not repeated.
 

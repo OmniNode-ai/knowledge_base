@@ -93,7 +93,7 @@ What was installed: the `omninode-onex` package. It gives you the one `onex` com
 everything it needs in its own environment. There is no source checkout to clone and no
 workspace variable to set.
 
-To update later, run `onex update`. Your settings and sign-in stay.
+To update later, run `onex update`.
 
 Do not use `uv run onex ...`: `uv run` uses the environment of whatever project folder you are
 in, so it only works by coincidence. Call the plain `onex` command.
