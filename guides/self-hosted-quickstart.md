@@ -269,12 +269,11 @@ describes this profile next to the larger operator stack and its limits.
 
 ## What is not supported or not built yet
 
-- **`onex setup` does not exist.** The first lines of `onex --help` say `Quickstart (new
-  developer): onex setup`, and `onex dashboard status` says to run `onex setup --action repair
-  --component dashboard` when no dashboard is running. `setup` is not in the command list
-  that `onex --help` prints, and `onex setup` ends with `Error: No such command 'setup'` and exit
-  code 2, both on 0.47.83. Use `onex local init` (step 2) for first-time setup and
-  `onex dashboard start` (step 5) for the dashboard.
+- **`onex setup` is not checked for this guide.** With the earlier install (0.47.83), `onex
+  --help` named `onex setup` but running it ended with `Error: No such command 'setup'` and exit
+  code 2. `omninode-onex` 0.0.2 includes it (`onex setup --help` prints its usage), but the
+  setup screen itself has not been run for this guide. Use `onex local init` (step 2) for
+  first-time setup and `onex dashboard start` (step 5) for the dashboard.
 - **The hosted service is not open.** Accounts are granted from a waitlist and nothing above
   needs one. See [Connecting to the cloud](connecting-to-the-cloud.md).
 - **Windows is not tested.** Intel Mac works only by building from source.
@@ -296,18 +295,19 @@ describes this profile next to the larger operator stack and its limits.
 
 Path 1 was re-run on 2026-12-01 on a Linux machine, as a user with an empty home directory and no
 `ONEX_*` variables set, from the install line step 1 had then (the earlier three-package line).
-On 2026-12-04 only the install row below was re-run, with `omninode-onex`. The rows for the `### ANSWER` rule, `onex
+On 2026-12-04 the install, `onex local init`, the refusal, adding a local model, `onex delegate`
+and `onex metering` were re-run with `omninode-onex` 0.0.2; each row says which run it describes. The rows for the `### ANSWER` rule, `onex
 secret set` and the plugin install describe the earlier run on 2026-11-24 and were not repeated.
 
 | Step | How it was checked |
 |---|---|
 | Install, `onex --version`, `onex local init` | Run on 2026-12-04 with `omninode-onex 0.0.2`: 185 packages, ending `Installed 1 executable: onex`; `onex --version` printed `onex version 0.0.2`; `onex local init` minted the tenant identity and wrote the runtime declaration under `~/.omninode/`. |
-| Delegation refusal without a model | Run. It refused before reaching any model, exit code 1, with the message that no local model is declared. |
-| Declare a model, `onex delegate`, the run folder | Run against a minimal local server that implements the chat-completions route and answers a fixed sentence, so the path from command to receipt was exercised with no provider. The receipt named the declared endpoint and model. The output order and the four-file run folder in step 4 are from these runs. This does not exercise a real model or a provider key. |
+| Delegation refusal without a model | Run on 2026-12-01 and again on 2026-12-04 with `omninode-onex 0.0.2`. Both times it refused before reaching any model, exit code 1, with the message that no local model is declared. |
+| Declare a model, `onex delegate`, the run folder | Run on 2026-12-01 against a minimal local server that implements the chat-completions route and answers a fixed sentence, so the path from command to receipt was exercised with no provider. The receipt named the declared endpoint and model. The output order and the four-file run folder in step 4 are from these runs. This does not exercise a real model or a provider key. On 2026-12-04, with `omninode-onex 0.0.2`, a local model was added with `onex models add local` and `onex delegate --result-only` printed its answer, exit code 0; the run folder was not re-checked. |
 | The `### ANSWER` rule | Run twice against that server with the request `say hello in one word`: a one-word reply with no marker was accepted; a multi-word reply with no marker ended `quality_veto` with exit code 1 after three tries; the same reply after a `### ANSWER` line was accepted and printed without the marker line. |
-| `onex metering` | Run after one delegation to that server: spend, would-have-cost and saved all `unknown`. Not run against a provider key. |
-| `onex dashboard` | Run. The printed address answered `401` without a token and `200` with the token that `onex dashboard open` supplies. `start`, `status`, `stop` and `open` were run. The first start fetched the dashboard pages into `~/.omninode/dashboard/bundles/`. |
-| `onex setup` | Run: `No such command 'setup'`, exit code 2. |
+| `onex metering` | Run on 2026-12-01 after one delegation to that server: spend, would-have-cost and saved all `unknown`. On 2026-12-04, after two delegations to a local model, it listed both runs as measured with `$0.00` saved. Not run against a provider key. |
+| `onex dashboard` | Run on 2026-12-01 with the earlier install; not re-run with `omninode-onex`. The printed address answered `401` without a token and `200` with the token that `onex dashboard open` supplies. `start`, `status`, `stop` and `open` were run. The first start fetched the dashboard pages into `~/.omninode/dashboard/bundles/`. |
+| `onex setup` | Run on 2026-12-01 with the earlier install: `No such command 'setup'`, exit code 2. On 2026-12-04 with `omninode-onex 0.0.2`, `onex setup --help` printed its usage, exit code 0; `onex setup` itself was not run. |
 | `onex secret set` | Run only without a value: it refused with `no value was supplied`, exit code 1, and said to pipe the value in or run it on a terminal. Registering a real key was not run. |
 | Plugin install | Run: `claude plugin marketplace add` and `claude plugin install` succeeded on a clean home. `/onex:delegate` inside Claude Code was not run. |
 | Path 2 commands | Not re-run on 2026-11-24 or 2026-12-01: the check machine has no `make`. As checked on 2026-11-06: make targets, the `local` bundle, the env and overlay templates and the ports read from the `omnibase-infra 0.38.76` source. The stack was not started, so image build time, boot time and health are not measured. |
