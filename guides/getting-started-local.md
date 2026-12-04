@@ -45,29 +45,29 @@ Local is a genuine ONEX runtime, not a simulator. What it does **not** exercise 
 
 **Not required, and not used anywhere in this guide:** Docker or any container runtime, a Kafka-compatible broker, PostgreSQL or any database server, a cloud account, a model provider key, or any environment variable.
 
-One caveat stated plainly: every command below was executed on macOS. Nothing in the path is platform-specific — it is CPython, one pure-Python dependency tree, and the bundled `sqlite3` module — but Linux and Windows were not exercised for this guide.
+One caveat stated plainly: the commands below were first executed on macOS, and on 2026-12-04 the install, the confirm commands, the fixture run and its projection row, the negative control, `onex init` and `onex new node` were re-run on Linux with `omninode-onex` 0.0.2 and CPython 3.12. Windows was not exercised for this guide.
 
 ---
 
 ## 2. Install
 
-One package. `omnibase_core` carries the runtime, the contracts, the in-memory bus, the SQLite projection store, and the `onex` command-line tool.
+One package. `omninode-onex` installs the `onex` command-line tool and brings `omnibase_core` with it, which carries the runtime, the contracts, the in-memory bus and the SQLite projection store.
 
 With `uv`:
 
 ```bash
 uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python omnibase-core
+uv pip install --python .venv/bin/python omninode-onex
 ```
 
 Or with the standard library:
 
 ```bash
 python3.12 -m venv .venv
-./.venv/bin/pip install omnibase-core
+./.venv/bin/pip install omninode-onex
 ```
 
-The distribution name on the package index is `omnibase-core` (hyphen); the importable module is `omnibase_core` (underscore). Both installs were run from a clean, empty environment against the public package index — no source checkout, no private index, no git dependency.
+The package you install is `omninode-onex`; the module you import is `omnibase_core` (underscore), which it installs. Installing `omnibase-core` on its own no longer gives you an `onex` command. On 2026-12-04 both installs were re-run on Linux with `omninode-onex` 0.0.2, and the confirm commands, the fixture run, its projection row (read back with Python's `sqlite3` module), the negative control, `onex init` and `onex new node` all gave the results described here. Both installs were run from a clean, empty environment against the public package index — no source checkout, no private index, no git dependency.
 
 Confirm the install:
 

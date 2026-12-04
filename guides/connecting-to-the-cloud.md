@@ -24,10 +24,10 @@ The hosted service exists for people who want orchestration hosted rather than r
 
 ## Start local: delegate from your own machine
 
-The same client delegates with no account, no key of ours and no service of ours: to a model on your own machine or network, or to a provider on your own key. Install all three packages in one tool environment (the same line section 3 uses), mint this install's identity once, declare your model in `~/.omninode/delegation/bifrost_overrides.yaml` as the [quickstart](onex-plugin-quickstart.md#declare-your-model) shows, then delegate:
+The same client delegates with no account, no key of ours and no service of ours: to a model on your own machine or network, or to a provider on your own key. Install onex (the same line section 3 uses), mint this install's identity once, declare your model in `~/.omninode/delegation/bifrost_overrides.yaml` as the [quickstart](onex-plugin-quickstart.md#declare-your-model) shows, then delegate:
 
 ```bash
-uv tool install --python 3.12 --with 'omnibase-infra>=0.38.67' --with 'omnimarket>=0.4.205' 'omnibase-core>=0.46.8'
+uv tool install --python 3.12 --no-build omninode-onex
 onex local init
 onex delegate "Write a one-sentence description of what delegation is."
 ```
@@ -54,7 +54,7 @@ The table preserves the guide authors' reported checks as of 2026-09-23; those r
 | Sign in to the dashboard | **Live.** |
 | Create an API key in the dashboard | **Intended flow described; browser click-through not yet confirmed.** The creation path was recently repaired and the repaired build deployed, but no end-to-end click-through by a signed-in user has been recorded. See the section for what to do if it fails. |
 | Create an API key over the API | **Live.** `POST /v1/api-keys` is advertised by the production API's own OpenAPI document. |
-| Install the client and log in | **Live.** The published `omnimarket` package contributes `onex cloud` to the `onex` CLI. Logging in stores a credential locally and contacts nothing. |
+| Install the client and log in | **Live.** `omninode-onex` installs the `omnimarket` package, which contributes `onex cloud` to the `onex` CLI. Logging in stores a credential locally and contacts nothing. |
 | Reach the API base URL, unauthenticated health check | **Live, verified.** |
 | Authenticate with an API key or a bearer token | **Live, verified** — both header shapes are accepted by the gateway, and unauthenticated calls are refused. |
 | Delegate a task and read its receipt | **Proven working, not yet advertised on the production API.** The full submit, poll, receipt loop — which is exactly what `onex cloud delegate` performs — has been run end to end against a pre-production build of the same gateway. The production API's OpenAPI document does **not** currently list the workflow routes. Treat this as the intended and proven flow, and confirm availability against the live OpenAPI document before you build on it — see [Check what the API actually offers today](#check-what-the-api-actually-offers-today). |
@@ -104,18 +104,18 @@ Treat it like a password. Never type it into a command-line argument, never comm
 ## 3. Install the client and log in
 
 ```bash
-uv tool install --python 3.12 --with 'omnibase-infra>=0.38.67' --with 'omnimarket>=0.4.205' 'omnibase-core>=0.46.8'
+uv tool install --python 3.12 --no-build omninode-onex
 ```
 
-Use the [quickstart prerequisites and supported platforms](onex-plugin-quickstart.md#before-you-start), including the Intel Mac source-build steps. Keep `--python 3.12`: package metadata declaring `>=3.12` does not guarantee wheels for every newer interpreter. `uv` can fetch 3.12 for you. The version floors and package roles match the quickstart; see the [public proof index](../reference/public-proof-index.md#published-install-and-plugin) for the checked releases. To update an existing installation, use `uv tool upgrade omnibase-core`.
+Use the [quickstart prerequisites and supported platforms](onex-plugin-quickstart.md#before-you-start). On an Intel Mac, use the [source-build install](supported-platforms.md#intel-macos-build-from-source) instead of this line; it leaves out `--no-build`. Keep `--python 3.12`: package metadata declaring `>=3.12` does not guarantee wheels for every newer interpreter. `uv` can fetch 3.12 for you. To update an existing installation, run `onex update`.
 
-The `omnimarket` package is what contributes the `cloud` command to the `onex` CLI — it is advertised through an entry-point group and discovered over the installed distributions, not hand-wired. Confirm it registered:
+The `omnimarket` package, which `omninode-onex` installs with it, is what contributes the `cloud` command to the `onex` CLI — it is advertised through an entry-point group and discovered over the installed distributions, not hand-wired. Confirm it registered:
 
 ```bash
 onex cloud --help
 ```
 
-If that says `No such command 'cloud'`, `omnimarket` is not installed in the same tool environment as `onex`. Re-run the install line exactly as written, including `--with omnimarket`.
+If that says `No such command 'cloud'`, the `onex` that ran did not come from `omninode-onex`. Run `uv tool list` and check that it shows `omninode-onex` with the `onex` executable, then re-run the install line exactly as written.
 
 Now store the credential. It is read from stdin; there is no option that takes the key as a value, because a flag value lands in the process table, the shell history, and every exec log:
 
@@ -244,8 +244,8 @@ full workflow replay, or can reproduce a nondeterministic model answer. The arch
 
 | Symptom | Likely cause | What to do |
 |---|---|---|
-| `onex cloud --help` says `No such command 'cloud'` | `omnimarket` is not in the same tool environment as `onex` | Re-run the step 3 install line, including `--with omnimarket`. |
-| The install fails resolving `omnimarket` | The interpreter is older than 3.12 | Pass `--python 3.12` as shown; `omnimarket` declares `>=3.12`. |
+| `onex cloud --help` says `No such command 'cloud'` | The `onex` that ran did not come from `omninode-onex` | Check that `uv tool list` shows `omninode-onex`, then re-run the step 3 install line. |
+| The install fails resolving `omninode-onex` or one of its packages | The interpreter is older than 3.12 | Pass `--python 3.12` as shown; `omninode-onex` declares `>=3.12`. |
 | A refusal naming `onex cloud login` | No credential is configured for this shell | Run `onex cloud login`, or point `--api-key-file` at a `0600` file holding the key. |
 | `onex cloud login` refuses the key | The key must arrive on stdin and start with `onxk_` | Create a fresh key if the old one was lost or revoked. |
 | `401` on every call | Key revoked, or the wrong plane | Confirm the key is listed and active, and that `onex cloud status` names the host that issued it. If the key was handed to you, ask for it to be reissued. |

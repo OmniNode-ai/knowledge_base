@@ -44,14 +44,14 @@ Then point the build at that OpenSSL explicitly and install as usual, in the sam
 
 ```bash
 export OPENSSL_DIR="$(brew --prefix openssl@3)"
-uv tool install --python 3.12 --with 'omnibase-infra>=0.38.67' --with 'omnimarket>=0.4.205' 'omnibase-core>=0.46.8'
+uv tool install --python 3.12 omninode-onex
 ```
 
 `OPENSSL_DIR` pins the build to Homebrew's OpenSSL, which matters if another OpenSSL is also
 installed on the machine. On a default Homebrew setup the build finds `openssl@3` without it, and
 the Rust toolchain is the part that is never optional. Verified on a clean macOS 15 Intel machine
-(GitHub-hosted runner): with both packages installed the install finishes in about three
-minutes.
+(GitHub-hosted runner) with the earlier three-package install line, which finished in about
+three minutes. The `omninode-onex` line above has not yet been run on an Intel Mac.
 
 If you manage Rust with `rustup` instead of Homebrew, skip `brew install rust` and make sure a
 default toolchain is set (`rustup default stable`); a `rustup` with no default toolchain fails
@@ -68,8 +68,9 @@ with the exact `brew` command for anything missing.
 If you would rather not build from source, run the same install inside a Linux container.
 The steps are identical to the Linux path.
 
-## Support is tested
+## How each path was checked
 
-A scheduled install check installs the tool into an empty home directory on Linux, on Apple
-Silicon macOS, and on Intel macOS using exactly the Intel steps above, then runs a delegation
-against a stub model. If a change breaks one of these paths, that check fails.
+Linux x86_64: the install line was run on a clean Linux machine with `omninode-onex` 0.0.2 on
+2026-12-04. Intel macOS: the source-build steps were run on a clean macOS 15 Intel machine with
+the earlier three-package install line; the `omninode-onex` line has not been run there yet.
+macOS on Apple Silicon and Linux arm64 have not yet been run with `omninode-onex`.
