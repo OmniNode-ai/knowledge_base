@@ -66,7 +66,7 @@ Check that `uv` is ready: `uv --version` prints a version number.
 > install fail while compiling `cryptography`.
 
 ```bash
-uv tool install --python 3.12 --with 'omnibase-infra>=0.38.67' --with 'omnimarket>=0.4.205' 'omnibase-core>=0.46.8'
+uv tool install --python 3.12 --no-build omninode-onex
 ```
 
 This downloads about 175 packages and takes a minute or two. It ends with a line starting
