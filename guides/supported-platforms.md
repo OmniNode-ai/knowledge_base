@@ -50,9 +50,8 @@ uv tool install --python 3.12 omninode-onex
 `OPENSSL_DIR` pins the build to Homebrew's OpenSSL, which matters if another OpenSSL is also
 installed on the machine. On a default Homebrew setup the build finds `openssl@3` without it, and
 the Rust toolchain is the part that is never optional. Verified on a clean macOS 15 Intel machine
-(GitHub-hosted runner): with both packages installed the install finishes in about three
-minutes. That check used the earlier three-package install line; the `omninode-onex` line above
-has not yet been run on an Intel Mac.
+(GitHub-hosted runner) with the earlier three-package install line, which finished in about
+three minutes. The `omninode-onex` line above has not yet been run on an Intel Mac.
 
 If you manage Rust with `rustup` instead of Homebrew, skip `brew install rust` and make sure a
 default toolchain is set (`rustup default stable`); a `rustup` with no default toolchain fails
