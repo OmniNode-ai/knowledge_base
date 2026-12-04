@@ -107,7 +107,7 @@ Treat it like a password. Never type it into a command-line argument, never comm
 uv tool install --python 3.12 --no-build omninode-onex
 ```
 
-Use the [quickstart prerequisites and supported platforms](onex-plugin-quickstart.md#before-you-start), including the Intel Mac source-build steps. Keep `--python 3.12`: package metadata declaring `>=3.12` does not guarantee wheels for every newer interpreter. `uv` can fetch 3.12 for you. To update an existing installation, run `onex update`.
+Use the [quickstart prerequisites and supported platforms](onex-plugin-quickstart.md#before-you-start). On an Intel Mac, use the [source-build install](supported-platforms.md#intel-macos-build-from-source) instead of this line; it leaves out `--no-build`. Keep `--python 3.12`: package metadata declaring `>=3.12` does not guarantee wheels for every newer interpreter. `uv` can fetch 3.12 for you. To update an existing installation, run `onex update`.
 
 The `omnimarket` package, which `omninode-onex` installs with it, is what contributes the `cloud` command to the `onex` CLI — it is advertised through an entry-point group and discovered over the installed distributions, not hand-wired. Confirm it registered:
 

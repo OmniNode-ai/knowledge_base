@@ -45,7 +45,7 @@ Local is a genuine ONEX runtime, not a simulator. What it does **not** exercise 
 
 **Not required, and not used anywhere in this guide:** Docker or any container runtime, a Kafka-compatible broker, PostgreSQL or any database server, a cloud account, a model provider key, or any environment variable.
 
-One caveat stated plainly: every command below was executed on macOS. Nothing in the path is platform-specific — it is CPython, one pure-Python dependency tree, and the bundled `sqlite3` module — but Linux and Windows were not exercised for this guide.
+One caveat stated plainly: the commands below were first executed on macOS, and on 2026-12-04 the install and the commands listed in step 2 were re-run on Linux with `omninode-onex` 0.0.2. Windows was not exercised for this guide.
 
 ---
 

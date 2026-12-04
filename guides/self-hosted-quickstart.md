@@ -108,8 +108,8 @@ onex --version
 ```
 
 The second command prints `onex version 0.0.2` on 2026-12-04; a later release prints its own
-number. Keep `--python 3.12` as written, and `--no-build` on Apple Silicon and Linux. On an
-Intel Mac follow the from-source steps in [Supported platforms](supported-platforms.md#intel-macos-build-from-source) first.
+number. Keep `--python 3.12` and `--no-build` as written. On an Intel Mac, use the from-source
+install in [Supported platforms](supported-platforms.md#intel-macos-build-from-source) instead; it leaves out `--no-build`.
 
 **2. Give the machine its identity, once.**
 
@@ -295,7 +295,8 @@ describes this profile next to the larger operator stack and its limits.
 ## How this was checked
 
 Path 1 was re-run on 2026-12-01 on a Linux machine, as a user with an empty home directory and no
-`ONEX_*` variables set, from the install line in step 1. The rows for the `### ANSWER` rule, `onex
+`ONEX_*` variables set, from the install line step 1 had then (the earlier three-package line).
+On 2026-12-04 only the install row below was re-run, with `omninode-onex`. The rows for the `### ANSWER` rule, `onex
 secret set` and the plugin install describe the earlier run on 2026-11-24 and were not repeated.
 
 | Step | How it was checked |

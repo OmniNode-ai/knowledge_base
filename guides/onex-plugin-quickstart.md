@@ -60,10 +60,11 @@ Check that `uv` is ready: `uv --version` prints a version number.
 
 ## Step 1 — Install the `onex` tool
 
-> **Intel Mac?** Run `uname -m`. If it prints `x86_64`, do the [Intel macOS from-source
-> setup](supported-platforms.md#intel-macos-build-from-source) first (three Homebrew packages
-> and one environment variable), then come back and run the command below. Skipping it makes the
-> install fail while compiling `cryptography`.
+> **Intel Mac?** Run `uname -m`. If it prints `x86_64`, use the [Intel macOS from-source
+> install](supported-platforms.md#intel-macos-build-from-source) instead of the command below:
+> three Homebrew packages, one environment variable, and the same install line without
+> `--no-build`, because `cryptography` is compiled from source there. Without that setup the
+> install fails while compiling `cryptography`.
 
 ```bash
 uv tool install --python 3.12 --no-build omninode-onex
