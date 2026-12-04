@@ -69,9 +69,8 @@ Check that `uv` is ready: `uv --version` prints a version number.
 uv tool install --python 3.12 --no-build omninode-onex
 ```
 
-This downloads about 175 packages and takes a minute or two. It ends with a line starting
-`Installed` that lists the executables, and that list includes `onex`. The list also carries
-several `check-*` and `validate-*` helper programs; you do not need them.
+This downloads about 185 packages and takes about a minute (52 seconds on a clean Linux
+machine in our test on 2026-12-04). It ends with `Installed 1 executable: onex`.
 
 **If the output ends with a warning that `~/.local/bin` is not on your PATH** (on a new
 machine it usually does), run this once, then **close the terminal window and open a new one**:
@@ -86,21 +85,15 @@ Check it worked, in the new window:
 onex --version
 ```
 
-It prints `onex version 0.47.x` (or newer). **The first `onex` command can take up to a
-minute** while Python prepares itself (36 seconds on a fresh install in our own test); later ones start faster.
+It prints `onex version 0.0.2` (or newer). The first `onex` command can take longer while
+Python prepares itself; later ones start faster.
 
-What was installed: `omnibase-core` provides the `onex` command, `omnibase-infra` adds its
-`delegate` subcommand, and `omnimarket` provides the node that does the delegating. All three
-must be in the same environment, which is what the one line above does. There is no source
-checkout to clone and no workspace variable to set. The version floors are the oldest
-releases this guide supports; dependency resolution chooses compatible published releases.
-The [public proof index](../reference/public-proof-index.md#published-install-and-plugin) records
-the releases checked for this documentation. It does not pin this floating install command.
+What was installed: the `omninode-onex` package. It gives you the one `onex` command and keeps
+everything it needs in its own environment. There is no source checkout to clone and no
+workspace variable to set.
 
-To update later: `uv tool upgrade omnibase-core` (it keeps the other two packages).
+To update later, run `onex update`. Your settings and sign-in stay.
 
-If you use `pipx` instead of `uv`, the equivalent is
-`pipx install --python 3.12 'omnibase-core>=0.46.8' && pipx inject omnibase-core 'omnibase-infra>=0.38.67' 'omnimarket>=0.4.205'`.
 Do not use `uv run onex ...`: `uv run` uses the environment of whatever project folder you are
 in, so it only works by coincidence. Call the plain `onex` command.
 
@@ -373,8 +366,8 @@ registering your own provider key with `onex secret set`, a cloud model you pay 
 | `error_message` mentions `429` or a rate limit | The provider is limiting how often you can call it (free models are limited). Wait a minute and try again, or add credit to your provider account. |
 | `No local model is declared on this machine` | You have neither registered a provider key nor declared a model server. Do step 3. |
 | `this install has never minted a tenant identity` | Run `onex local init` once (step 2). |
-| `Error: No such command 'delegate'. Did you mean 'gate'?` | Only `omnibase-core` is installed. Re-run the step 1 install command exactly as written. |
-| `Error: Unknown node 'node_delegate_skill_orchestrator'` | `omnimarket` is missing from the environment. Re-run the step 1 install command exactly as written. |
+| `Error: No such command 'delegate'. Did you mean 'gate'?` | onex was installed with an older install line that left out delegation. Re-run the step 1 install command exactly as written. |
+| `Error: Unknown node 'node_delegate_skill_orchestrator'` | onex was installed with an older install line that left out delegation. Re-run the step 1 install command exactly as written. |
 | `claude plugin install` can't find `onex@omninode-tools` | The marketplace is not registered. Re-run `claude plugin marketplace add OmniNode-ai/omniclaude`; `claude plugin marketplace list` should show `omninode-tools`. |
 | A window asks to install "command line developer tools" | macOS needs Apple's developer tools for `git`, which step 7 uses. Click Install, wait for it to finish, and re-run the command. |
 

@@ -33,7 +33,9 @@ There are two paths on one machine. Start with the first.
 State of this page: path 1 was re-run on 2026-12-01 (install, `onex local init`, the refusal,
 `onex delegate`, `onex metering`, `onex dashboard`, `onex setup`; the `### ANSWER` rule, `onex secret
 set` and the plugin install were last run on 2026-11-24) against `omnibase-core 0.47.83`,
-`omnibase-infra 0.38.90` and `omnimarket 0.4.332`. Path 2 was last checked, from source only,
+`omnibase-infra 0.38.90` and `omnimarket 0.4.332`. On 2026-12-04 the install line changed to
+`omninode-onex` (0.0.2), and the install, `onex --version`, `onex local init`, the refusal,
+adding a local model, `onex delegate` and `onex metering` were run again with it. Path 2 was last checked, from source only,
 on 2026-11-06 against `omnibase-infra 0.38.76`. The section
 [How this was checked](#how-this-was-checked) says which commands were run and which were only
 read in source.
@@ -98,16 +100,15 @@ flowchart LR
 Each command below is the same as in the [Delegation quickstart](onex-plugin-quickstart.md),
 which has the longer explanation and a troubleshooting table.
 
-**1. Install.** One line installs the three packages that must share an environment.
+**1. Install.** One line installs onex.
 
 ```bash
-uv tool install --python 3.12 --with 'omnibase-infra>=0.38.67' --with 'omnimarket>=0.4.205' 'omnibase-core>=0.46.8'
+uv tool install --python 3.12 --no-build omninode-onex
 onex --version
 ```
 
-The second command prints `onex version 0.47.82.dev6+g6b3bad5d` on 2026-12-01 (a development
-build string that sorts after 0.47.82); a later release prints its own number. The install line above
-resolved that day to `omnibase-core 0.47.83`, `omnibase-infra 0.38.90` and `omnimarket 0.4.332`. Keep `--python 3.12` as written. On an
+The second command prints `onex version 0.0.2` on 2026-12-04; a later release prints its own
+number. Keep `--python 3.12` as written, and `--no-build` on Apple Silicon and Linux. On an
 Intel Mac follow the from-source steps in [Supported platforms](supported-platforms.md#intel-macos-build-from-source) first.
 
 **2. Give the machine its identity, once.**
@@ -299,7 +300,7 @@ secret set` and the plugin install describe the earlier run on 2026-11-24 and we
 
 | Step | How it was checked |
 |---|---|
-| Install, `onex --version`, `onex local init` | Run. The install resolved `omnibase-core 0.47.83`, `omnibase-infra 0.38.90` and `omnimarket 0.4.332`; `onex --version` printed `onex version 0.47.83`; `onex local init` minted the tenant identity and wrote the runtime declaration under `~/.omninode/`. |
+| Install, `onex --version`, `onex local init` | Run on 2026-12-04 with `omninode-onex 0.0.2`: 185 packages, ending `Installed 1 executable: onex`; `onex --version` printed `onex version 0.0.2`; `onex local init` minted the tenant identity and wrote the runtime declaration under `~/.omninode/`. |
 | Delegation refusal without a model | Run. It refused before reaching any model, exit code 1, with the message that no local model is declared. |
 | Declare a model, `onex delegate`, the run folder | Run against a minimal local server that implements the chat-completions route and answers a fixed sentence, so the path from command to receipt was exercised with no provider. The receipt named the declared endpoint and model. The output order and the four-file run folder in step 4 are from these runs. This does not exercise a real model or a provider key. |
 | The `### ANSWER` rule | Run twice against that server with the request `say hello in one word`: a one-word reply with no marker was accepted; a multi-word reply with no marker ended `quality_veto` with exit code 1 after three tries; the same reply after a `### ANSWER` line was accepted and printed without the marker line. |
