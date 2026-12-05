@@ -178,6 +178,7 @@ Knowledge base artifacts grouped by type.
 - **[URL Contract Authority](../architecture/onex-url-contract-authority.md)** — accepted
 - **[Validation Protocol Compliance](../architecture/onex-validation-protocol-compliance.md)** — accepted
 - **[Wire Schema Contract Specification](../architecture/wire-schema-contract-spec.md)** — accepted
+- **[Technical Design: Partner Adapters, MCP First and OpenAPI When Needed](../architecture/partner-adapters-mcp-first.md)** — draft. One integration system instead of one SDK per partner: a workflow calls a stable effect contract, and a reviewed binding tells a shared runner whether to call the partner's MCP tool or an HTTP operation. The workflow never sees the difference; the receipt records it.
 
 ## Pivot
 

@@ -979,6 +979,10 @@ Knowledge base artifacts grouped by topic.
 - **[EFFECT Node Tutorial: Build a File Backup System](../guides/onex-node-building-04-effect-node-tutorial.md)** (guide)
 - **[NodeEffect Contract Examples](../reference/omnibase-core-example-effect-contracts.md)** (reference)
 
+## effect-contracts
+
+- **[Technical Design: Partner Adapters, MCP First and OpenAPI When Needed](../architecture/partner-adapters-mcp-first.md)** (architecture)
+
 ## emit-daemon
 
 - **[Emit Daemon Architecture](../architecture/emit-daemon-architecture.md)** (architecture)
@@ -1582,6 +1586,7 @@ Knowledge base artifacts grouped by topic.
 ## mcp
 
 - **[MCP Service Architecture](../architecture/mcp-service-architecture.md)** (architecture)
+- **[Technical Design: Partner Adapters, MCP First and OpenAPI When Needed](../architecture/partner-adapters-mcp-first.md)** (architecture)
 - **[MCP Integration Guide](../guides/mcp-integration-guide.md)** (guide)
 
 ## memgraph
@@ -2188,6 +2193,10 @@ Knowledge base artifacts grouped by topic.
 - **[OmniMarket Node Metadata Reference](../reference/omnimarket-node-metadata.md)** (reference)
 - **[OmniMarket node_ticket_pipeline](../reference/omnimarket-node-ticket-pipeline.md)** (reference)
 
+## openapi
+
+- **[Technical Design: Partner Adapters, MCP First and OpenAPI When Needed](../architecture/partner-adapters-mcp-first.md)** (architecture)
+
 ## operation
 
 - **[Operation Bindings: Declarative Handler Parameter Resolution](../architecture/omnibase-infra-operation-bindings.md)** (architecture)
@@ -2266,6 +2275,10 @@ Knowledge base artifacts grouped by topic.
 ## parity
 
 - **[ADR-0010: Enforcement and Merge-Policy Parity Ratchet](../adrs/ADR-0010-required-context-parity-ratchet.md)** (adr)
+
+## partner-adapters
+
+- **[Technical Design: Partner Adapters, MCP First and OpenAPI When Needed](../architecture/partner-adapters-mcp-first.md)** (architecture)
 
 ## patching
 
