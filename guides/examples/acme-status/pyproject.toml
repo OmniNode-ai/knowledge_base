@@ -13,6 +13,7 @@ dependencies = [
 
 [project.entry-points."onex.nodes"]
 status_check = "acme_status.nodes.status_check"
+gated_delegate = "acme_status.nodes.gated_delegate"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/acme_status"]

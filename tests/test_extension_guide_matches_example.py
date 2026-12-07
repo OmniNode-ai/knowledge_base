@@ -19,12 +19,20 @@ LINK_PREFIX = "examples/acme-status/"
 NOT_IN_THE_GUIDE_AS_BLOCKS = {
     "README.md",
     "check-wheel-install.sh",
+    "check-delegate-composition.sh",
     "contracts/.gitkeep",
     "src/acme_status/nodes/status_check/node_status_check_effect.py",
 }
 
 _BLOCK = re.compile(
     r"^File: \[`(?P<path>[^`]+)`\]\((?P<link>[^)]+)\)\n\n```[a-z]*\n(?P<body>.*?)\n```$",
+    re.MULTILINE | re.DOTALL,
+)
+
+# A line the reader adds to a file that an earlier block already created. The block is the added
+# text, and the file must hold it unbroken.
+_ADD = re.compile(
+    r"^Add to: \[`(?P<path>[^`]+)`\]\((?P<link>[^)]+)\)\n\n```[a-z]*\n(?P<body>.*?)\n```$",
     re.MULTILINE | re.DOTALL,
 )
 
@@ -35,15 +43,29 @@ def _blocks() -> dict[str, tuple[str, str]]:
     return found
 
 
+def _additions() -> list[tuple[str, str, str]]:
+    return [(m["path"], m["link"], m["body"]) for m in _ADD.finditer(GUIDE.read_text(encoding="utf-8"))]
+
+
 def test_every_block_links_to_its_file() -> None:
     for path, (link, _body) in _blocks().items():
         assert link == LINK_PREFIX + path, f"{path}: link is {link}"
         assert (EXAMPLE / path).is_file(), f"{path}: not in {EXAMPLE}"
+    for path, link, _body in _additions():
+        assert link == LINK_PREFIX + path, f"{path}: link is {link}"
+        assert path in _blocks(), f"{path}: an added line needs the block that creates the file"
 
 
 def test_every_block_is_its_file() -> None:
+    added: dict[str, list[str]] = {}
+    for path, _link, body in _additions():
+        added.setdefault(path, []).append(body + "\n")
     for path, (_link, body) in _blocks().items():
-        assert (EXAMPLE / path).read_text(encoding="utf-8") == body + "\n", f"{path}: guide block differs from file"
+        text = (EXAMPLE / path).read_text(encoding="utf-8")
+        for line in added.get(path, []):
+            assert line in text, f"{path}: the added text is not in the file: {line!r}"
+            text = text.replace(line, "", 1)
+        assert text == body + "\n", f"{path}: guide block differs from file"
 
 
 def test_every_file_the_reader_creates_is_in_the_guide() -> None:

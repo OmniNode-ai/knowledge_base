@@ -1,0 +1,7 @@
+backends:
+  - backend_id: local-coder
+    endpoint_url: "http://127.0.0.1:8766/v1/chat/completions"
+    model_name: "stand-in-model"
+  - backend_id: local-heavy-reasoning
+    endpoint_url: "http://127.0.0.1:8766/v1/chat/completions"
+    model_name: "stand-in-model"

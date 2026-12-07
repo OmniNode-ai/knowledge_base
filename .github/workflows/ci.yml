@@ -88,6 +88,10 @@ jobs:
         working-directory: guides/examples/acme-status
         run: ./check-wheel-install.sh
 
+      - name: Build the wheel, install it in a fresh environment, run the status-gated delegation from elsewhere
+        working-directory: guides/examples/acme-status
+        run: ./check-delegate-composition.sh
+
   sanitize-text:
     name: Sanitize Commit Messages and PR Text
     runs-on: ubuntu-latest

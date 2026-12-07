@@ -39,6 +39,16 @@ The answer is in `.onex_state/workflow_result.json`, under `handler_result`. Try
 
 CI runs it too.
 
+## Use it inside delegation
+
+The second half of the guide, section 4, adds a second node, `gated_delegate`. It runs the status check and then, only if the service is healthy, the same delegation handler that `onex delegate` runs. A stand-in model, `local_model_service.py`, answers delegation's calls, so you need no model or key.
+
+```bash
+./check-delegate-composition.sh
+```
+
+The script builds the wheel, installs it next to `omninode-onex` in a fresh environment, uses a scratch home folder, and runs `onex delegate` alone and then the node three times: service up, service down, status service unreachable. CI runs it too.
+
 ## What is where
 
 | File | What it is |
@@ -49,6 +59,9 @@ CI runs it too.
 | `src/acme_status/adapters/` | One adapter that holds answers in memory, for tests, and one that asks a status service over HTTP. |
 | `src/acme_status/local_status_service.py` | The tiny status service to try it against. |
 | `src/acme_status/nodes/status_check/` | The contract, the typed input and output, and the handler. `node_status_check_effect.py` is what `onex new node` wrote, and this example does not use it. |
-| `tests/` | The adapter tests every adapter must pass, the handler tests, and the check of a new output field against the old consumer. |
+| `src/acme_status/nodes/gated_delegate/` | The second node: the contract with its two steps, the typed input and output, and the handler that runs the check and then delegation. |
+| `src/acme_status/adapters/adapter_delegation_onex.py` | The one file that calls the delegation handler. |
+| `src/acme_status/local_model_service.py`, `stand-in-model-overrides.txt` | A stand-in model for delegation to talk to, and the settings that point delegation at it. |
+| `tests/` | The adapter tests every adapter must pass, the handler tests, and the check of a new output field against the old consumer, the gated node's handler tests and the check of its contract's steps. |
 
 In tests you supply the in-memory adapter. From the command line this example uses HTTP. Choosing a different adapter through deployment settings isn't supported by the local runner yet.
