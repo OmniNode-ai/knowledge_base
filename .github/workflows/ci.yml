@@ -60,6 +60,34 @@ jobs:
       - name: Docs drift guard self-check (this repo has no rows yet — proves wiring, not enforcement)
         run: uv run python scripts/docs_drift_guard.py --manifest-path migration-manifest.yaml --repo-root . --repo-name knowledge-base
 
+  extension-example:
+    name: Extension example (guides/examples/acme-status)
+    runs-on: ubuntu-latest
+    # The guide "Connect your first service to OmniNode" tells the reader to run these
+    # commands. CI runs the same ones, so the guide cannot describe a path nobody ran.
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+        with:
+          version: "latest"
+
+      - name: Set up the reader's environment
+        run: |
+          uv venv --python 3.12 "$RUNNER_TEMP/reader-venv"
+          source "$RUNNER_TEMP/reader-venv/bin/activate"
+          uv pip install omninode-onex pytest
+          echo "$RUNNER_TEMP/reader-venv/bin" >> "$GITHUB_PATH"
+
+      - name: Run the reader's pytest command
+        working-directory: guides/examples/acme-status
+        run: python -m pytest tests -q
+
+      - name: Build the wheel, install it in a fresh environment, run the billing check from elsewhere
+        working-directory: guides/examples/acme-status
+        run: ./check-wheel-install.sh
+
   sanitize-text:
     name: Sanitize Commit Messages and PR Text
     runs-on: ubuntu-latest

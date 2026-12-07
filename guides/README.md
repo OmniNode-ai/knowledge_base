@@ -13,7 +13,7 @@ New to OmniNode? Read these in order. Stop when you have what you need.
 5. [Self-hosted quickstart](self-hosted-quickstart.md). For someone who wants to run OmniNode on one machine they control, with or without containers.
 6. [Interactive tutorials](https://omninode-ai.github.io/knowledge_base/). For visual learners: animated walkthroughs of the design. The same diagrams render on GitHub in [Diagrams for every tutorial](tutorial-diagrams.md).
 7. [How OmniNode works](how-omninode-works.md), then [Building on the ONEX runtime](getting-started-local.md). For developers who want the design in plain words, then want to write their own nodes. The second guide needs no model and no account.
-8. [Build an extension: an effect node and its adapter](build-an-extension-effect-node.md). For developers who have installed OmniNode and want to add a capability: build one effect node from an empty package to a passing test, add a new kind of dependency by writing its protocol and then its adapter, package it and install it.
+8. [Connect your first service to OmniNode](build-an-extension-effect-node.md). For developers who ask how to connect their service: follow one request from the `onex` command to a local status service and back, build the extension file by file with tests, then build the wheel, install it in a fresh environment and run the check from outside the source directory. Wanting to try Delegation? Start with the quickstart in item 4 instead.
 
 The beta is the local install: delegation from your own computer to a model you run or a provider on your own key, with no OmniNode account ([ADR-0053](../adrs/ADR-0053-beta-scope-local-install-own-keys.md)). OmniNode does not sell inference; you pay your provider directly.
 
