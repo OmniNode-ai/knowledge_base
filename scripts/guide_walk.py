@@ -88,8 +88,8 @@ def _guide_blocks(guide: Path) -> list[tuple[int, str, str, dict[str, list[str]]
             if mark:
                 name, _, rest = mark["directive"].partition(" ")
                 name = name.removesuffix(":")
-                text = mark["directive"].removeprefix("before:") if name == "before" else rest
-                directives.setdefault(name, []).append(text.strip())
+                value = mark["directive"].removeprefix("before:") if name == "before" else rest
+                directives.setdefault(name, []).append(value.strip())
             index -= 1
         if index >= 0:
             file_line = _FILE.match(before[index])
