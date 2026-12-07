@@ -1,7 +1,7 @@
 ---
 type: guide
 status: current
-date: "2026-08-26"
+date: "2026-12-07"
 title: "Getting Started: Self-Hosting the Full Stack"
 topics:
   - getting-started
@@ -12,6 +12,8 @@ topics:
   - valkey
   - runtime
 refs:
+  - guides/self-hosted-quickstart.md
+  - guides/connecting-to-the-cloud.md
   - runbooks/cold-lane-full-bringup.md
   - runbooks/apply-migrations.md
   - runbooks/kafka-reconnect-and-broker-recovery.md
@@ -29,6 +31,13 @@ Source audit: 2026-10-20 against `omnibase-infra v0.38.75`. The public catalog a
 CLI source support the requirements below; this update did not deploy the stack.
 For containers on one development machine with fewer integrations, use the
 [separate local bundle procedure](#a-separate-container-path-for-one-machine).
+
+> **Looking for the short path?** To run OmniNode on one machine you control, start with the
+> [Self-hosted quickstart](self-hosted-quickstart.md). It installs the `onex` tool with
+> `uv tool install --python 3.12 --no-build omninode-onex` and was last run on 2026-12-04. This
+> page is the longer chapter for several machines or a full operator stack. It was audited against
+> `omnibase-infra v0.38.75` and has not been re-audited against the newer release the quickstart
+> names, so check the pinned manifests before relying on a detail.
 
 ## Read this only after you have outgrown tier-0
 
@@ -57,7 +66,8 @@ what tier-0 already gives you is a cost with no return.
 
 > **Not covered here.** Connecting a client to a *hosted* ONEX platform rather than
 > running your own is a different procedure with different prerequisites (endpoint,
-> credentials, gateway). This page does not cover it, and does not guess at it.
+> credentials, gateway). It is in [Connecting to the cloud](connecting-to-the-cloud.md).
+> This page does not cover it.
 
 ---
 

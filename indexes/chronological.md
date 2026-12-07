@@ -6,6 +6,8 @@ All knowledge base artifacts sorted by date.
 
 ## 2026-12
 
+- **[Getting Started: Self-Hosting the Full Stack](../guides/getting-started-self-hosted.md)** (guide) — 2026-12-07
+- **[What OmniNode is, and where it stands](../guides/what-is-omninode.md)** (guide) — 2026-12-07
 - **[Self-hosted quickstart: run OmniNode on one machine](../guides/self-hosted-quickstart.md)** (guide) — 2026-12-01
 ## 2026-11
 
@@ -21,7 +23,6 @@ All knowledge base artifacts sorted by date.
 
 - **[Public proof index: delegation and the ONEX platform](../reference/public-proof-index.md)** (reference) — 2026-10-20
 - **[ADR-0053: Beta Scope — Local Install, Your Own Model Keys, No Hosted Service](../adrs/ADR-0053-beta-scope-local-install-own-keys.md)** (adr) — 2026-10-17
-- **[What OmniNode is, and where it stands](../guides/what-is-omninode.md)** (guide) — 2026-10-17
 - **[Delegation quickstart](../guides/onex-plugin-quickstart.md)** (guide) — 2026-10-06
 ## 2026-09
 
@@ -259,7 +260,6 @@ All knowledge base artifacts sorted by date.
 - **[OmniDash Composable Frame Architecture](../architecture/omnidash-composable-frame.md)** (architecture) — 2026-08-26
 - **[Combining Deployment Tiers](../guides/combining-deployment-tiers.md)** (guide) — 2026-08-26
 - **[Building on the ONEX runtime](../guides/getting-started-local.md)** (guide) — 2026-08-26
-- **[Getting Started: Self-Hosting the Full Stack](../guides/getting-started-self-hosted.md)** (guide) — 2026-08-26
 - **[OmniDash Development Guide](../guides/omnidash-development.md)** (guide) — 2026-08-26
 - **[OmniMemory Performance Testing](../guides/omnimemory-performance-testing.md)** (guide) — 2026-08-26
 - **[OmniMemory PII Handling](../guides/omnimemory-pii-handling.md)** (guide) — 2026-08-26

@@ -4,21 +4,24 @@ Task-oriented how-to documentation: getting started, onboarding, integration wal
 
 ## Start here
 
-New to OmniNode? Read [What OmniNode is, and where it stands](what-is-omninode.md) first: one page on what ships today, what is in beta, and what is not yet open. For the design in plain words, with a real example of each part and what is not built yet, read [How OmniNode works](how-omninode-works.md). For a picture of every tutorial that renders on GitHub, see [Diagrams for every tutorial](tutorial-diagrams.md). Then try it.
+New to OmniNode? Read these in order. Stop when you have what you need.
 
-**Beta users: start with the [Delegation quickstart](onex-plugin-quickstart.md).** The beta is the local install: delegation from your own computer to a model you run or a provider on your own key, with no OmniNode account ([ADR-0053](../adrs/ADR-0053-beta-scope-local-install-own-keys.md)). OmniNode does not sell inference; you pay your provider directly.
+1. [What OmniNode is, and where it stands](what-is-omninode.md). For anyone: one page on what ships today, what is in beta and what is not yet open.
+2. [Supported platforms](supported-platforms.md). For anyone about to install: where the `onex` tool installs, and how, on each kind of computer.
+3. [Connecting to the cloud](connecting-to-the-cloud.md). For someone who has been given access to the hosted service: the `uv` install line, the cloud key and the first `onex delegate`. The hosted service is waitlist-gated and not part of the beta.
+4. [Delegation quickstart](onex-plugin-quickstart.md). For a developer who uses Claude Code: hand a task to a model you choose with `onex delegate` or `/onex:delegate`, and read the receipt. No OmniNode account needed.
+5. [Self-hosted quickstart](self-hosted-quickstart.md). For someone who wants to run OmniNode on one machine they control, with or without containers.
+6. [Interactive tutorials](https://omninode-ai.github.io/knowledge_base/). For visual learners: animated walkthroughs of the design. The same diagrams render on GitHub in [Diagrams for every tutorial](tutorial-diagrams.md).
+7. [How OmniNode works](how-omninode-works.md), then [Building on the ONEX runtime](getting-started-local.md). For developers who want the design in plain words, then want to write their own nodes. The second guide needs no model and no account.
 
-| | Guide | What it is for |
-|---|---|---|
-| **1** | **[Delegation quickstart](onex-plugin-quickstart.md)** | **Hand a task to a model you choose, on your own machine or your own provider key, and get back the answer plus a receipt naming the model.** Install, first delegation, receipts, `onex metering`, the local dashboard and the Claude Code plugin, in about 15 minutes. **Start here** to evaluate OmniNode. |
-| **2** | [Building on the ONEX runtime](getting-started-local.md) | For developers writing their own nodes. One package, one command, and a real event chain you can read back out of a local database file, with no broker, no database server, no container runtime and no account. It needs no model and does not delegate. |
-| **3** | [Self-hosting the full stack](getting-started-self-hosted.md) | On your own infrastructure, in containers. The scale-up chapter: a real broker, PostgreSQL, a cache, an identity provider, and the runtime services on top. Read it when you have actually outgrown the local runtime; the page opens with the list of reasons that qualify. |
-| **4** | [Connecting to the cloud](connecting-to-the-cloud.md) | The hosted service, which is waitlist-gated, not yet open to outside users, and not part of the beta. Nothing on the delegation path needs it. |
-| **5** | [Combining deployment tiers](combining-deployment-tiers.md) | More than one of the runtime tiers at once. The seams between them: which knob moves you across one, what changes when you cross it, and what stays identical. |
+The beta is the local install: delegation from your own computer to a model you run or a provider on your own key, with no OmniNode account ([ADR-0053](../adrs/ADR-0053-beta-scope-local-install-own-keys.md)). OmniNode does not sell inference; you pay your provider directly.
 
-The [Self-hosted quickstart](self-hosted-quickstart.md) is the shortest path to run it on one machine you control, with or without containers, and says what is not supported yet.
+More guides, for when you need them:
 
-[Supported platforms](supported-platforms.md) says where the `onex` tool installs, and how, on each kind of computer.
+| Guide | What it is for |
+|---|---|
+| [Self-hosting the full stack](getting-started-self-hosted.md) | Running the platform's own services on your own infrastructure: a real broker, PostgreSQL, a cache, an identity provider and the runtime. Read it when one machine is no longer enough. |
+| [Combining deployment tiers](combining-deployment-tiers.md) | Using more than one runtime tier at once: which knob moves you across one, and what stays the same. |
 
 ## Everything else
 
