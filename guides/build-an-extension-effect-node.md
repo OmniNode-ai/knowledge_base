@@ -731,14 +731,17 @@ Validating ....
        Files processed: 1
   [PASS] patterns
        Files processed: 22
-       Issues: 3
+       Issues: 6
+         - tests/conftest.py: Line 22: Class name '_AlwaysBillingHandler' contains anti-pattern 'Handler' - use specific domain terminology
+         - tests/conftest.py: Line 22: Class name '_AlwaysBillingHandler' should use PascalCase
+         - tests/conftest.py: Line 25: Function name 'do_GET' should use snake_case
          - src/acme_status/local_status_service.py: Line 17: Class name '_StatusRequestHandler' contains anti-pattern 'Handler' - use specific domain terminology
          - src/acme_status/local_status_service.py: Line 17: Class name '_StatusRequestHandler' should use PascalCase
-         - src/acme_status/local_status_service.py: Line 18: Function name 'do_GET' should use snake_case
+         ... and 1 more
 All validations passed!
 ```
 
-The three issues are advisories about the stand-in service, whose names come from Python's `http.server`. They do not fail the check. Entry points are read when you install, so if you edit them later, run the install again.
+The six issues are advisories about the two stand-in status services, the one in the example and the faulty one in the tests, whose names come from Python's `http.server`. They do not fail the check. Entry points are read when you install, so if you edit them later, run the install again.
 
 ### Step 11. Run the whole trip
 
