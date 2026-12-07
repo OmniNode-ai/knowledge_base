@@ -12,7 +12,8 @@ class ProtocolStatusSource(Protocol):
     An implementation raises ModelOnexError and nothing else:
     NOT_FOUND when the source has never heard of the service,
     NETWORK_ERROR when the source cannot be reached and
-    OPERATION_FAILED when it answers with something unusable.
+    OPERATION_FAILED when it answers with something unusable, or with a report
+    about a different service than the one asked about.
     """
 
     def get_status(self, service: str) -> ModelStatusReport:

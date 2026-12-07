@@ -768,6 +768,7 @@ Knowledge base artifacts grouped by topic.
 - **[Connecting to the OmniNode Cloud](../guides/connecting-to-the-cloud.md)** (guide)
 - **[How OmniNode works](../guides/how-omninode-works.md)** (guide)
 - **[Delegation quickstart](../guides/onex-plugin-quickstart.md)** (guide)
+- **[Run a status check before delegating a task](../guides/run-a-status-check-before-delegating.md)** (guide)
 - **[Self-hosted quickstart: run OmniNode on one machine](../guides/self-hosted-quickstart.md)** (guide)
 - **[Diagrams for every tutorial](../guides/tutorial-diagrams.md)** (guide)
 - **[What OmniNode is, and where it stands](../guides/what-is-omninode.md)** (guide)
@@ -1146,6 +1147,7 @@ Knowledge base artifacts grouped by topic.
 ## extension
 
 - **[Connect your first service to OmniNode](../guides/build-an-extension-effect-node.md)** (guide)
+- **[Run a status check before delegating a task](../guides/run-a-status-check-before-delegating.md)** (guide)
 
 ## fail-fast
 
@@ -1214,6 +1216,10 @@ Knowledge base artifacts grouped by topic.
 ## full
 
 - **[Cold-lane full bring-up (deps + migration one-shots + full `--profile runtime`)](../runbooks/cold-lane-full-bringup.md)** (runbook)
+
+## gate
+
+- **[Run a status check before delegating a task](../guides/run-a-status-check-before-delegating.md)** (guide)
 
 ## gates
 
@@ -2177,6 +2183,7 @@ Knowledge base artifacts grouped by topic.
 
 - **[ONEX Architecture Overview](../architecture/onex-runtime-overview.md)** (architecture)
 - **[Connect your first service to OmniNode](../guides/build-an-extension-effect-node.md)** (guide)
+- **[Run a status check before delegating a task](../guides/run-a-status-check-before-delegating.md)** (guide)
 - **[Event Envelope Canonical Field Names](../reference/event-envelope-field-names.md)** (reference)
 - **[ONEX Core Terminology](../reference/onex-terminology.md)** (reference)
 - **[ONEX Kafka Topic Naming Standard](../reference/onex-topic-taxonomy.md)** (reference)
@@ -2220,6 +2227,7 @@ Knowledge base artifacts grouped by topic.
 - **[Validation Orchestrator — Activation Guide](../guides/omnibase-infra-validation-orchestrator-activation.md)** (guide)
 - **[ORCHESTRATOR Node Tutorial: Build a Data Processing Pipeline](../guides/onex-node-building-06-orchestrator-node-tutorial.md)** (guide)
 - **[ORCHESTRATOR Node Template](../guides/onex-orchestrator-node-template.md)** (guide)
+- **[Run a status check before delegating a task](../guides/run-a-status-check-before-delegating.md)** (guide)
 - **[Node Registration Orchestrator](../reference/omnibase-infra-node-registration-orchestrator.md)** (reference)
 
 ## orchestrator-nodes

@@ -14,8 +14,7 @@ cleanup() {
 trap cleanup EXIT
 
 uv build --wheel --out-dir "$work/dist" "$source_dir"
-uv venv --python 3.12 "$work/venv"
-uv pip install --python "$work/venv/bin/python" "$work"/dist/acme_status-*.whl omninode-onex
+"$source_dir/install-wheel.sh" "$work/venv" "$(ls "$work"/dist/acme_status-*.whl)"
 
 mkdir "$work/elsewhere"
 cd "$work/elsewhere"

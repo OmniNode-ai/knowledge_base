@@ -5,12 +5,13 @@ date: "2026-12-07"
 title: "Connect your first service to OmniNode"
 topics: [extension, effect, node, adapter, protocol, packaging, onex]
 refs:
+  - guides/run-a-status-check-before-delegating.md
   - guides/handler-authoring-guide.md
   - guides/getting-started-local.md
   - guides/omnibase-core-first-node.md
   - guides/onex-effect-boundary.md
   - guides/onex-plugin-quickstart.md
-summary: "For a developer who asks how to connect their service to OmniNode. Follow one request from the onex command to a local status service and back, build the extension file by file with tests at each step, then build the wheel, install it in a fresh environment and run the check from outside the source directory. Last, wrap the existing delegation workflow so a delegated task runs only when the check says the service is healthy."
+summary: "For a developer who asks how to connect their service to OmniNode. Follow one request from the onex command to a local status service and back, build the extension file by file with tests at each step, then build the wheel, install it in a fresh environment and run the check from outside the source directory, the way a teammate would. The follow-on guide runs a status check before delegating a task."
 ---
 
 # Connect your first service to OmniNode
@@ -19,9 +20,11 @@ You'll give OmniNode the name `billing`. Your extension will ask a local status 
 
 This guide is for a developer who asks "How do I connect our service?". If you want to try Delegation, start with the [Delegation quickstart](onex-plugin-quickstart.md) instead. It needs no code.
 
-The complete example is the folder [`examples/acme-status`](examples/acme-status/). Every code block below is one of its files, linked above the block, in the order you create them. CI runs the same `pytest` command you run in step 9, and builds, installs and runs the wheel the way step 12 does. Section 4 then runs your check as a step inside the delegation workflow you already use, with a stand-in model; CI runs that too, the way step 21 does.
+The guide ends when a teammate installs your wheel and gets a real status answer. A second guide, [Run a status check before delegating a task](run-a-status-check-before-delegating.md), picks up from there.
 
-The files were built and run against `omninode-onex` 0.0.3, which installs `omnibase-core` 0.47.90, on CPython 3.12. The command outputs in steps 9 to 12 were copied from a run of this page from an empty directory. The sidebar and the common-mistakes texts are from earlier runs of the same install. Anything that is not built yet is marked **coming**.
+The complete example is the folder [`examples/acme-status`](examples/acme-status/). Every code block below is one of its files, linked above the block, in the order you create them. CI does two things with this page. It runs the example's `pytest` command and wheel check. It also builds the example again from the page itself, in an empty directory, taking each file and command in the order shown here, so a missing file or a wrong directory in the text fails the build.
+
+The files were built and run against `omninode-onex` 0.0.3, which installs `omnibase-core` 0.47.90 and `omnimarket` 0.4.340, on CPython 3.12. Every install command below names those versions, so you get the combination that was tested. The command outputs in steps 9 to 12 were copied from a run of this page from an empty directory. The sidebar and the common-mistakes texts are from earlier runs of the same install. Anything that is not built yet is marked **coming**.
 
 ---
 
@@ -75,7 +78,7 @@ You need Python 3.12 and [`uv`](https://docs.astral.sh/uv/). Start in an empty d
 mkdir acme && cd acme
 uv venv --python 3.12 .venv
 source .venv/bin/activate
-uv pip install omninode-onex pytest
+uv pip install omninode-onex==0.0.3 pytest==9.2.0
 onex init acme-status
 cd acme-status
 onex new node status-check --type effect
@@ -83,7 +86,7 @@ mkdir -p src/acme_status/{models,protocols,adapters}
 touch src/acme_status/{models,protocols,adapters}/__init__.py
 ```
 
-Install `omninode-onex`, not `omnibase-core` alone. Only `omninode-onex` gives you the `onex` command. Every command from here on runs inside `acme-status` with the environment active.
+Install `omninode-onex`, not `omnibase-core` alone. Only `omninode-onex` gives you the `onex` command. The version is pinned because a newer one may change what the steps below rely on. Unpinned, you get whatever is newest on the day you read this. Every command from here on runs inside `acme-status` with the environment active.
 
 `onex new node` writes a working node that returns an empty answer. The steps below replace its files one at a time and add a few of your own. Leave `node_status_check_effect.py` alone. This extension does not use it.
 
@@ -173,7 +176,8 @@ class ProtocolStatusSource(Protocol):
     An implementation raises ModelOnexError and nothing else:
     NOT_FOUND when the source has never heard of the service,
     NETWORK_ERROR when the source cannot be reached and
-    OPERATION_FAILED when it answers with something unusable.
+    OPERATION_FAILED when it answers with something unusable, or with a report
+    about a different service than the one asked about.
     """
 
     def get_status(self, service: str) -> ModelStatusReport:
@@ -275,19 +279,29 @@ class AdapterStatusSourceHttp:
                 service=service,
             ) from exc
         try:
-            return ModelStatusReport.model_validate(json.loads(body))
+            report = ModelStatusReport.model_validate(json.loads(body))
         except (ValueError, ValidationError) as exc:
             raise ModelOnexError(
                 error_code=EnumCoreErrorCode.OPERATION_FAILED,
                 message="the status source answered with something unusable",
                 service=service,
             ) from exc
+        if report.service != service:
+            # A well-formed answer can still answer the wrong question.
+            raise ModelOnexError(
+                error_code=EnumCoreErrorCode.OPERATION_FAILED,
+                message="the status source answered about a different service",
+                service=service,
+                answered_service=report.service,
+            )
+        return report
 ```
 
 Both adapters follow the same rules, and these rules are what make an adapter replaceable.
 
 - **Translate every vendor failure into the protocol's errors.** No `HTTPError` and no `KeyError` leaves an adapter. Chain the original with `from exc`, so the cause is kept.
 - **Return the typed model, never the vendor's raw reply.** A reply that does not fit the model is an `OPERATION_FAILED`, not a crash later.
+- **Check that the answer is about the question.** A reply can fit the model perfectly and still answer the wrong question: you ask about `checkout` and a faulty status service sends a valid report that says `billing` is up. The adapter compares the report's `service` with the name it was asked about and raises `OPERATION_FAILED` when they differ. Without that check, a caller reads "billing is up" as "checkout is up". Step 6 tests it.
 - **Pass context as keyword arguments.** `ModelOnexError` takes extra keywords (`service=service`) as its context. Do not wrap them in a `context=` dict, which would nest them one level down.
 - **Keep secrets and addresses out of the code.** The adapter takes its address as an argument.
 - **Put no vendor type in the protocol.** If the protocol mentions a vendor's class, you have written a wrapper and not a protocol.
@@ -335,13 +349,15 @@ if __name__ == "__main__":
 
 ### Step 6. The first test every adapter must pass
 
-One test file against the protocol, run through every adapter. A new adapter is accepted when it passes the same tests as the others. This file is the specification of the protocol, in code. The `http_source` fixture starts the local status service above on a free port.
+One test file against the protocol, run through every adapter. A new adapter is accepted when it passes the same tests as the others. This file is the specification of the protocol, in code. The `http_source` fixture starts the local status service above on a free port. The `mislabeled_source` fixture starts a faulty one that answers about `billing` whatever you ask.
 
 File: [`tests/conftest.py`](examples/acme-status/tests/conftest.py)
 
 ```python
+import json
 import threading
 from collections.abc import Iterator
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
@@ -352,6 +368,28 @@ from acme_status.local_status_service import make_server
 @pytest.fixture
 def http_source() -> Iterator[AdapterStatusSourceHttp]:
     server = make_server(0)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield AdapterStatusSourceHttp(f"http://127.0.0.1:{server.server_port}")
+    server.shutdown()
+    server.server_close()
+
+
+class _AlwaysBillingHandler(BaseHTTPRequestHandler):
+    """A status service with a bug: whatever you ask about, it answers about billing."""
+
+    def do_GET(self) -> None:
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(json.dumps({"service": "billing", "state": "up", "detail": ""}).encode())
+
+    def log_message(self, format: str, *args: object) -> None:
+        pass
+
+
+@pytest.fixture
+def mislabeled_source() -> Iterator[AdapterStatusSourceHttp]:
+    server = HTTPServer(("127.0.0.1", 0), _AlwaysBillingHandler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     yield AdapterStatusSourceHttp(f"http://127.0.0.1:{server.server_port}")
@@ -400,7 +438,17 @@ def test_unreachable_source_raises_network_error() -> None:
     with pytest.raises(ModelOnexError) as raised:
         dead.get_status("billing")
     assert raised.value.error_code == EnumCoreErrorCode.NETWORK_ERROR
+
+
+def test_an_answer_about_another_service_is_refused(
+    mislabeled_source: AdapterStatusSourceHttp,
+) -> None:
+    with pytest.raises(ModelOnexError) as raised:
+        mislabeled_source.get_status("checkout")
+    assert raised.value.error_code == EnumCoreErrorCode.OPERATION_FAILED
 ```
+
+The last test is the one to remember. It sends the adapter a well-formed answer to the wrong question and expects a refusal.
 
 To add an adapter for a different vendor later, add its name to `params` and make the `source` fixture return it. If it passes, the handler works with it unchanged.
 
@@ -580,7 +628,7 @@ python -m pytest tests -q
 
 ```text
 ...............                                                          [100%]
-15 passed in 1.03s
+16 passed in 1.03s
 ```
 
 (`pytest` may print a deprecation warning from a plugin above that line. It is not about your code.)
@@ -639,7 +687,7 @@ The contract must carry `name` and `contract_version`. Section 8 shows the error
 
 `onex` finds your node through a Python entry point in `pyproject.toml`. This also fixes the package settings you will ship in step 12, so replace the whole file. The entry point names the node on the left and the package that holds `contract.yaml` on the right.
 
-File: [`pyproject.toml`](examples/acme-status/pyproject.toml)
+File: [`pyproject.toml`](examples/acme-status/stages/connect-pyproject.toml)
 
 ```toml
 [build-system]
@@ -696,12 +744,14 @@ The three issues are advisories about the stand-in service, whose names come fro
 
 Start the local status service in one terminal, from `acme-status` with the environment active:
 
+<!-- walk: background -->
 ```bash
 python -m acme_status.local_status_service
 ```
 
 In a second terminal, in the same place, ask about `billing`:
 
+<!-- walk: wait-port 8765 -->
 ```bash
 echo '{"service": "billing"}' > input.json
 ACME_STATUS_URL=http://127.0.0.1:8765 onex node status_check --input input.json
@@ -740,6 +790,8 @@ The run completes with exit code 0, and the answer is a negative one:
 
 Now stop the status service (Ctrl-C in its terminal) and ask about `billing` again:
 
+<!-- walk: before: kill %1 -->
+<!-- walk: expect-exit 1 -->
 ```bash
 ACME_STATUS_URL=http://127.0.0.1:8765 onex node status_check --input input.json
 ```
@@ -777,7 +829,7 @@ Leave the source directory and make a fresh environment. Install the built file,
 ```bash
 cd ..
 uv venv --python 3.12 fresh-venv
-uv pip install --python fresh-venv/bin/python acme-status/dist/acme_status-0.1.0-py3-none-any.whl omninode-onex
+uv pip install --python fresh-venv/bin/python acme-status/dist/acme_status-0.1.0-py3-none-any.whl omninode-onex==0.0.3
 ```
 
 Run the billing check from an empty directory. The local status service ships in the wheel, so start it from the new environment:
@@ -785,6 +837,7 @@ Run the billing check from an empty directory. The local status service ships in
 ```bash
 mkdir elsewhere && cd elsewhere
 ../fresh-venv/bin/python -m acme_status.local_status_service &
+sleep 1
 echo '{"service": "billing"}' > input.json
 ACME_STATUS_URL=http://127.0.0.1:8765 ../fresh-venv/bin/onex node status_check --input input.json
 kill %1
@@ -794,7 +847,13 @@ kill %1
 RuntimeLocal: result=completed
 ```
 
-`.onex_state/workflow_result.json` holds the same `healthy: true` answer as before, from a wheel installed in an environment that has never seen your source directory. The folder [`examples/acme-status`](examples/acme-status/) carries this as a script, [`check-wheel-install.sh`](examples/acme-status/check-wheel-install.sh), and CI runs it.
+You are now in `elsewhere`, not in your source directory. Go back before you do anything else:
+
+```bash
+cd ../acme-status
+```
+
+`.onex_state/workflow_result.json` holds the same `healthy: true` answer as before, from a wheel installed in an environment that has never seen your source directory. The folder [`examples/acme-status`](examples/acme-status/) carries this as a script, [`check-wheel-install.sh`](examples/acme-status/check-wheel-install.sh), and CI runs it. The script installs the pinned versions from [`tested-versions.txt`](examples/acme-status/tested-versions.txt), the same ones named in this guide.
 
 Your teammate now has what you built. There is no separate switch to turn one node on. A node is available when its package is installed and advertises the entry point, and it is gone when the package is uninstalled. To see what a package contributes, list its entry points:
 
@@ -804,588 +863,13 @@ python -c "from importlib.metadata import entry_points; print(sorted(e.name for 
 
 ---
 
-## 4. Use your extension in an existing workflow
-
-So far your node runs alone. Here it runs inside **delegation**, the workflow you already run with `onex delegate` after the [Delegation quickstart](onex-plugin-quickstart.md). A delegated task now starts with your status check. If the service is healthy, delegation runs. If it is not, delegation never starts.
-
-### What is and is not possible today
-
-Read this first. It decides how the rest of the section is built.
-
-- **Delegation has no place to plug an extension in.** It has no list of steps you can add to, no hook before or after a task, no tool a task can call, and no provider or routing slot for your code. What shows this: its request refuses any field it does not know, its task types and acceptance criteria are fixed lists, and `onex delegate --help-all` lists no option that names a node. This was read at `omnimarket` 0.4.340.
-- **What works today is wrapping.** You write your own orchestrator node. It runs your check, and then it calls the same delegation handler that `onex delegate` calls. The node you build here does exactly that.
-- **The wrapper imports a class from `omnimarket`.** That class is not a documented, stable interface. The wrapper is pinned by the range of `omninode-onex` you install, and the script at the end of this section is the check that tells you when a newer version breaks it. The handler's own logic is tested without it, with a fake delegation.
-- **The step list in the contract is a description today.** The local runner does not run it, and it does not check the names in it. A wrong node name there is not caught by `onex node`. A test in this section checks the names instead.
-- **The check is not part of the delegation's own record.** The check and the answer are in your node's result file, `.onex_state/workflow_result.json`. The run folder with `receipt.json` is written by `onex delegate`, not by this node.
-- **One nearby path exists and is not a fit.** `onex delegate --test-file` and `--named-test` grade a *code* answer by tests you supply, after the model has answered. They run in a sandbox the runner builds. They cannot call your node, and they grade the answer, not your service.
-- **Not tried:** the container stack with a broker. Everything here ran in one process on one machine, with a stand-in model.
-
-Whether delegation will one day accept an extension is not stated in anything this guide could find. Do not plan around it.
-
-### One request, there and back
-
-You ask for a task on `billing`. The request goes through your check first, then through delegation, and the answer comes back up.
-
-```text
-onex node gated_delegate  {service: billing, prompt: ...}
-  -> gated handler asks the status_check handler -> adapter asks the status service
-  <- healthy: true
-  -> gated handler hands the prompt to the delegation handler
-     -> routing picks the first model -> the model answers -> the quality gate accepts
-  <- the answer
-  <- gated handler returns {healthy: true, delegated: true, answer: ...}
-```
-
-The inputs are wired by name. `service` goes to your check. `prompt` goes to delegation. The output carries the check's answer and delegation's answer together.
-
-The ending depends on what the check says. The first two rows are the two rows from section 1, now with a second step behind them.
-
-| What happens at the check | What the run does | You get |
-|---|---|---|
-| `billing` is up | Delegation runs. | Run completes, exit code 0. `healthy` true, `delegated` true, the answer. |
-| `checkout` is down | Delegation never starts. A negative answer is still a successful check. | Run completes, exit code 0. `healthy` false, `delegated` false, no answer. |
-| The status service cannot be reached | Your handler raises. Delegation never starts. | Run fails, exit code 1. No result. |
-| Delegation cannot complete | The adapter raises. | Run fails, exit code 1. No result. |
-
-A down service does not fail the run, because "do not delegate now" is an answer. An unreachable status service does fail it, because nobody answered.
-
-### Step 13. What delegation gives back
-
-Delegation's own answer type has dozens of fields. Your handler needs two, the text and the model. Define a small type for what the handler needs, so a change in delegation's shape stays inside one adapter.
-
-File: [`src/acme_status/models/model_delegation_answer.py`](examples/acme-status/src/acme_status/models/model_delegation_answer.py)
-
-```python
-from pydantic import BaseModel, ConfigDict
-
-__all__ = ["ModelDelegationAnswer"]
-
-
-class ModelDelegationAnswer(BaseModel):
-    """What delegation gives back: the answer text and the model that wrote it."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    answer: str
-    model: str
-```
-
-The handler's written-down need, in the same way as the status source in step 3:
-
-File: [`src/acme_status/protocols/protocol_delegation.py`](examples/acme-status/src/acme_status/protocols/protocol_delegation.py)
-
-```python
-from typing import Protocol, runtime_checkable
-
-from acme_status.models.model_delegation_answer import ModelDelegationAnswer
-
-__all__ = ["ProtocolDelegation"]
-
-
-@runtime_checkable
-class ProtocolDelegation(Protocol):
-    """Hand one task to the existing delegation workflow and wait for its answer.
-
-    An implementation returns the answer, or raises ModelOnexError when the
-    delegation does not complete.
-    """
-
-    async def delegate(self, prompt: str) -> ModelDelegationAnswer:
-        """Run ``prompt`` through delegation."""
-        ...
-```
-
-### Step 14. The adapter that calls delegation
-
-This is the only file that knows about `omnimarket`. It builds the same request `onex delegate` builds, with the task type `document` and the source `external-client`, and refuses to return an answer unless delegation completed.
-
-File: [`src/acme_status/adapters/adapter_delegation_onex.py`](examples/acme-status/src/acme_status/adapters/adapter_delegation_onex.py)
-
-```python
-from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
-from omnibase_core.errors.model_onex_error import ModelOnexError
-from omnimarket.models.delegation.wire.model_delegate_skill_request import (
-    ModelDelegateSkillRequest,
-)
-from omnimarket.nodes.node_delegate_skill_orchestrator.handlers.handler_delegate_skill import (
-    HandlerDelegateSkill,
-)
-
-from acme_status.models.model_delegation_answer import ModelDelegationAnswer
-
-__all__ = ["AdapterDelegationOnex"]
-
-
-class AdapterDelegationOnex:
-    """Run a task through the same delegation handler that `onex delegate` runs."""
-
-    def __init__(self, event_bus: object | None = None) -> None:
-        self._handler = HandlerDelegateSkill(event_bus)  # type: ignore[arg-type]
-
-    async def delegate(self, prompt: str) -> ModelDelegationAnswer:
-        request = ModelDelegateSkillRequest(
-            prompt=prompt, task_type="document", source="external-client"
-        )
-        result = await self._handler.handle(request)
-        if result is None or result.status != "completed":
-            reason = "no answer" if result is None else result.error_message or result.status
-            raise ModelOnexError(
-                error_code=EnumCoreErrorCode.OPERATION_FAILED,
-                message=f"delegation did not complete: {reason}",
-            )
-        return ModelDelegationAnswer(answer=result.response, model=result.model_name)
-```
-
-### Step 15. The new node's input and output
-
-Create the folders for the new node. The scaffold command writes files you do not need here, so make the folders by hand:
-
-```bash
-mkdir -p src/acme_status/nodes/gated_delegate/{models,handlers}
-touch src/acme_status/nodes/gated_delegate/{__init__,models/__init__,handlers/__init__}.py
-```
-
-File: [`src/acme_status/nodes/gated_delegate/models/model_gated_delegate_input.py`](examples/acme-status/src/acme_status/nodes/gated_delegate/models/model_gated_delegate_input.py)
-
-```python
-from pydantic import BaseModel, ConfigDict, Field
-
-__all__ = ["ModelGatedDelegateInput"]
-
-
-class ModelGatedDelegateInput(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    service: str = Field(min_length=1, description="Service that must be healthy first")
-    prompt: str = Field(min_length=1, description="The task to delegate")
-```
-
-File: [`src/acme_status/nodes/gated_delegate/models/model_gated_delegate_output.py`](examples/acme-status/src/acme_status/nodes/gated_delegate/models/model_gated_delegate_output.py)
-
-```python
-from pydantic import BaseModel, ConfigDict, Field
-
-__all__ = ["ModelGatedDelegateOutput"]
-
-
-class ModelGatedDelegateOutput(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    service: str = Field(min_length=1)
-    healthy: bool = Field(description="The status check's answer")
-    detail: str = ""
-    delegated: bool = Field(description="True only when delegation ran")
-    answer: str = ""
-    model: str = ""
-```
-
-### Step 16. The handler
-
-The handler is the whole workflow, in the order of the table above. It calls your existing `HandlerStatusCheck` directly, in the same process, and it calls delegation through the protocol. Both are replaceable in a test.
-
-File: [`src/acme_status/nodes/gated_delegate/handlers/handler_gated_delegate.py`](examples/acme-status/src/acme_status/nodes/gated_delegate/handlers/handler_gated_delegate.py)
-
-```python
-from acme_status.adapters.adapter_delegation_onex import AdapterDelegationOnex
-from acme_status.nodes.gated_delegate.models.model_gated_delegate_input import (
-    ModelGatedDelegateInput,
-)
-from acme_status.nodes.gated_delegate.models.model_gated_delegate_output import (
-    ModelGatedDelegateOutput,
-)
-from acme_status.nodes.status_check.handlers.handler_status_check import (
-    HandlerStatusCheck,
-)
-from acme_status.nodes.status_check.models.model_status_check_input import (
-    ModelStatusCheckInput,
-)
-from acme_status.protocols.protocol_delegation import ProtocolDelegation
-
-__all__ = ["HandlerGatedDelegate"]
-
-
-class HandlerGatedDelegate:
-    def __init__(
-        self,
-        event_bus: object | None = None,
-        status: HandlerStatusCheck | None = None,
-        delegation: ProtocolDelegation | None = None,
-    ) -> None:
-        self._status = status or HandlerStatusCheck()
-        self._delegation = delegation or AdapterDelegationOnex(event_bus)
-
-    async def handle(self, request: ModelGatedDelegateInput) -> ModelGatedDelegateOutput:
-        # A failed check raises here and the run fails. Delegation never starts.
-        check = self._status.handle(ModelStatusCheckInput(service=request.service))
-        if not check.healthy:
-            # A negative answer: the check worked, so the run completes without delegating.
-            return ModelGatedDelegateOutput(
-                service=check.service, healthy=False, detail=check.detail, delegated=False
-            )
-        result = await self._delegation.delegate(request.prompt)
-        return ModelGatedDelegateOutput(
-            service=check.service,
-            healthy=True,
-            delegated=True,
-            answer=result.answer,
-            model=result.model,
-        )
-```
-
-The line `self._status.handle(...)` is where a failed check stops the run: it raises, and the line that calls delegation is never reached. The `if not check.healthy` branch is where a negative answer stops it, with a normal result.
-
-### Step 17. Tests for both endings
-
-The tests give the handler the in-memory status source from step 4 and a fake delegation that records what it is asked. Four tests cover the four rows of the table.
-
-File: [`tests/test_gated_delegate_handler.py`](examples/acme-status/tests/test_gated_delegate_handler.py)
-
-```python
-import asyncio
-
-import pytest
-from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
-from omnibase_core.errors.model_onex_error import ModelOnexError
-
-from acme_status.adapters.adapter_status_source_memory import AdapterStatusSourceMemory
-from acme_status.models.model_delegation_answer import ModelDelegationAnswer
-from acme_status.models.model_status_report import ModelStatusReport
-from acme_status.nodes.gated_delegate.handlers.handler_gated_delegate import (
-    HandlerGatedDelegate,
-)
-from acme_status.nodes.gated_delegate.models.model_gated_delegate_input import (
-    ModelGatedDelegateInput,
-)
-from acme_status.nodes.gated_delegate.models.model_gated_delegate_output import (
-    ModelGatedDelegateOutput,
-)
-from acme_status.nodes.status_check.handlers.handler_status_check import (
-    HandlerStatusCheck,
-)
-
-STATUS = HandlerStatusCheck(
-    source=AdapterStatusSourceMemory(
-        {
-            "billing": ModelStatusReport(service="billing", state="up"),
-            "checkout": ModelStatusReport(service="checkout", state="down", detail="database unreachable"),
-        }
-    )
-)
-
-
-class FakeDelegation:
-    """Records the prompts it is given and answers with a fixed text."""
-
-    def __init__(self, fails: bool = False) -> None:
-        self.prompts: list[str] = []
-        self._fails = fails
-
-    async def delegate(self, prompt: str) -> ModelDelegationAnswer:
-        self.prompts.append(prompt)
-        if self._fails:
-            raise ModelOnexError(error_code=EnumCoreErrorCode.OPERATION_FAILED, message="no answer")
-        return ModelDelegationAnswer(answer="Hello", model="fake-model")
-
-
-def run_gated(delegation: FakeDelegation, service: str) -> ModelGatedDelegateOutput:
-    handler = HandlerGatedDelegate(status=STATUS, delegation=delegation)
-    request = ModelGatedDelegateInput(service=service, prompt="say hello in one word")
-    return asyncio.run(handler.handle(request))
-
-
-def test_a_healthy_service_lets_delegation_run() -> None:
-    delegation = FakeDelegation()
-    out = run_gated(delegation, "billing")
-    assert delegation.prompts == ["say hello in one word"]
-    assert (out.healthy, out.delegated, out.answer, out.model) == (True, True, "Hello", "fake-model")
-
-
-def test_a_service_that_is_down_stops_before_delegation_with_a_negative_answer() -> None:
-    delegation = FakeDelegation()
-    out = run_gated(delegation, "checkout")
-    assert delegation.prompts == []
-    assert (out.healthy, out.delegated, out.detail) == (False, False, "database unreachable")
-
-
-def test_a_failed_check_raises_and_delegation_never_starts() -> None:
-    delegation = FakeDelegation()
-    with pytest.raises(ModelOnexError) as raised:
-        run_gated(delegation, "nope")
-    assert raised.value.error_code == EnumCoreErrorCode.NOT_FOUND
-    assert delegation.prompts == []
-
-
-def test_a_delegation_that_does_not_complete_fails_the_run() -> None:
-    with pytest.raises(ModelOnexError) as raised:
-        run_gated(FakeDelegation(fails=True), "billing")
-    assert raised.value.error_code == EnumCoreErrorCode.OPERATION_FAILED
-```
-
-A second test reads the contract you are about to write and checks its step list, because the local runner does not.
-
-File: [`tests/test_gated_delegate_contract.py`](examples/acme-status/tests/test_gated_delegate_contract.py)
-
-```python
-from pathlib import Path
-
-import yaml
-
-CONTRACT = Path(__file__).parent.parent / "src/acme_status/nodes/gated_delegate/contract.yaml"
-
-
-def test_the_contract_lists_the_check_before_the_existing_delegation_workflow() -> None:
-    contract = yaml.safe_load(CONTRACT.read_text())
-    graph = contract["workflow_coordination"]["workflow_definition"]["execution_graph"]
-    steps = [node["step_config"]["node"] for node in graph["nodes"]]
-    assert steps == ["status_check", "node_delegate_skill_orchestrator"]
-```
-
-### Step 18. The contract and the entry point
-
-The contract names the node, its models and its handler, the same way as step 10. The new part is `workflow_coordination`: it lists the two steps, your check first and the existing delegation workflow second.
-
-File: [`src/acme_status/nodes/gated_delegate/contract.yaml`](examples/acme-status/src/acme_status/nodes/gated_delegate/contract.yaml)
-
-```yaml
-name: gated_delegate
-node_type: ORCHESTRATOR_GENERIC
-contract_version: {major: 1, minor: 0, patch: 0}
-node_version: {major: 0, minor: 1, patch: 0}
-
-input_model: acme_status.nodes.gated_delegate.models.model_gated_delegate_input.ModelGatedDelegateInput
-output_model: acme_status.nodes.gated_delegate.models.model_gated_delegate_output.ModelGatedDelegateOutput
-
-handler:
-  module: acme_status.nodes.gated_delegate.handlers.handler_gated_delegate
-  class: HandlerGatedDelegate
-  input_model: acme_status.nodes.gated_delegate.models.model_gated_delegate_input.ModelGatedDelegateInput
-handler_routing:
-  default_handler: acme_status.nodes.gated_delegate.handlers.handler_gated_delegate:HandlerGatedDelegate
-
-workflow_coordination:
-  workflow_definition:
-    workflow_metadata:
-      workflow_name: gated_delegate
-      workflow_version: {major: 1, minor: 0, patch: 0}
-      description: Check a service's status, then delegate a task only if it is healthy.
-    execution_graph:
-      nodes:
-        - node_id: check_status
-          node_type: EFFECT_GENERIC
-          description: Ask the status service how the named service is doing.
-          step_config:
-            node: status_check
-        - node_id: delegate
-          node_type: ORCHESTRATOR_GENERIC
-          description: The existing delegation workflow, run only when the check says healthy.
-          step_config:
-            node: node_delegate_skill_orchestrator
-    coordination_rules:
-      execution_mode: sequential
-      parallel_execution_allowed: false
-      failure_recovery_strategy: fail_fast
-      recovery_enabled: false
-
-terminal_event: onex.evt.acme_status.gated_delegate-completed.v1
-event_bus:
-  subscribe_topics:
-    - onex.cmd.acme_status.gated_delegate-requested.v1
-  publish_topics:
-    - onex.evt.acme_status.gated_delegate-completed.v1
-
-descriptor:
-  node_archetype: orchestrator
-  purity: impure
-  runtime_profiles: [effects]
-  idempotent: false
-  timeout_ms: 300000
-
-required_env:
-  - name: ACME_STATUS_URL
-    description: Base URL of the status service; no default
-```
-
-Register the node. Add one line under the existing entry point:
-
-Add to: [`pyproject.toml`](examples/acme-status/pyproject.toml)
-
-```toml
-gated_delegate = "acme_status.nodes.gated_delegate"
-```
-
-Entry points are read when you install, so install again, then run every test you have:
-
-```bash
-uv pip install -e .
-python -m pytest tests -q
-```
-
-```text
-....................                                                     [100%]
-20 passed in 3.97s
-```
-
-That is the 15 tests from step 9 and five new ones.
-
-### Step 19. A stand-in model
-
-Delegation needs a model to talk to. The Delegation quickstart uses your own model or a provider key. To try this section with neither, the example carries a stand-in, like the status service. It answers every request with the word `Hello`. It is not a model.
-
-File: [`src/acme_status/local_model_service.py`](examples/acme-status/src/acme_status/local_model_service.py)
-
-```python
-"""A stand-in model server to try delegation against. It is not a real model.
-
-Run it with:  python -m acme_status.local_model_service [port]
-It answers every chat request with the word "Hello".
-"""
-
-import json
-import sys
-from http.server import BaseHTTPRequestHandler, HTTPServer
-
-CHAT_REPLY = {
-    "id": "stand-in",
-    "object": "chat.completion",
-    "created": 0,
-    "model": "stand-in-model",
-    "choices": [
-        {"index": 0, "message": {"role": "assistant", "content": "Hello"}, "finish_reason": "stop"}
-    ],
-    "usage": {"prompt_tokens": 5, "completion_tokens": 1, "total_tokens": 6},
-}
-
-
-class _ModelRequestHandler(BaseHTTPRequestHandler):
-    def _reply(self, body: dict[str, object]) -> None:
-        payload = json.dumps(body).encode()
-        self.send_response(200)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(payload)))
-        self.end_headers()
-        self.wfile.write(payload)
-
-    def do_GET(self) -> None:
-        self._reply({"object": "list", "data": [{"id": "stand-in-model", "object": "model"}]})
-
-    def do_POST(self) -> None:
-        self.rfile.read(int(self.headers.get("Content-Length", 0)))
-        self._reply(CHAT_REPLY)
-
-    def log_message(self, format: str, *args: object) -> None:
-        pass
-
-
-def make_server(port: int = 8766) -> HTTPServer:
-    """Bind on 127.0.0.1. Port 0 picks a free port; read it from ``server_port``."""
-    return HTTPServer(("127.0.0.1", port), _ModelRequestHandler)
-
-
-if __name__ == "__main__":
-    make_server(int(sys.argv[1]) if len(sys.argv) > 1 else 8766).serve_forever()
-```
-
-Delegation reads the models it may use from a file in your home folder, `bifrost_overrides.yaml`. The example keeps the text of that file under another name, so `onex validate` does not mistake it for a node contract. It points both of delegation's local choices at the stand-in:
-
-File: [`stand-in-model-overrides.txt`](examples/acme-status/stand-in-model-overrides.txt)
-
-```yaml
-backends:
-  - backend_id: local-coder
-    endpoint_url: "http://127.0.0.1:8766/v1/chat/completions"
-    model_name: "stand-in-model"
-  - backend_id: local-heavy-reasoning
-    endpoint_url: "http://127.0.0.1:8766/v1/chat/completions"
-    model_name: "stand-in-model"
-```
-
-### Step 20. Run it
-
-If you did the Delegation quickstart, your home folder already holds your own model settings, and the next commands would overwrite them. To keep them, use a scratch home folder. It lasts as long as this terminal. The folder sits next to your project, not in it, so `onex validate` does not read it.
-
-```bash
-mkdir -p ../scratch-home && export HOME="$(cd ../scratch-home && pwd)"
-python -m acme_status.local_status_service &
-python -m acme_status.local_model_service &
-mkdir -p "$HOME/.omninode/delegation"
-cp stand-in-model-overrides.txt "$HOME/.omninode/delegation/bifrost_overrides.yaml"
-```
-
-First run the existing workflow alone, to know it works on its own:
-
-```bash
-onex delegate "say hello in one word"
-```
-
-```text
-Hello
-```
-
-It also prints a line starting `onex delegate: model stand-in-model` and a list of the files of the run, on standard error.
-
-Now run it behind your check. This is the first row of the table, `billing` is up:
-
-```bash
-export ACME_STATUS_URL=http://127.0.0.1:8765
-echo '{"service": "billing", "prompt": "say hello in one word"}' > input.json
-onex node gated_delegate --input input.json
-```
-
-The run ends with `RuntimeLocal: result=completed` and exit code 0. It prints many log lines. One of them is a warning that a quality-gate event was not delivered. That event goes to a bus this local run does not have, and the run is not affected. The answer is in `.onex_state/workflow_result.json`, under `handler_result`:
-
-```json
-{
-  "service": "billing",
-  "healthy": true,
-  "detail": "",
-  "delegated": true,
-  "answer": "Hello",
-  "model": "stand-in-model"
-}
-```
-
-The second row, `checkout` is down:
-
-```bash
-echo '{"service": "checkout", "prompt": "say hello in one word"}' > down.json
-onex node gated_delegate --input down.json
-```
-
-The run completes with exit code 0, and delegation was never started:
-
-```json
-{
-  "service": "checkout",
-  "healthy": false,
-  "detail": "database unreachable",
-  "delegated": false,
-  "answer": "",
-  "model": ""
-}
-```
-
-The third row. Stop the status service and ask about `billing` again:
-
-```bash
-kill %1
-onex node gated_delegate --input input.json
-```
-
-The run ends with `RuntimeLocal: result=failed` and exit code 1, and prints only the same `SkillRoutingError` as in step 11. Stop the stand-in model with `kill %2`. To get back to your own home folder, close this terminal.
-
-### Step 21. Run it from a wheel, from elsewhere
-
-The same check as step 12, for the new node. [`check-delegate-composition.sh`](examples/acme-status/check-delegate-composition.sh) builds the wheel, installs it next to `omninode-onex` in a fresh environment, starts both stand-ins, and from a directory that is not the source runs `onex delegate` alone, then the three runs above. It asserts the answers and the exit codes. It uses a scratch home folder, so it never touches yours. CI runs it.
-
-```bash
-./check-delegate-composition.sh
-```
-
-```text
-gated delegation passed: healthy delegates, down stops, unreachable fails
-```
-
 ---
+
+## 4. Where this guide ends
+
+A teammate can now install your wheel next to `omninode-onex` and ask your extension about a service. That is a working extension.
+
+It is not wired into delegation. The next guide, [Run a status check before delegating a task](run-a-status-check-before-delegating.md), adds a second node that runs this check and then delegates a task only if the service is healthy. It runs as its own command, `onex node gated_delegate`, and does not change `onex delegate`.
 
 ## 5. Sidebar: `onex plugins install` and signing
 
@@ -1419,7 +903,7 @@ A real install also refuses a package that has no `onex-signature` in its metada
 - **Version your package.** `version` follows semantic versioning. Removing or renaming a field, or changing a topic name, is a major release, because other nodes depend on those names.
 - **Adding an output field is not automatically a minor change.** Output models here forbid unknown fields, so a consumer that still holds the old model rejects the new output. Before you call a change compatible, test the new producer's output against the old consumer. That is what `test_an_added_output_field_is_refused_by_the_old_consumer` in step 8 shows: the old consumer refuses a payload with one extra key. If your test fails, either release it as a major version, or let the consumers upgrade first.
 - **Version your contract.** `contract_version` and `node_version` in `contract.yaml` are separate numbers, and they are structured, `{major, minor, patch}`, not strings. Raise `contract_version` when the shape of the input, the output or the topics changes.
-- **Pin the range you tested.** The scaffold writes an unpinned `omnibase-core`. Replace it with the range you ran your tests against, as step 10 does. Here that is the 0.47 line.
+- **Pin the range you tested.** The scaffold writes an unpinned `omnibase-core`. Replace it with the range you ran your tests against, as step 10 does. Here that is the 0.47 line. Tell people who install your wheel which `omninode-onex` to install it with, as this guide does with `==0.0.3`. A package that imports something undocumented from another package also declares that package as a dependency, at the version you tested. The next guide does that.
 - **Ship the contract.** The wheel must contain `contract.yaml`, and it must sit in the package named by the entry point. Step 12 checks that by installing the wheel and running it, which is the check to trust.
 
 ---
@@ -1433,9 +917,7 @@ A real install also refuses a package that has no `onex-signature` in its metada
 | Signing a package so `onex plugins install` accepts it without `--allow-unsigned` | **Coming.** |
 | A per-node on and off switch, and an installed-extension listing with versions | **Coming.** |
 | A shared place to publish an extension | **Coming.** |
-| A place in delegation for an extension: a step, a hook, a tool or a provider | **Not built.** Delegation takes none today, and this guide found no published plan for it. Section 4 wraps delegation in your own node instead. |
-| A supported, documented way to call delegation from your own node | **Not built.** Section 4 imports a class from `omnimarket` that is not a stable interface. |
-| The local runner running or checking the step list in an orchestrator's contract | **Not built.** On the local `onex node` run, the list is a description. |
+| Delegation accepting an extension, and the other limits of wrapping it | Listed at the top of [the next guide](run-a-status-check-before-delegating.md). |
 | An error message from a failed handler on the `onex node` run | **Coming.** Today the run says only that it failed. See mistake 6. |
 
 ---
@@ -1528,6 +1010,7 @@ A handler named `execute` that takes an envelope is the older shape. It runs, an
 
 ## Where to go next
 
+- [Run a status check before delegating a task](run-a-status-check-before-delegating.md): the next guide. Run your check before a delegated task starts.
 - [Delegation quickstart](onex-plugin-quickstart.md): try OmniNode with no code.
 - [Handler Authoring Guide](handler-authoring-guide.md): the handler on its own, with a file-writing effect.
 - [Build Your First Node](omnibase-core-first-node.md): a compute node from scratch.

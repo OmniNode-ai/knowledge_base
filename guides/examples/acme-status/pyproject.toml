@@ -9,6 +9,7 @@ description = "Ask a status service how a named service is doing."
 requires-python = ">=3.12"
 dependencies = [
     "omnibase-core>=0.47.90,<0.48",
+    "omnimarket==0.4.340",
 ]
 
 [project.entry-points."onex.nodes"]

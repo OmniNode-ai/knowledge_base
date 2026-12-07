@@ -36,3 +36,11 @@ def test_unreachable_source_raises_network_error() -> None:
     with pytest.raises(ModelOnexError) as raised:
         dead.get_status("billing")
     assert raised.value.error_code == EnumCoreErrorCode.NETWORK_ERROR
+
+
+def test_an_answer_about_another_service_is_refused(
+    mislabeled_source: AdapterStatusSourceHttp,
+) -> None:
+    with pytest.raises(ModelOnexError) as raised:
+        mislabeled_source.get_status("checkout")
+    assert raised.value.error_code == EnumCoreErrorCode.OPERATION_FAILED

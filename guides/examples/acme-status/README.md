@@ -1,10 +1,12 @@
 # acme-status
 
-The complete example for the guide [Connect your first service to OmniNode](../../build-an-extension-effect-node.md). It is an OmniNode extension with one effect node, `status_check`. The node asks a status service how a named service is doing and returns one answer.
+The complete example for two guides. [Connect your first service to OmniNode](../../build-an-extension-effect-node.md) builds an OmniNode extension with one effect node, `status_check`. The node asks a status service how a named service is doing and returns one answer. [Run a status check before delegating a task](../../run-a-status-check-before-delegating.md) adds a second node, `gated_delegate`.
 
 You don't need a cloud account, a model, or a real service to try it. The folder carries a tiny local status service.
 
-Every code block in the guide is one of these files, linked from the guide in the order you create them. The guide's own checks keep the two the same.
+Every code block in the guides is one of these files, linked from the guide in the order you create them. A test keeps each block equal to its file, and CI builds the example again from the guides in an empty directory. The one exception is `stages/connect-pyproject.toml`: the first guide stops before the second node exists, so it shows that stage of `pyproject.toml`, and the second guide shows the finished file.
+
+`tested-versions.txt` names the `omninode-onex` and `pytest` versions the guides were tested with, and the guides use the same ones. `omnimarket` is declared in `pyproject.toml` at the version that `omninode-onex` brings.
 
 ## Run it
 
@@ -13,7 +15,7 @@ You need Python 3.12 and [`uv`](https://docs.astral.sh/uv/). From this folder:
 ```bash
 uv venv --python 3.12 .venv
 source .venv/bin/activate
-uv pip install omninode-onex pytest
+uv pip install -r tested-versions.txt
 python -m pytest tests -q
 ```
 
@@ -37,11 +39,11 @@ The answer is in `.onex_state/workflow_result.json`, under `handler_result`. Try
 ./check-wheel-install.sh
 ```
 
-CI runs it too.
+CI runs it too. `install-wheel.sh` does the install for both scripts. With `ACME_LATEST=1` it installs the newest `omninode-onex` instead, which is what the early-warning CI job does.
 
 ## Use it inside delegation
 
-The second half of the guide, section 4, adds a second node, `gated_delegate`. It runs the status check and then, only if the service is healthy, the same delegation handler that `onex delegate` runs. A stand-in model, `local_model_service.py`, answers delegation's calls, so you need no model or key.
+The second guide adds a second node, `gated_delegate`. It runs the status check and then, only if the service is healthy, the same delegation handler that `onex delegate` runs. A stand-in model, `local_model_service.py`, answers delegation's calls, so you need no model or key.
 
 ```bash
 ./check-delegate-composition.sh
@@ -53,7 +55,8 @@ The script builds the wheel, installs it next to `omninode-onex` in a fresh envi
 
 | File | What it is |
 |---|---|
-| `pyproject.toml` | The package, its entry point and its pinned range of `omnibase-core`. |
+| `pyproject.toml` | The package, its entry points, its pinned range of `omnibase-core` and its exact `omnimarket`. |
+| `tested-versions.txt`, `install-wheel.sh` | The tested versions, and the install both wheel checks use. |
 | `src/acme_status/models/model_status_report.py` | The report a status service gives. |
 | `src/acme_status/protocols/protocol_status_source.py` | What the handler needs, with no vendor in it. |
 | `src/acme_status/adapters/` | One adapter that holds answers in memory, for tests, and one that asks a status service over HTTP. |

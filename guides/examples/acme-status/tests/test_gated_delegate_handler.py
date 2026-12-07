@@ -4,6 +4,7 @@ import pytest
 from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
 from omnibase_core.errors.model_onex_error import ModelOnexError
 
+from acme_status.adapters.adapter_status_source_http import AdapterStatusSourceHttp
 from acme_status.adapters.adapter_status_source_memory import AdapterStatusSourceMemory
 from acme_status.models.model_delegation_answer import ModelDelegationAnswer
 from acme_status.models.model_status_report import ModelStatusReport
@@ -76,3 +77,15 @@ def test_a_delegation_that_does_not_complete_fails_the_run() -> None:
     with pytest.raises(ModelOnexError) as raised:
         run_gated(FakeDelegation(fails=True), "billing")
     assert raised.value.error_code == EnumCoreErrorCode.OPERATION_FAILED
+
+
+def test_an_answer_about_another_service_stops_before_delegation(
+    mislabeled_source: AdapterStatusSourceHttp,
+) -> None:
+    delegation = FakeDelegation()
+    handler = HandlerGatedDelegate(status=HandlerStatusCheck(source=mislabeled_source), delegation=delegation)
+    request = ModelGatedDelegateInput(service="checkout", prompt="say hello in one word")
+    with pytest.raises(ModelOnexError) as raised:
+        asyncio.run(handler.handle(request))
+    assert raised.value.error_code == EnumCoreErrorCode.OPERATION_FAILED
+    assert delegation.prompts == []

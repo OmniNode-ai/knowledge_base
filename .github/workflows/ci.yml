@@ -63,8 +63,8 @@ jobs:
   extension-example:
     name: Extension example (guides/examples/acme-status)
     runs-on: ubuntu-latest
-    # The guide "Connect your first service to OmniNode" tells the reader to run these
-    # commands. CI runs the same ones, so the guide cannot describe a path nobody ran.
+    # The finished example, with the tested versions pinned. The commands are the ones the
+    # guides tell the reader to run.
     steps:
       - uses: actions/checkout@v4
 
@@ -73,11 +73,12 @@ jobs:
         with:
           version: "latest"
 
-      - name: Set up the reader's environment
+      - name: Set up the reader's environment with the tested versions
+        working-directory: guides/examples/acme-status
         run: |
           uv venv --python 3.12 "$RUNNER_TEMP/reader-venv"
           source "$RUNNER_TEMP/reader-venv/bin/activate"
-          uv pip install omninode-onex pytest
+          uv pip install -r tested-versions.txt
           echo "$RUNNER_TEMP/reader-venv/bin" >> "$GITHUB_PATH"
 
       - name: Run the reader's pytest command
@@ -91,6 +92,58 @@ jobs:
       - name: Build the wheel, install it in a fresh environment, run the status-gated delegation from elsewhere
         working-directory: guides/examples/acme-status
         run: ./check-delegate-composition.sh
+
+  extension-guide-walk:
+    name: Extension guides, built from the page in an empty directory
+    runs-on: ubuntu-latest
+    # CI above starts from the finished example, so it cannot see a missing file or a wrong
+    # directory in the text. This job starts from nothing and follows the two guides: every File
+    # block is written and every bash block is run, in page order, in one shell per guide.
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+        with:
+          version: "latest"
+
+      - name: Follow the guides from an empty directory
+        run: python3 scripts/guide_walk.py "$RUNNER_TEMP/guide-walk"
+
+  extension-latest-versions:
+    name: Extension example against the newest versions (early warning)
+    runs-on: ubuntu-latest
+    # The wrapper imports a class that omnimarket does not document. This job installs the newest
+    # omninode-onex instead of the tested one and runs the same checks. When it fails, the
+    # interface moved; the pinned jobs above still pass. It does not block a merge.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+        with:
+          version: "latest"
+
+      - name: Set up an environment with the newest versions
+        run: |
+          uv venv --python 3.12 "$RUNNER_TEMP/latest-venv"
+          source "$RUNNER_TEMP/latest-venv/bin/activate"
+          uv pip install omninode-onex pytest
+          uv pip list | grep -i -E "^(omninode-onex|omnimarket|omnibase-core) "
+          echo "$RUNNER_TEMP/latest-venv/bin" >> "$GITHUB_PATH"
+
+      - name: Run the example's tests
+        working-directory: guides/examples/acme-status
+        run: python -m pytest tests -q
+
+      - name: Wheel check and gated delegation check, newest versions
+        working-directory: guides/examples/acme-status
+        env:
+          ACME_LATEST: "1"
+        run: |
+          ./check-wheel-install.sh
+          ./check-delegate-composition.sh
 
   sanitize-text:
     name: Sanitize Commit Messages and PR Text

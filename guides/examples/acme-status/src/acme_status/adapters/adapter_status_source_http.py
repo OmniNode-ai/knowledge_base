@@ -44,10 +44,19 @@ class AdapterStatusSourceHttp:
                 service=service,
             ) from exc
         try:
-            return ModelStatusReport.model_validate(json.loads(body))
+            report = ModelStatusReport.model_validate(json.loads(body))
         except (ValueError, ValidationError) as exc:
             raise ModelOnexError(
                 error_code=EnumCoreErrorCode.OPERATION_FAILED,
                 message="the status source answered with something unusable",
                 service=service,
             ) from exc
+        if report.service != service:
+            # A well-formed answer can still answer the wrong question.
+            raise ModelOnexError(
+                error_code=EnumCoreErrorCode.OPERATION_FAILED,
+                message="the status source answered about a different service",
+                service=service,
+                answered_service=report.service,
+            )
+        return report
