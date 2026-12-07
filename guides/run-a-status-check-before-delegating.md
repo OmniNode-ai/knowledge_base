@@ -484,7 +484,7 @@ python -m pytest tests -q
 
 ```text
 ....................                                                     [100%]
-22 passed in 3.97s
+22 passed in 10.32s
 ```
 
 That is the 16 tests from the first guide and six new ones.

@@ -158,8 +158,8 @@ def _check_versions() -> None:
 
 
 def _run(script: str, cwd: Path, label: str) -> None:
-    # No `set -x`: a failing step names its guide line through WALK_AT.
-    wrapped = f"trap 'echo \"guide walk failed at $WALK_AT\" >&2' ERR\n{script}"
+    # A failing step names its guide line through WALK_AT.
+    wrapped = f"trap 'rc=$?; [ $rc -eq 0 ] || echo \"guide walk failed at $WALK_AT\" >&2' EXIT\n{script}"
     print(f"== {label}: {cwd}", flush=True)
     result = subprocess.run(["bash", "-c", wrapped], cwd=cwd, check=False)
     if result.returncode != 0:

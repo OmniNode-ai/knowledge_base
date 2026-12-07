@@ -628,7 +628,7 @@ python -m pytest tests -q
 
 ```text
 ...............                                                          [100%]
-16 passed in 1.03s
+16 passed in 1.58s
 ```
 
 (`pytest` may print a deprecation warning from a plugin above that line. It is not about your code.)
