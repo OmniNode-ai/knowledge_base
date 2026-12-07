@@ -1,3 +1,4 @@
+import http.client
 import json
 import urllib.error
 import urllib.parse
@@ -37,7 +38,7 @@ class AdapterStatusSourceHttp:
                 service=service,
                 http_status=exc.code,
             ) from exc
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError) as exc:
             raise ModelOnexError(
                 error_code=EnumCoreErrorCode.NETWORK_ERROR,
                 message="the status source cannot be reached",
@@ -51,12 +52,4 @@ class AdapterStatusSourceHttp:
                 message="the status source answered with something unusable",
                 service=service,
             ) from exc
-        if report.service != service:
-            # A well-formed answer can still answer the wrong question.
-            raise ModelOnexError(
-                error_code=EnumCoreErrorCode.OPERATION_FAILED,
-                message="the status source answered about a different service",
-                service=service,
-                answered_service=report.service,
-            )
         return report

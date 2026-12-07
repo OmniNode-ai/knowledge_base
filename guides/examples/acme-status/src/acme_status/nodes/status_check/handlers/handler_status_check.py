@@ -31,6 +31,14 @@ class HandlerStatusCheck:
 
     def handle(self, request: ModelStatusCheckInput) -> ModelStatusCheckOutput:
         status = self._source.get_status(request.service)
+        if status.service != request.service:
+            # A well-formed answer can still answer the wrong question, whichever adapter gave it.
+            raise ModelOnexError(
+                error_code=EnumCoreErrorCode.OPERATION_FAILED,
+                message="the status source answered about a different service",
+                service=request.service,
+                answered_service=status.service,
+            )
         return ModelStatusCheckOutput(
             service=status.service,
             state=status.state,

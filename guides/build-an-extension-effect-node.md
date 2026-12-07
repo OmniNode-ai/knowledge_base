@@ -176,8 +176,10 @@ class ProtocolStatusSource(Protocol):
     An implementation raises ModelOnexError and nothing else:
     NOT_FOUND when the source has never heard of the service,
     NETWORK_ERROR when the source cannot be reached and
-    OPERATION_FAILED when it answers with something unusable, or with a report
-    about a different service than the one asked about.
+    OPERATION_FAILED when it answers with something unusable.
+
+    An implementation does not need to check that the report is about the service
+    asked for. The handler does, for every implementation.
     """
 
     def get_status(self, service: str) -> ModelStatusReport:
@@ -233,6 +235,7 @@ The HTTP adapter does the real trip: it sends `GET <base_url>/status/<service>`,
 File: [`src/acme_status/adapters/adapter_status_source_http.py`](examples/acme-status/src/acme_status/adapters/adapter_status_source_http.py)
 
 ```python
+import http.client
 import json
 import urllib.error
 import urllib.parse
@@ -272,7 +275,7 @@ class AdapterStatusSourceHttp:
                 service=service,
                 http_status=exc.code,
             ) from exc
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError) as exc:
             raise ModelOnexError(
                 error_code=EnumCoreErrorCode.NETWORK_ERROR,
                 message="the status source cannot be reached",
@@ -286,14 +289,6 @@ class AdapterStatusSourceHttp:
                 message="the status source answered with something unusable",
                 service=service,
             ) from exc
-        if report.service != service:
-            # A well-formed answer can still answer the wrong question.
-            raise ModelOnexError(
-                error_code=EnumCoreErrorCode.OPERATION_FAILED,
-                message="the status source answered about a different service",
-                service=service,
-                answered_service=report.service,
-            )
         return report
 ```
 
@@ -301,7 +296,7 @@ Both adapters follow the same rules, and these rules are what make an adapter re
 
 - **Translate every vendor failure into the protocol's errors.** No `HTTPError` and no `KeyError` leaves an adapter. Chain the original with `from exc`, so the cause is kept.
 - **Return the typed model, never the vendor's raw reply.** A reply that does not fit the model is an `OPERATION_FAILED`, not a crash later.
-- **Check that the answer is about the question.** A reply can fit the model perfectly and still answer the wrong question: you ask about `checkout` and a faulty status service sends a valid report that says `billing` is up. The adapter compares the report's `service` with the name it was asked about and raises `OPERATION_FAILED` when they differ. Without that check, a caller reads "billing is up" as "checkout is up". Step 6 tests it.
+- **The handler checks that the answer is about the question, for every adapter.** A reply can fit the model perfectly and still answer the wrong question: you ask about `checkout` and a faulty status service, or a mistaken entry in an in-memory table, gives a valid report that says `billing` is up. The handler (step 7) compares the report's `service` with the name it asked about and raises `OPERATION_FAILED` when they differ, so no adapter can pass a mislabeled report on and yours does not repeat the check. Without it, a caller reads "billing is up" as "checkout is up". Step 6 tests it against every adapter.
 - **Pass context as keyword arguments.** `ModelOnexError` takes extra keywords (`service=service`) as its context. Do not wrap them in a `context=` dict, which would nest them one level down.
 - **Keep secrets and addresses out of the code.** The adapter takes its address as an argument.
 - **Put no vendor type in the protocol.** If the protocol mentions a vendor's class, you have written a wrapper and not a protocol.
@@ -349,7 +344,7 @@ if __name__ == "__main__":
 
 ### Step 6. The first test every adapter must pass
 
-One test file against the protocol, run through every adapter. A new adapter is accepted when it passes the same tests as the others. This file is the specification of the protocol, in code. The `http_source` fixture starts the local status service above on a free port. The `mislabeled_source` fixture starts a faulty one that answers about `billing` whatever you ask.
+One test file against the protocol, run through every adapter. A new adapter is accepted when it passes the same tests as the others. This file is the specification of the protocol, in code. The `http_source` fixture starts the local status service above on a free port. The `mislabeled_source` fixture runs the test once per adapter, each holding a valid report about `billing` where the answer about `checkout` belongs: the in-memory adapter has it stored under the key `checkout`, and the HTTP adapter talks to a faulty service that answers about `billing` whatever you ask. The `truncated_source` fixture is a service that sends the headers and part of the body and then closes the connection.
 
 File: [`tests/conftest.py`](examples/acme-status/tests/conftest.py)
 
@@ -362,7 +357,10 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import pytest
 
 from acme_status.adapters.adapter_status_source_http import AdapterStatusSourceHttp
+from acme_status.adapters.adapter_status_source_memory import AdapterStatusSourceMemory
 from acme_status.local_status_service import make_server
+from acme_status.models.model_status_report import ModelStatusReport
+from acme_status.protocols.protocol_status_source import ProtocolStatusSource
 
 
 @pytest.fixture
@@ -387,9 +385,38 @@ class _AlwaysBillingHandler(BaseHTTPRequestHandler):
         pass
 
 
-@pytest.fixture
-def mislabeled_source() -> Iterator[AdapterStatusSourceHttp]:
+@pytest.fixture(params=["memory", "http"])
+def mislabeled_source(request: pytest.FixtureRequest) -> Iterator[ProtocolStatusSource]:
+    """Every adapter, holding a valid report about billing where checkout's report belongs."""
+    if request.param == "memory":
+        yield AdapterStatusSourceMemory({"checkout": ModelStatusReport(service="billing", state="up")})
+        return
     server = HTTPServer(("127.0.0.1", 0), _AlwaysBillingHandler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield AdapterStatusSourceHttp(f"http://127.0.0.1:{server.server_port}")
+    server.shutdown()
+    server.server_close()
+
+
+class _TruncatedBodyHandler(BaseHTTPRequestHandler):
+    """A status service whose connection opens fine and closes before the body is complete."""
+
+    def do_GET(self) -> None:
+        self.send_response(200)
+        self.send_header("Content-Length", "100")
+        self.end_headers()
+        self.wfile.write(b'{"service": "bill')
+        self.wfile.flush()
+        self.close_connection = True
+
+    def log_message(self, format: str, *args: object) -> None:
+        pass
+
+
+@pytest.fixture
+def truncated_source() -> Iterator[AdapterStatusSourceHttp]:
+    server = HTTPServer(("127.0.0.1", 0), _TruncatedBodyHandler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     yield AdapterStatusSourceHttp(f"http://127.0.0.1:{server.server_port}")
@@ -407,6 +434,12 @@ from omnibase_core.errors.model_onex_error import ModelOnexError
 from acme_status.adapters.adapter_status_source_http import AdapterStatusSourceHttp
 from acme_status.adapters.adapter_status_source_memory import AdapterStatusSourceMemory
 from acme_status.models.model_status_report import ModelStatusReport
+from acme_status.nodes.status_check.handlers.handler_status_check import (
+    HandlerStatusCheck,
+)
+from acme_status.nodes.status_check.models.model_status_check_input import (
+    ModelStatusCheckInput,
+)
 from acme_status.protocols.protocol_status_source import ProtocolStatusSource
 
 KNOWN = ModelStatusReport(service="billing", state="up")
@@ -440,21 +473,30 @@ def test_unreachable_source_raises_network_error() -> None:
     assert raised.value.error_code == EnumCoreErrorCode.NETWORK_ERROR
 
 
-def test_an_answer_about_another_service_is_refused(
-    mislabeled_source: AdapterStatusSourceHttp,
+def test_an_interrupted_answer_raises_network_error(
+    truncated_source: AdapterStatusSourceHttp,
 ) -> None:
     with pytest.raises(ModelOnexError) as raised:
-        mislabeled_source.get_status("checkout")
+        truncated_source.get_status("billing")
+    assert raised.value.error_code == EnumCoreErrorCode.NETWORK_ERROR
+
+
+def test_a_report_about_another_service_is_refused_by_the_handler(
+    mislabeled_source: ProtocolStatusSource,
+) -> None:
+    handler = HandlerStatusCheck(source=mislabeled_source)
+    with pytest.raises(ModelOnexError) as raised:
+        handler.handle(ModelStatusCheckInput(service="checkout"))
     assert raised.value.error_code == EnumCoreErrorCode.OPERATION_FAILED
 ```
 
-The last test is the one to remember. It sends the adapter a well-formed answer to the wrong question and expects a refusal.
+The last test is the one to remember. It gives the handler, through every adapter, a well-formed answer to the wrong question and expects a refusal. The handler does that check, so a partner's adapter needs no check of its own and cannot get it wrong. The next test down is the other contract rule: a connection that opens and closes before the body is complete is `NETWORK_ERROR`, not a bare `IncompleteRead`.
 
 To add an adapter for a different vendor later, add its name to `params` and make the `source` fixture return it. If it passes, the handler works with it unchanged.
 
 ### Step 7. The handler
 
-The handler is where the work happens. It has one entry point, `handle`, takes the typed input and returns the typed output. It never sees an event envelope. The runtime wraps and unwraps that for you. This replaces the scaffold's handler file.
+The handler is where the work happens. It also enforces the one rule no adapter is trusted with: the report must be about the service that was asked for. It has one entry point, `handle`, takes the typed input and returns the typed output. It never sees an event envelope. The runtime wraps and unwraps that for you. This replaces the scaffold's handler file.
 
 File: [`src/acme_status/nodes/status_check/handlers/handler_status_check.py`](examples/acme-status/src/acme_status/nodes/status_check/handlers/handler_status_check.py)
 
@@ -492,6 +534,14 @@ class HandlerStatusCheck:
 
     def handle(self, request: ModelStatusCheckInput) -> ModelStatusCheckOutput:
         status = self._source.get_status(request.service)
+        if status.service != request.service:
+            # A well-formed answer can still answer the wrong question, whichever adapter gave it.
+            raise ModelOnexError(
+                error_code=EnumCoreErrorCode.OPERATION_FAILED,
+                message="the status source answered about a different service",
+                service=request.service,
+                answered_service=status.service,
+            )
         return ModelStatusCheckOutput(
             service=status.service,
             state=status.state,

@@ -69,7 +69,7 @@ The ending depends on what the check says. The first two rows are the two rows o
 | The status service cannot be reached | Your handler raises. Delegation never starts. | Run fails, exit code 1. No result. |
 | Delegation cannot complete | The adapter raises. | Run fails, exit code 1. No result. |
 
-There is a fifth ending that no table row shows: the status service answers, well-formed, but about a different service than you asked. A well-formed answer can still answer the wrong question. The HTTP adapter from the first guide refuses it, so the gate sees a failed check and delegation never starts. Step 5 tests that with a faulty status service.
+There is a fifth ending that no table row shows: the status service answers, well-formed, but about a different service than you asked. A well-formed answer can still answer the wrong question. The status check handler from the first guide refuses it, whichever adapter supplied the report, so the gate sees a failed check and delegation never starts. Step 5 tests that with a faulty status service.
 
 A down service does not fail the run, because "do not delegate now" is an answer. An unreachable status service does fail it, because nobody answered.
 
@@ -262,7 +262,7 @@ The line `self._status.handle(...)` is where a failed check stops the run: it ra
 
 ### Step 5. Tests for both endings
 
-The tests give the handler the in-memory status source from step 4 of the first guide and a fake delegation that records what it is asked. The last test uses the `mislabeled_source` fixture from step 6 of the first guide: a status service that answers about `billing` whatever you ask. Four tests cover the four rows of the table, and a fifth covers the wrong-question answer.
+The tests give the handler the in-memory status source from step 4 of the first guide and a fake delegation that records what it is asked. The last test gives the in-memory source a report about `billing` stored under the key `checkout`. Four tests cover the four rows of the table, and a fifth covers the wrong-question answer.
 
 File: [`tests/test_gated_delegate_handler.py`](examples/acme-status/tests/test_gated_delegate_handler.py)
 
@@ -273,7 +273,6 @@ import pytest
 from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
 from omnibase_core.errors.model_onex_error import ModelOnexError
 
-from acme_status.adapters.adapter_status_source_http import AdapterStatusSourceHttp
 from acme_status.adapters.adapter_status_source_memory import AdapterStatusSourceMemory
 from acme_status.models.model_delegation_answer import ModelDelegationAnswer
 from acme_status.models.model_status_report import ModelStatusReport
@@ -348,11 +347,10 @@ def test_a_delegation_that_does_not_complete_fails_the_run() -> None:
     assert raised.value.error_code == EnumCoreErrorCode.OPERATION_FAILED
 
 
-def test_an_answer_about_another_service_stops_before_delegation(
-    mislabeled_source: AdapterStatusSourceHttp,
-) -> None:
+def test_an_answer_about_another_service_stops_before_delegation() -> None:
     delegation = FakeDelegation()
-    handler = HandlerGatedDelegate(status=HandlerStatusCheck(source=mislabeled_source), delegation=delegation)
+    mislabeled = AdapterStatusSourceMemory({"checkout": ModelStatusReport(service="billing", state="up")})
+    handler = HandlerGatedDelegate(status=HandlerStatusCheck(source=mislabeled), delegation=delegation)
     request = ModelGatedDelegateInput(service="checkout", prompt="say hello in one word")
     with pytest.raises(ModelOnexError) as raised:
         asyncio.run(handler.handle(request))
@@ -642,7 +640,7 @@ The run ends with `RuntimeLocal: result=failed` and exit code 1, and prints only
 kill %2
 ```
 
-To get back to your own home folder, close this terminal.
+Keep this terminal open for step 9.
 
 ### Step 9. Run it from a wheel, from elsewhere
 
@@ -689,6 +687,8 @@ Stop the two stand-ins:
 ```bash
 kill %1 %2
 ```
+
+To get back to your own home folder, close this terminal.
 
 The example folder carries a longer version of this check as a script, [`check-delegate-composition.sh`](examples/acme-status/check-delegate-composition.sh). It also runs the failed-check ending and `onex delegate` alone. CI runs it, and CI also runs this page's own commands from an empty directory. You do not need the script to follow this guide.
 
