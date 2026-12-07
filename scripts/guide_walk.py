@@ -88,7 +88,8 @@ def _guide_blocks(guide: Path) -> list[tuple[int, str, str, dict[str, list[str]]
             if mark:
                 name, _, rest = mark["directive"].partition(" ")
                 name = name.removesuffix(":")
-                directives.setdefault(name, []).append(rest.strip() if name != "before" else mark["directive"][len("before:") :].strip())
+                text = mark["directive"].removeprefix("before:") if name == "before" else rest
+                directives.setdefault(name, []).append(text.strip())
             index -= 1
         if index >= 0:
             file_line = _FILE.match(before[index])
@@ -120,7 +121,7 @@ def _script(guide: Path, walk: _Walk) -> str:
         for ports in directives.get("wait-port", []):
             for port in ports.split():
                 walk.emit(
-                    f"python3 -c \"import socket,time\n"
+                    f'python3 -c "import socket,time\n'
                     f"for _ in range(100):\n"
                     f"    try:\n"
                     f"        socket.create_connection(('127.0.0.1', {int(port)}), 0.2).close(); break\n"
@@ -141,7 +142,9 @@ def _script(guide: Path, walk: _Walk) -> str:
             walk.emit(walk.command_line(line))
             walk.commands += 1
         if expected:
-            walk.emit(f"WALK_RC=$?\nset -e\n[ \"$WALK_RC\" -eq {int(expected[0])} ] || {{ echo \"expected exit {int(expected[0])}, got $WALK_RC\"; false; }}")
+            code = int(expected[0])
+            walk.emit("WALK_RC=$?\nset -e")
+            walk.emit(f'[ "$WALK_RC" -eq {code} ] || {{ echo "expected exit {code}, got $WALK_RC"; false; }}')
     return "\n".join(walk.lines) + "\n"
 
 
@@ -154,7 +157,8 @@ def _check_versions() -> None:
     for guide in (FIRST, SECOND):
         for match in re.finditer(r"\b(omninode-onex|pytest)==([\w.]+)", guide.read_text(encoding="utf-8")):
             if pinned[match[1]] != match[2]:
-                raise SystemExit(f"{guide.name}: {match[1]}=={match[2]} but tested-versions.txt says {pinned[match[1]]}")
+                says = pinned[match[1]]
+                raise SystemExit(f"{guide.name}: {match[1]}=={match[2]} but tested-versions.txt says {says}")
 
 
 def _run(script: str, cwd: Path, label: str) -> None:
