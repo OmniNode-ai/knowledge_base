@@ -416,7 +416,7 @@ class AdapterStatusSourceMemory:
             raise ModelOnexError(
                 error_code=EnumCoreErrorCode.NOT_FOUND,
                 message="the status source does not know this service",
-                context={"service": service},
+                service=service,
             ) from exc
 ```
 
@@ -449,18 +449,19 @@ class AdapterStatusSourceHttp:
                 raise ModelOnexError(
                     error_code=EnumCoreErrorCode.NOT_FOUND,
                     message="the status source does not know this service",
-                    context={"service": service},
+                    service=service,
                 ) from exc
             raise ModelOnexError(
                 error_code=EnumCoreErrorCode.OPERATION_FAILED,
                 message="the status source answered with an error",
-                context={"service": service, "http_status": exc.code},
+                service=service,
+                    http_status=exc.code,
             ) from exc
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             raise ModelOnexError(
                 error_code=EnumCoreErrorCode.NETWORK_ERROR,
                 message="the status source cannot be reached",
-                context={"service": service},
+                service=service,
             ) from exc
         try:
             return ModelStatusReport.model_validate(json.loads(body))
@@ -468,7 +469,7 @@ class AdapterStatusSourceHttp:
             raise ModelOnexError(
                 error_code=EnumCoreErrorCode.OPERATION_FAILED,
                 message="the status source answered with something unusable",
-                context={"service": service},
+                service=service,
             ) from exc
 ```
 
@@ -476,6 +477,7 @@ Both adapters follow the same rules, and these rules are what make an adapter re
 
 - **Translate every vendor failure into the protocol's errors.** No `HTTPError` and no `KeyError` leaves an adapter. Chain the original with `from exc`, so the cause is kept.
 - **Return the typed model, never the vendor's raw reply.** A reply that does not fit the model is an `OPERATION_FAILED`, not a crash later.
+- **Pass context as keyword arguments.** `ModelOnexError` takes extra keywords (`service=service`) as its context. Do not wrap them in a `context=` dict, which would nest them one level down.
 - **Keep secrets and addresses out of the code.** The adapter takes its address as an argument. The handler read it from the environment.
 - **Put no vendor type in the protocol.** If the protocol mentions a vendor's class, you have written a wrapper and not a protocol.
 
@@ -569,6 +571,8 @@ Dry run complete for acme-status
 ```
 
 The `v?` is not a fault in your package. It reads a `version` key your contract does not have.
+
+A real install, without `--dry-run`, also ends with an error for a package like this one. `onex plugins` expects the package to declare an `onex.setup` capability, which a plain node extension does not, so the command reports that the package was installed and no plugin was enabled. The node is installed and runs. Use `uv pip install` (section 4.3) for a node extension, and keep `--dry-run` as the contract check.
 
 A real install, without `--dry-run`, refuses a package that has no `onex-signature` in its metadata, unless you pass `--allow-unsigned`. How to produce that signature is **coming**. Until then, an outside package installs only with `--allow-unsigned`, and the command warns that it is unsigned.
 
