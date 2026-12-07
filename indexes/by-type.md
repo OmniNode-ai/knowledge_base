@@ -315,6 +315,7 @@ Knowledge base artifacts grouped by type.
 - **[COMPUTE Node Tutorial](../guides/onex-node-building-03-compute-node-tutorial.md)** — current
 - **[Node Building Guide](../guides/onex-node-building-overview.md)** — current
 - **[Self-hosted quickstart: run OmniNode on one machine](../guides/self-hosted-quickstart.md)** — current. The shortest real path to run OmniNode on one machine you control: a four-command install with no containers, then an optional container stack on the same machine. It lists what each path needs, what was run to check each command, and what is not supported or not built yet.
+- **[Build an extension: an effect node and its adapter](../guides/build-an-extension-effect-node.md)** — draft. For a developer who has installed OmniNode and wants to add a capability. Build one effect node from an empty package to a passing test, add a new kind of dependency by writing its protocol and then its adapter, package it, install it, and avoid the common mistakes.
 - **[Getting Started: Self-Hosting the Full Stack](../guides/getting-started-self-hosted.md)** — current
 - **[What OmniNode is, and where it stands](../guides/what-is-omninode.md)** — current
 

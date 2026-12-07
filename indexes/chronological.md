@@ -6,6 +6,7 @@ All knowledge base artifacts sorted by date.
 
 ## 2026-12
 
+- **[Build an extension: an effect node and its adapter](../guides/build-an-extension-effect-node.md)** (guide) — 2026-12-07
 - **[Getting Started: Self-Hosting the Full Stack](../guides/getting-started-self-hosted.md)** (guide) — 2026-12-07
 - **[What OmniNode is, and where it stands](../guides/what-is-omninode.md)** (guide) — 2026-12-07
 - **[Self-hosted quickstart: run OmniNode on one machine](../guides/self-hosted-quickstart.md)** (guide) — 2026-12-01
