@@ -673,7 +673,7 @@ Check the two answers. They are the first two runs of step 8, now from a wheel:
 import json
 
 up = json.load(open("up-result.json"))["handler_result"]
-assert (up["healthy"], up["delegated"], up["answer"]) == (True, True, "Hello"), up
+assert (up["healthy"], up["delegated"], up["answer"], up["model"]) == (True, True, "Hello", "stand-in-model"), up
 down = json.load(open("down-result.json"))["handler_result"]
 assert (down["healthy"], down["delegated"], down["answer"]) == (False, False, ""), down
 print("gated delegation from a wheel passed")
