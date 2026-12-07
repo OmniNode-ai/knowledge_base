@@ -218,7 +218,6 @@ Knowledge base artifacts grouped by type.
 - **[OmniMemory → OmniMarket Node Migration Boundary](../guides/omnimemory-market-migration-boundary.md)** — current
 - **[Combining Deployment Tiers](../guides/combining-deployment-tiers.md)** — current
 - **[Building on the ONEX runtime](../guides/getting-started-local.md)** — current
-- **[Getting Started: Self-Hosting the Full Stack](../guides/getting-started-self-hosted.md)** — current
 - **[OmniDash Development Guide](../guides/omnidash-development.md)** — current
 - **[OmniMemory Performance Testing](../guides/omnimemory-performance-testing.md)** — current
 - **[OmniMemory PII Handling](../guides/omnimemory-pii-handling.md)** — current
@@ -308,7 +307,6 @@ Knowledge base artifacts grouped by type.
 - **[Connecting to the OmniNode Cloud](../guides/connecting-to-the-cloud.md)** — current. How to reach the hosted OmniNode service with the onex cloud client, and which of its steps work today. The hosted service is waitlist-gated and not part of the beta; beta users follow the quickstart instead.
 - **[Supported Platforms](../guides/supported-platforms.md)** — current
 - **[Delegation quickstart](../guides/onex-plugin-quickstart.md)** — current. The beta path. Install the onex tool, point it at a model you run or a provider on your own key, and delegate a task from your own computer; each run writes the answer and a receipt naming the model, and onex metering shows tokens and cost. No OmniNode account or service is needed.
-- **[What OmniNode is, and where it stands](../guides/what-is-omninode.md)** — current
 - **[How OmniNode works](../guides/how-omninode-works.md)** — current. A plain-words tour with diagrams for a technical reader who will not read a README: the problem OmniNode is built around, the event bus and the record it leaves, the four node types with one real example each, how buses connect from one machine to a server to a hosted service, how a failing check stops the line, what learning from earlier runs means today, and the delegation plugin as the way in, traced event by event with charts from measured runs. Each part says what is built and what is not.
 - **[Diagrams for every tutorial](../guides/tutorial-diagrams.md)** — current. One Mermaid diagram per interactive tutorial and repository tour, drawn from the tutorial's own node and edge data so that a reader on GitHub sees the picture without opening the animated page. Anything the tutorial marks as not built is drawn dashed and labelled.
 - **[Handler Authoring Guide](../guides/handler-authoring-guide.md)** — current
@@ -317,6 +315,8 @@ Knowledge base artifacts grouped by type.
 - **[COMPUTE Node Tutorial](../guides/onex-node-building-03-compute-node-tutorial.md)** — current
 - **[Node Building Guide](../guides/onex-node-building-overview.md)** — current
 - **[Self-hosted quickstart: run OmniNode on one machine](../guides/self-hosted-quickstart.md)** — current. The shortest real path to run OmniNode on one machine you control: a four-command install with no containers, then an optional container stack on the same machine. It lists what each path needs, what was run to check each command, and what is not supported or not built yet.
+- **[Getting Started: Self-Hosting the Full Stack](../guides/getting-started-self-hosted.md)** — current
+- **[What OmniNode is, and where it stands](../guides/what-is-omninode.md)** — current
 
 ## Reference
 

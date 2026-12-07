@@ -102,6 +102,8 @@ Its `correctness_status` field records what the source document was found to be 
 
 ## Getting Started
 
+**New here? Follow the [Start here path](guides/README.md#start-here).** It lists the pages in reading order, with one line each on who it is for: what OmniNode is, supported platforms, connecting to the cloud, the delegation quickstart, the self-hosted quickstart, the interactive tutorials, then how OmniNode works and building on the runtime. The notes below say the same things in more words.
+
 **To try OmniNode, start with the [Delegation quickstart](guides/onex-plugin-quickstart.md).** It installs the `onex` tool, runs a first delegation to a model you choose, and shows the receipt, `onex metering`, the local dashboard and the Claude Code plugin, with what you should see at each step.
 
 The beta is the local install: you delegate from your own computer to a model you choose, with no OmniNode account and no OmniNode service ([ADR-0053](adrs/ADR-0053-beta-scope-local-install-own-keys.md)). You bring your own key. Every model call goes to a model you run or to a provider on your own API key, and you pay that provider directly. OmniNode does not sell inference. The hosted service is not part of the beta.

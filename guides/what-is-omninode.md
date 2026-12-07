@@ -1,7 +1,7 @@
 ---
 type: guide
 status: current
-date: "2026-10-17"
+date: "2026-12-07"
 title: "What OmniNode is, and where it stands"
 topics: [overview, getting-started, delegation, metering, receipts]
 refs:
@@ -13,7 +13,7 @@ refs:
 
 # What OmniNode is, and where it stands
 
-*State as of 2026-10-17. This page is the canonical one-page overview of OmniNode. When it and
+*State as of 2026-12-07. This page is the canonical one-page overview of OmniNode. When it and
 another page disagree about what ships, this page and the guide it links are the ones to trust,
 and the disagreement is a bug in the other page.*
 
@@ -67,12 +67,12 @@ minutes, with what you should see at each step.
 
 ## What ships today
 
-Everything in this list installs from public packages (`omnibase-core`, `omnibase-infra` and
-`omnimarket` on PyPI, all MIT-licensed) and runs on your own machine with no OmniNode account.
+Everything in this list installs from the public, MIT-licensed `omninode-onex` package on PyPI and runs
+on your own machine with no OmniNode account.
 
 | Capability | How you reach it |
 |---|---|
-| Local install | One `uv tool install` line gives you the `onex` command. Apple Silicon Mac and Linux install from prebuilt wheels; Intel Mac builds from source. See [Supported platforms](supported-platforms.md). |
+| Local install | One line, `uv tool install --python 3.12 --no-build omninode-onex`, gives you the `onex` command. Apple Silicon Mac and Linux install from prebuilt wheels; Intel Mac builds from source and leaves out `--no-build`. See [Supported platforms](supported-platforms.md). |
 | Machine identity | `onex local init`, once per machine. |
 | Delegation to your own model or your own key | `onex delegate`. A model server that speaks the OpenAI chat-completions API, or an OpenRouter or GLM key registered with `onex secret set`. |
 | Receipts | `receipt.json` in every run folder, naming who answered. |
@@ -106,11 +106,13 @@ made on your own provider credential or your own model endpoint. See
 
 | If you want to | Read |
 |---|---|
+| Install it | [Supported platforms](supported-platforms.md) |
 | Try delegation | [Delegation quickstart](onex-plugin-quickstart.md) |
 | See how a delegation is dispatched | [Delegation dispatch](../architecture/delegation-dispatch.md) |
 | See how a model is chosen | [Delegation routing contract](../architecture/delegation-routing-contract.md) |
 | Understand how the repositories fit together | [Repository map and runtime concepts](../architecture/repository-map-and-runtime-concepts.md) |
 | Build your own nodes | [Building on the ONEX runtime](getting-started-local.md) |
-| Run the full stack yourself | [Self-hosting the full stack](getting-started-self-hosted.md) |
+| Run it on one machine you control | [Self-hosted quickstart](self-hosted-quickstart.md) |
+| Run the full stack on your own infrastructure | [Self-hosting the full stack](getting-started-self-hosted.md) |
 | Know why the platform is shaped this way | [Doctrine](../doctrine/README.md) |
 | Browse everything | [Guides](README.md), [indexes](../indexes/README.md) |
