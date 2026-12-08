@@ -4,7 +4,7 @@ The complete example for two guides. [Connect your first service to OmniNode](..
 
 You don't need a cloud account, a model, or a real service to try it. The folder carries a tiny local status service.
 
-Every code block in the guides is one of these files, linked from the guide in the order you create them. A test keeps each block equal to its file, and CI builds the example again from the guides in an empty directory. The one exception is `stages/connect-pyproject.toml`: the first guide stops before the second node exists, so it shows that stage of `pyproject.toml`, and the second guide shows the finished file.
+Every block in the guides that follows a `File:` line is one of these files, linked from the guide in the order you create them. A test keeps each of those blocks equal to its file, and CI builds the example again from the guides in an empty directory, running every command block except the clone command at the top of the first guide. The one exception is `stages/connect-pyproject.toml`: the first guide stops before the second node exists, so it shows that stage of `pyproject.toml`, and the second guide shows the finished file.
 
 `tested-versions.txt` names the `omninode-onex` and `pytest` versions the guides were tested with, and the guides use the same ones. `omnimarket` is declared in `pyproject.toml` at the version that `omninode-onex` brings.
 
@@ -39,7 +39,7 @@ The answer is in `.onex_state/workflow_result.json`, under `handler_result`. Try
 ./check-wheel-install.sh
 ```
 
-CI runs it too. `install-wheel.sh` does the install for both scripts. With `ACME_LATEST=1` it installs the newest `omninode-onex` instead, which is what the early-warning CI job does.
+It needs port 8765 free and stops with a message if it is not. CI runs it too. `install-wheel.sh` does the install for both scripts. With `ACME_LATEST=1` it installs the newest `omninode-onex` instead, which is what the early-warning CI job does.
 
 ## Use it inside delegation
 
@@ -49,7 +49,7 @@ The second guide adds a second node, `gated_delegate`. It runs the status check 
 ./check-delegate-composition.sh
 ```
 
-The script builds the wheel, installs it next to `omninode-onex` in a fresh environment, uses a scratch home folder, and runs `onex delegate` alone and then the node three times: service up, service down, status service unreachable. CI runs it too.
+The script builds the wheel, installs it next to `omninode-onex` in a fresh environment, uses a temporary home folder so your real settings are untouched, and runs `onex delegate` alone and then the node three times: service up, service down, status service unreachable. It needs ports 8765 and 8766 free and stops with a message if either is not. When a step fails it prints the last lines of each run's error log. CI runs it too.
 
 ## What is where
 

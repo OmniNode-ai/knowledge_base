@@ -16,21 +16,30 @@ summary: "For a developer who asks how to connect their service to OmniNode. Fol
 
 # Connect your first service to OmniNode
 
-Say your team has a status API. You want someone to be able to ask OmniNode “Is billing up?” without knowing the API's URL or its response format. You'll build a Python package that adds one command, `onex node status_check`. It takes a service name and returns a status. The example includes a local HTTP server, so you won't need a cloud account, a model or access to a partner API.
+Say your team has a status API. You want someone to be able to ask OmniNode "Is billing up?" without knowing the API's URL or its response format. You'll build a Python package that adds one command to `onex`, OmniNode's command-line tool: `onex node status_check`. It takes a service name and returns a status. A node is one named unit of work that `onex` can run. The example includes a local HTTP server, so you won't need a cloud account, a model or a real status API.
 
-**Try it first.** With Python 3.12, [uv](https://docs.astral.sh/uv/) and port 8765 free, run `./guides/examples/acme-status/check-wheel-install.sh` from a checkout of this repository. It builds a wheel (an installable Python package), installs it in a fresh environment and asks about `billing` from outside the source tree. Look for `billing check passed`. The [finished example](examples/acme-status/README.md) includes both guides; you don't have to recreate its files.
+**Try it first.** You need Python 3.12, [uv](https://docs.astral.sh/uv/) and port 8765 free. Clone this repository and run the finished example's check:
 
-**Build your own.** Start below in an empty directory. The walkthrough targets `omninode-onex==0.0.3` on Python 3.12; [the example](examples/acme-status/) includes the files behind each step. Once your wheel works, [use the check before delegating a task](run-a-status-check-before-delegating.md). If you only want to delegate, start with the [no-code quickstart](onex-plugin-quickstart.md).
+<!-- walk: skip -->
+```bash
+git clone https://github.com/OmniNode-ai/knowledge_base.git
+cd knowledge_base
+./guides/examples/acme-status/check-wheel-install.sh
+```
+
+It builds a wheel (an installable Python package), installs it in a fresh environment and asks about `billing` from outside the source tree. The first run downloads about 180 packages and can take a minute or more. The output is long: a package list, the run's log, and the run's result file as JSON, with the answer under `handler_result`. One log line is labelled `ERROR` and mentions `DEGRADED BUS`. That is expected, and step 11 explains it. The last line is the one to check. It starts with `billing check passed`. If port 8765 is in use, the script stops and says so. The [finished example](examples/acme-status/README.md) holds the code for this guide and the next one, so you can read it instead of typing it.
+
+**Build your own.** Start below in an empty directory. The walkthrough targets `omninode-onex==0.0.3` on Python 3.12; [the example](examples/acme-status/) includes the files behind each step. Once your wheel works, [use the check before delegating a task](run-a-status-check-before-delegating.md). If you only want OmniNode to hand tasks to a model, which OmniNode calls delegation, and you don't need code of your own, start with the [no-code quickstart](onex-plugin-quickstart.md).
 
 ---
 
 ## 1. One request, there and back
 
-You ask OmniNode about `billing`. The request goes down through three pieces of your extension to a status service, and the answer comes back up the same way.
+You ask OmniNode about `billing`. Your code asks the status service, checks the reply and hands back an answer.
 
 ```text
-onex asks about billing -> handler calls adapter -> adapter asks status service
-status service replies up -> adapter checks the reply -> handler returns healthy: true
+there:  onex node status_check  ->  your code  ->  GET /status/billing  ->  the status service
+back:   healthy: true           <-  your code  <-  {"service": "billing", "state": "up"}
 ```
 
 At the end of this guide, that trip ends with this answer:
@@ -44,7 +53,7 @@ At the end of this guide, that trip ends with this answer:
 }
 ```
 
-Each piece has one job.
+Your extension is four pieces, each with one job.
 
 - The **contract** (`contract.yaml`) is the node's description: its name, its typed input and output, the handler that answers, and the setting it needs. `onex` reads it to find your code.
 - The **handler** answers one request. It takes the typed input, asks for a status and returns the typed output. It never knows whether the status came from a real service.
@@ -55,13 +64,13 @@ An exit code tells you whether the check worked. The `healthy` field tells you w
 
 | What happened | What it is | What you get |
 |---|---|---|
-| “billing is up” | The status service answered about `billing`. | Exit 0, `healthy: true`. |
-| “checkout is down” | The status service answered about `checkout`. | Exit 0, `healthy: false`. A `degraded` report also gives `false`. |
-| "I couldn't reach the status service" | A failed check. Nobody answered. | The handler raises an error, and the run ends with exit code 1. |
+| "billing is up" | The status service answered about `billing`. | Exit 0, `healthy: true`. |
+| "checkout is down" | The status service answered about `checkout`. | Exit 0, `healthy: false`. A `degraded` report also gives `false`. |
+| "I couldn't check checkout" | A failed check. There was no usable answer: the status service could not be reached, did not know the service, or answered about a different one. | The handler raises an error, and the run ends with exit code 1. |
 
-Step 11 lets you try all three: ask about `billing`, ask about `checkout`, then stop the status server and ask again.
+Step 11 lets you try all three: ask about `billing`, ask about `checkout`, then stop the status service and ask again.
 
-In tests you can give the handler an in-memory adapter. The command-line example uses HTTP. Changing `ACME_STATUS_URL` changes the address it calls, not the adapter it uses.
+In tests you can give the handler an in-memory adapter. The command-line run always uses the HTTP adapter. Changing `ACME_STATUS_URL` changes the address that adapter calls, not which adapter is used. Step 6 comes back to this.
 
 A word on the kinds of node, because you will see them named. A **compute** node transforms data in memory and does no input or output. A **reducer** folds a stream of events into state. An **orchestrator** decides which other nodes run. An **effect** node touches the outside world: a file, a database, an HTTP call. Connecting to a new service is, almost always, an effect node, and that is what you build here. `onex new node NAME --type effect|compute|reducer|orchestrator` scaffolds any of the four.
 
@@ -83,7 +92,7 @@ mkdir -p src/acme_status/{models,protocols,adapters}
 touch src/acme_status/{models,protocols,adapters}/__init__.py
 ```
 
-Install `omninode-onex`, not `omnibase-core` alone. Only `omninode-onex` gives you the `onex` command. The version is pinned because a newer one may change what the steps below rely on. Unpinned, you get whatever is newest on the day you read this. Every command from here on runs inside `acme-status` with the environment active.
+Install `omninode-onex`, not `omnibase-core` alone. Only `omninode-onex` gives you the `onex` command. The version is pinned because a newer one may change what the steps below rely on. Unpinned, you get whatever is newest on the day you read this. The install downloads about 180 packages the first time. Every command from here on runs inside `acme-status` with the environment active. To start over, delete the `acme` directory and run the block again.
 
 `onex new node` writes a working node that returns an empty answer. The steps below replace its files one at a time and add a few of your own. Leave `node_status_check_effect.py` alone. This extension does not use it.
 
@@ -189,7 +198,7 @@ Four decisions are in those lines. Settle them before you write an adapter.
 1. **Name.** `ProtocolStatusSource`, named for the role and not for a vendor.
 2. **Methods.** Only what the handler needs. Here, one.
 3. **Input and output.** Every adapter takes a service name (a string) and returns a `ModelStatusReport`. The handler never has to interpret a vendor's raw response.
-4. **Errors.** The protocol promises three codes: `NOT_FOUND` for an unknown service, `NETWORK_ERROR` for a connection problem, and `OPERATION_FAILED` for an unusable response. A report that says “down” is still a report.
+4. **Errors.** The protocol promises three codes: `NOT_FOUND` for an unknown service, `NETWORK_ERROR` for a connection problem, and `OPERATION_FAILED` for an unusable response. A report that says "down" is still a report.
 
 A protocol in your own package needs no registration. The handler's contract names it, and the code imports it.
 
@@ -293,7 +302,7 @@ Both adapters follow the same rules, and these rules are what make an adapter re
 
 - **Translate every vendor failure into the protocol's errors.** No `HTTPError` and no `KeyError` leaves an adapter. Chain the original with `from exc`, so the cause is kept.
 - **Return the typed model, never the vendor's raw reply.** A reply that does not fit the model is an `OPERATION_FAILED`, not a crash later.
-- **The handler checks that the answer is about the question, for every adapter.** A reply can fit the model perfectly and still answer the wrong question: you ask about `checkout` and a faulty status service, or a mistaken entry in an in-memory table, gives a valid report that says `billing` is up. The handler (step 7) compares the report's `service` with the name it asked about and raises `OPERATION_FAILED` when they differ, so no adapter can pass a mislabeled report on and yours does not repeat the check. Without it, a caller reads "billing is up" as "checkout is up". Step 6 tests it against every adapter.
+- **The handler checks that the answer is about the question, for every adapter.** A reply can fit the model perfectly and still answer the wrong question: you ask about `checkout` and a faulty status service, or a mistaken entry in an in-memory table, gives a valid report that says `billing` is up. The handler (step 6) compares the report's `service` with the name it asked about and raises `OPERATION_FAILED` when they differ, so no adapter can pass a mislabeled report on and yours does not repeat the check. Without it, a caller reads "billing is up" as "checkout is up". Step 7 tests it against every adapter.
 - **Pass context as keyword arguments.** `ModelOnexError` takes extra keywords (`service=service`) as its context. Do not wrap them in a `context=` dict, which would nest them one level down.
 - **Keep secrets and addresses out of the code.** The adapter takes its address as an argument.
 - **Put no vendor type in the protocol.** If the protocol mentions a vendor's class, you have written a wrapper and not a protocol.
@@ -336,10 +345,144 @@ def make_server(port: int = 8765) -> HTTPServer:
 
 
 if __name__ == "__main__":
-    make_server(int(sys.argv[1]) if len(sys.argv) > 1 else 8765).serve_forever()
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
+    try:
+        server = make_server(port)
+    except OSError as exc:
+        raise SystemExit(f"status service: cannot listen on port {port}: {exc.strerror}") from exc
+    print(f"status service listening on http://127.0.0.1:{port}", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("status service stopped")
 ```
 
-### Step 6. The first test every adapter must pass
+Started from the command line, it prints `status service listening on http://127.0.0.1:8765`, and `status service stopped` when you press Ctrl-C. If the port is already taken, it exits with one line that says so.
+
+### Step 6. The handler
+
+The handler is where the work happens. It also enforces the one rule no adapter is trusted with: the report must be about the service that was asked for. It has one method, `handle`, which takes the typed input and returns the typed output. `onex` carries each request inside a wrapper called an event envelope. The runtime, the part of `onex` that runs your node, unwraps it before calling `handle` and wraps your answer again, so your handler never sees it. This replaces the scaffold's handler file.
+
+File: [`src/acme_status/nodes/status_check/handlers/handler_status_check.py`](examples/acme-status/src/acme_status/nodes/status_check/handlers/handler_status_check.py)
+
+```python
+import os
+
+from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
+from omnibase_core.errors.model_onex_error import ModelOnexError
+
+from acme_status.adapters.adapter_status_source_http import AdapterStatusSourceHttp
+from acme_status.nodes.status_check.models.model_status_check_input import (
+    ModelStatusCheckInput,
+)
+from acme_status.nodes.status_check.models.model_status_check_output import (
+    ModelStatusCheckOutput,
+)
+from acme_status.protocols.protocol_status_source import ProtocolStatusSource
+
+__all__ = ["HandlerStatusCheck"]
+
+STATUS_URL_ENV = "ACME_STATUS_URL"
+
+
+class HandlerStatusCheck:
+    def __init__(self, source: ProtocolStatusSource | None = None) -> None:
+        if source is None:
+            url = os.environ.get(STATUS_URL_ENV, "")
+            if not url:
+                raise ModelOnexError(
+                    error_code=EnumCoreErrorCode.CONFIGURATION_ERROR,
+                    message=f"{STATUS_URL_ENV} is not set",
+                )
+            source = AdapterStatusSourceHttp(url)
+        self._source = source
+
+    def handle(self, request: ModelStatusCheckInput) -> ModelStatusCheckOutput:
+        status = self._source.get_status(request.service)
+        if status.service != request.service:
+            # A well-formed answer can still answer the wrong question, whichever adapter gave it.
+            raise ModelOnexError(
+                error_code=EnumCoreErrorCode.OPERATION_FAILED,
+                message="the status source answered about a different service",
+                service=request.service,
+                answered_service=status.service,
+            )
+        return ModelStatusCheckOutput(
+            service=status.service,
+            state=status.state,
+            healthy=status.state == "up",
+            detail=status.detail,
+        )
+```
+
+This is the first example where an adapter is chosen, so be exact about it. **In tests, you supply the in-memory adapter. From the command line, this example uses HTTP. Choosing a different adapter through deployment settings isn't supported by the local runner yet.** When `source` is `None`, the handler builds `AdapterStatusSourceHttp` itself, from `ACME_STATUS_URL`. A test passes `source=` and skips that branch.
+
+Two rules this handler follows.
+
+- **The dependency comes in through the constructor.** The local runtime builds the handler with no arguments, so every constructor argument needs a default. The only two names the local runtime fills in for you are `state_root` and `event_bus`. Anything else, you build yourself, as the `if source is None` branch does.
+- **No secrets in code, no hidden defaults.** The address comes from the environment. If it is missing, the handler says so and does not guess.
+
+The handler tests cover the distinction from section 1: "down" is a valid answer, and an unreachable status service is a failed check. Every file they import exists by now, so you can run them as soon as you have saved the file: `python -m pytest tests -q` should end with `6 passed`. Step 9 runs the whole suite.
+
+File: [`tests/test_status_check_handler.py`](examples/acme-status/tests/test_status_check_handler.py)
+
+```python
+import pytest
+from acme_status.adapters.adapter_status_source_memory import AdapterStatusSourceMemory
+from acme_status.models.model_status_report import ModelStatusReport
+from acme_status.nodes.status_check.handlers.handler_status_check import (
+    HandlerStatusCheck,
+)
+from acme_status.nodes.status_check.models.model_status_check_input import (
+    ModelStatusCheckInput,
+)
+from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
+from omnibase_core.errors.model_onex_error import ModelOnexError
+
+SOURCE = AdapterStatusSourceMemory(
+    {
+        "billing": ModelStatusReport(service="billing", state="up"),
+        "checkout": ModelStatusReport(service="checkout", state="down", detail="database unreachable"),
+    }
+)
+
+
+def test_billing_up_is_healthy() -> None:
+    out = HandlerStatusCheck(source=SOURCE).handle(ModelStatusCheckInput(service="billing"))
+    assert (out.state, out.healthy) == ("up", True)
+
+
+def test_a_service_that_is_down_is_a_successful_check_with_a_negative_answer() -> None:
+    out = HandlerStatusCheck(source=SOURCE).handle(ModelStatusCheckInput(service="checkout"))
+    assert (out.state, out.healthy) == ("down", False)
+
+
+def test_an_unknown_service_is_a_failed_check() -> None:
+    with pytest.raises(ModelOnexError) as raised:
+        HandlerStatusCheck(source=SOURCE).handle(ModelStatusCheckInput(service="nope"))
+    assert raised.value.error_code == EnumCoreErrorCode.NOT_FOUND
+
+
+def test_an_unreachable_status_service_is_a_failed_check(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ACME_STATUS_URL", "http://127.0.0.1:9")
+    with pytest.raises(ModelOnexError) as raised:
+        HandlerStatusCheck().handle(ModelStatusCheckInput(service="billing"))
+    assert raised.value.error_code == EnumCoreErrorCode.NETWORK_ERROR
+
+
+def test_a_missing_address_is_a_configuration_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("ACME_STATUS_URL", raising=False)
+    with pytest.raises(ModelOnexError) as raised:
+        HandlerStatusCheck()
+    assert raised.value.error_code == EnumCoreErrorCode.CONFIGURATION_ERROR
+
+
+def test_an_empty_service_name_is_rejected_by_the_model() -> None:
+    with pytest.raises(ValueError):
+        ModelStatusCheckInput(service="")
+```
+
+### Step 7. The tests every adapter must pass
 
 One test file against the protocol, run through every adapter. A new adapter is accepted when it passes the same tests as the others. This file is the specification of the protocol, in code. The `http_source` fixture starts the local status service above on a free port. The `mislabeled_source` fixture runs the test once per adapter, each holding a valid report about `billing` where the answer about `checkout` belongs: the in-memory adapter has it stored under the key `checkout`, and the HTTP adapter talks to a faulty service that answers about `billing` whatever you ask. The `truncated_source` fixture is a service that sends the headers and part of the body and then closes the connection.
 
@@ -489,129 +632,6 @@ The last test asks about `checkout` but gets a well-formed report about `billing
 
 When you add a vendor, include it in both fixtures: `source` for a known and an unknown service, and `mislabeled_source` for a valid report about the wrong service. Otherwise the wrong-service test still exercises only the original adapters.
 
-### Step 7. The handler
-
-The handler is where the work happens. It also enforces the one rule no adapter is trusted with: the report must be about the service that was asked for. It has one entry point, `handle`, takes the typed input and returns the typed output. It never sees an event envelope. The runtime wraps and unwraps that for you. This replaces the scaffold's handler file.
-
-File: [`src/acme_status/nodes/status_check/handlers/handler_status_check.py`](examples/acme-status/src/acme_status/nodes/status_check/handlers/handler_status_check.py)
-
-```python
-import os
-
-from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
-from omnibase_core.errors.model_onex_error import ModelOnexError
-
-from acme_status.adapters.adapter_status_source_http import AdapterStatusSourceHttp
-from acme_status.nodes.status_check.models.model_status_check_input import (
-    ModelStatusCheckInput,
-)
-from acme_status.nodes.status_check.models.model_status_check_output import (
-    ModelStatusCheckOutput,
-)
-from acme_status.protocols.protocol_status_source import ProtocolStatusSource
-
-__all__ = ["HandlerStatusCheck"]
-
-STATUS_URL_ENV = "ACME_STATUS_URL"
-
-
-class HandlerStatusCheck:
-    def __init__(self, source: ProtocolStatusSource | None = None) -> None:
-        if source is None:
-            url = os.environ.get(STATUS_URL_ENV, "")
-            if not url:
-                raise ModelOnexError(
-                    error_code=EnumCoreErrorCode.CONFIGURATION_ERROR,
-                    message=f"{STATUS_URL_ENV} is not set",
-                )
-            source = AdapterStatusSourceHttp(url)
-        self._source = source
-
-    def handle(self, request: ModelStatusCheckInput) -> ModelStatusCheckOutput:
-        status = self._source.get_status(request.service)
-        if status.service != request.service:
-            # A well-formed answer can still answer the wrong question, whichever adapter gave it.
-            raise ModelOnexError(
-                error_code=EnumCoreErrorCode.OPERATION_FAILED,
-                message="the status source answered about a different service",
-                service=request.service,
-                answered_service=status.service,
-            )
-        return ModelStatusCheckOutput(
-            service=status.service,
-            state=status.state,
-            healthy=status.state == "up",
-            detail=status.detail,
-        )
-```
-
-This is the first example where an adapter is chosen, so be exact about it. **In tests, you supply the in-memory adapter. From the command line, this example uses HTTP. Choosing a different adapter through deployment settings isn't supported by the local runner yet.** When `source` is `None`, the handler builds `AdapterStatusSourceHttp` itself, from `ACME_STATUS_URL`. A test passes `source=` and skips that branch.
-
-Two rules this handler follows.
-
-- **The dependency comes in through the constructor.** The local runtime builds the handler with no arguments, so every constructor argument needs a default. The only two names the local runtime fills in for you are `state_root` and `event_bus`. Anything else, you build yourself, as the `if source is None` branch does.
-- **No secrets in code, no hidden defaults.** The address comes from the environment. If it is missing, the handler says so and does not guess.
-
-The handler tests cover the distinction from section 1: “down” is a valid answer; an unreachable status server is a failed check.
-
-File: [`tests/test_status_check_handler.py`](examples/acme-status/tests/test_status_check_handler.py)
-
-```python
-import pytest
-from acme_status.adapters.adapter_status_source_memory import AdapterStatusSourceMemory
-from acme_status.models.model_status_report import ModelStatusReport
-from acme_status.nodes.status_check.handlers.handler_status_check import (
-    HandlerStatusCheck,
-)
-from acme_status.nodes.status_check.models.model_status_check_input import (
-    ModelStatusCheckInput,
-)
-from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
-from omnibase_core.errors.model_onex_error import ModelOnexError
-
-SOURCE = AdapterStatusSourceMemory(
-    {
-        "billing": ModelStatusReport(service="billing", state="up"),
-        "checkout": ModelStatusReport(service="checkout", state="down", detail="database unreachable"),
-    }
-)
-
-
-def test_billing_up_is_healthy() -> None:
-    out = HandlerStatusCheck(source=SOURCE).handle(ModelStatusCheckInput(service="billing"))
-    assert (out.state, out.healthy) == ("up", True)
-
-
-def test_a_service_that_is_down_is_a_successful_check_with_a_negative_answer() -> None:
-    out = HandlerStatusCheck(source=SOURCE).handle(ModelStatusCheckInput(service="checkout"))
-    assert (out.state, out.healthy) == ("down", False)
-
-
-def test_an_unknown_service_is_a_failed_check() -> None:
-    with pytest.raises(ModelOnexError) as raised:
-        HandlerStatusCheck(source=SOURCE).handle(ModelStatusCheckInput(service="nope"))
-    assert raised.value.error_code == EnumCoreErrorCode.NOT_FOUND
-
-
-def test_an_unreachable_status_service_is_a_failed_check(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("ACME_STATUS_URL", "http://127.0.0.1:9")
-    with pytest.raises(ModelOnexError) as raised:
-        HandlerStatusCheck().handle(ModelStatusCheckInput(service="billing"))
-    assert raised.value.error_code == EnumCoreErrorCode.NETWORK_ERROR
-
-
-def test_a_missing_address_is_a_configuration_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("ACME_STATUS_URL", raising=False)
-    with pytest.raises(ModelOnexError) as raised:
-        HandlerStatusCheck()
-    assert raised.value.error_code == EnumCoreErrorCode.CONFIGURATION_ERROR
-
-
-def test_an_empty_service_name_is_rejected_by_the_model() -> None:
-    with pytest.raises(ValueError):
-        ModelStatusCheckInput(service="")
-```
-
 ### Step 8. Compatibility: test the new output against the old consumer
 
 Other nodes will read your output. Both output models here forbid unknown fields, so a consumer that holds the old model rejects an output with a new field in it. Add this test now, and keep it. When you change the output, you will edit it.
@@ -669,7 +689,7 @@ Run every test you have written. This is the command CI runs.
 python -m pytest tests -q
 ```
 
-Look for a passing summary with no failed or skipped tests. At this point the suite covers the adapters, the handler and compatibility with an older consumer; it doesn't depend on a model.
+The last line should read `18 passed`, followed by a time. A smaller number means a test file is missing or misnamed. Above it pytest prints a `PytestDeprecationWarning` about `asyncio_default_fixture_loop_scope`. It comes from a test plugin that was installed with `omninode-onex`, not from your code. At this point the suite covers the adapters, the handler and compatibility with an older consumer.
 
 ### Step 10. The contract and the entry point
 
@@ -717,11 +737,11 @@ handler_dependencies:
 Read it in four groups.
 
 - **Inputs and outputs.** `input_model` and `output_model` name the typed models. The runtime builds the input from your JSON and refuses what does not fit.
-- **Topics.** Commands come in on `subscribe_topics`. The result goes out on `publish_topics`. `terminal_event` is the topic the runtime treats as "done". Topic names follow `onex.cmd.<package>.<name>.v1` for commands and `onex.evt.<package>.<name>.v1` for events.
+- **Topics.** Nodes pass requests and results as messages on a bus, and a topic is a named channel on it. Commands come in on `subscribe_topics`. The result goes out on `publish_topics`. `terminal_event` is the topic the runtime treats as "done". Topic names follow `onex.cmd.<package>.<name>.v1` for commands and `onex.evt.<package>.<name>.v1` for events. On one machine, `onex node` keeps the bus in memory, so you do not have to run one.
 - **The handler.** `handler` and `handler_routing.default_handler` both name your class. Keep them pointing at the same one.
 - **The dependencies.** `required_env` lists the environment variables the node reads, with no hidden default. `handler_dependencies` lists the protocols the handler needs.
 
-The contract must carry `name` and `contract_version`. Section 8 shows the error when one is missing. The [Handler Authoring Guide](handler-authoring-guide.md) explains the binding in more depth. The public `node_transcript_read_effect` node in [omnimarket](https://github.com/OmniNode-ai/omnimarket/tree/v0.4.340/src/omnimarket/nodes/node_transcript_read_effect) is a small, real effect node with the same shape.
+Give the contract a `name` and a `contract_version`. `onex validate` refuses a contract without `contract_version` (section 8 shows the error), and `onex plugins install` also refuses one without `name`. The [Handler Authoring Guide](handler-authoring-guide.md) explains the binding in more depth. The public `node_transcript_read_effect` node in [omnimarket](https://github.com/OmniNode-ai/omnimarket/tree/v0.4.340/src/omnimarket/nodes/node_transcript_read_effect) is a small, real effect node with the same shape.
 
 `onex` finds your node through a Python entry point in `pyproject.toml`. This also fixes the package settings you will ship in step 12, so replace the whole file. The entry point names the node on the left and the package that holds `contract.yaml` on the right.
 
@@ -752,7 +772,7 @@ testpaths = ["tests"]
 pythonpath = ["src"]
 ```
 
-Install the project into the active environment in editable form, and check the contract:
+Install the project into the active environment in editable form (`-e`), which links the environment to your source directory so that your edits take effect without reinstalling. Then check the contract:
 
 ```bash
 uv pip install -e .
@@ -769,26 +789,28 @@ Validating ....
        Files processed: 1
   [PASS] patterns
        Files processed: 22
-       Issues: 6
-         - tests/conftest.py: Line 22: Class name '_AlwaysBillingHandler' contains anti-pattern 'Handler' - use specific domain terminology
-         - tests/conftest.py: Line 22: Class name '_AlwaysBillingHandler' should use PascalCase
-         - tests/conftest.py: Line 25: Function name 'do_GET' should use snake_case
-         - src/acme_status/local_status_service.py: Line 17: Class name '_StatusRequestHandler' contains anti-pattern 'Handler' - use specific domain terminology
-         - src/acme_status/local_status_service.py: Line 17: Class name '_StatusRequestHandler' should use PascalCase
-         ... and 1 more
+       Issues: 9
+         - tests/conftest.py: Line 24: Class name '_AlwaysBillingHandler' contains anti-pattern 'Handler' - use specific domain terminology
+         - tests/conftest.py: Line 24: Class name '_AlwaysBillingHandler' should use PascalCase
+         - tests/conftest.py: Line 27: Function name 'do_GET' should use snake_case
+         - tests/conftest.py: Line 50: Class name '_TruncatedBodyHandler' contains anti-pattern 'Handler' - use specific domain terminology
+         - tests/conftest.py: Line 50: Class name '_TruncatedBodyHandler' should use PascalCase
+         ... and 4 more
 All validations passed!
 ```
 
-The six issues are advisories about the two stand-in status services, the one in the example and the faulty one in the tests, whose names come from Python's `http.server`. They do not fail the check. Entry points are read when you install, so if you edit them later, run the install again.
+The nine issues are advisories about the three stand-in servers: the status service in the example and the two faulty ones in the tests. Their class and method names come from Python's `http.server`. The list shows the first five. They do not fail the check. Entry points are read when you install, so if you edit them later, run the install again.
 
 ### Step 11. Run the whole trip
 
-Start the local status service in one terminal, from `acme-status` with the environment active. If port 8765 is already in use, stop here; an answer from a different process won't verify your extension.
+Start the local status service in one terminal, from `acme-status` with the environment active.
 
 <!-- walk: background -->
 ```bash
 python -m acme_status.local_status_service
 ```
+
+It prints `status service listening on http://127.0.0.1:8765` and waits. If it prints `cannot listen on port 8765` instead, another program holds that port, and an answer from that program would not test your extension. Stop that program and start the service again. Or pass another port, `python -m acme_status.local_status_service 8777`, and use that port in every `ACME_STATUS_URL` in this step.
 
 Open a second terminal in `acme/acme-status`. Activate the same environment there (activation in the first terminal doesn't carry over), then ask about `billing`:
 
@@ -799,7 +821,11 @@ echo '{"service": "billing"}' > input.json
 ACME_STATUS_URL=http://127.0.0.1:8765 onex node status_check --input input.json
 ```
 
-The run ends with `RuntimeLocal: result=completed` and exit code 0, and writes `.onex_state/workflow_result.json`. The handler's answer is in it under `handler_result`:
+The log ends with `RuntimeLocal: result=completed`, and the exit code is 0. The run prints log lines but not the answer. It writes the answer to `.onex_state/workflow_result.json`, under `handler_result`. Print it:
+
+```bash
+python -c 'import json; print(json.dumps(json.load(open(".onex_state/workflow_result.json"))["handler_result"], indent=2))'
+```
 
 ```json
 {
@@ -810,13 +836,14 @@ The run ends with `RuntimeLocal: result=completed` and exit code 0, and writes `
 }
 ```
 
-That is the trip from section 1. You will also see a line that starts `RuntimeLocal DEGRADED BUS`. That is expected here. It says no bus was declared, so the local runtime used an in-memory bus. Your node ran. The line is about the transport.
+That is the trip from section 1. In the log you will also see two lines that mention `RuntimeLocal DEGRADED BUS`, one of them labelled `ERROR`. That is expected here. They say no bus was declared, so the local runtime used an in-memory bus. Your node ran. The lines are about the transport.
 
-Now ask about `checkout`, which the stand-in says is down:
+Now ask about `checkout`, which the stand-in says is down, and print the answer the same way:
 
 ```bash
 echo '{"service": "checkout"}' > down.json
 ACME_STATUS_URL=http://127.0.0.1:8765 onex node status_check --input down.json
+python -c 'import json; print(json.dumps(json.load(open(".onex_state/workflow_result.json"))["handler_result"], indent=2))'
 ```
 
 The run completes with exit code 0, and the answer is a negative one:
@@ -838,7 +865,7 @@ Now stop the status service (Ctrl-C in its terminal) and ask about `billing` aga
 ACME_STATUS_URL=http://127.0.0.1:8765 onex node status_check --input input.json
 ```
 
-The run ends with `RuntimeLocal: result=failed` and exit code 1, and prints only:
+The log ends with `RuntimeLocal: result=failed`, and the exit code is 1. The log lines go to standard error, and standard output holds only:
 
 ```json
 {
@@ -849,7 +876,7 @@ The run ends with `RuntimeLocal: result=failed` and exit code 1, and prints only
 }
 ```
 
-The handler's own message, `the status source cannot be reached`, is not shown in 0.0.3, with or without `--verbose`. That is why step 7 tests the failure cases: a unit test shows the typed error. A clearer error from the run is **coming**.
+The handler's own message, `the status source cannot be reached`, is not shown in 0.0.3, with or without `--verbose`. That is why step 6 tests the failure cases: a unit test shows the typed error. A clearer error from the run is **coming**.
 
 Exit codes of `onex node`: 0 for completed, 1 for failed or timed out, 2 for a result with no terminal event. `onex node --help` lists the rest, including `--output receipt` for one typed JSON result on standard output.
 
@@ -877,14 +904,23 @@ uv pip install --python fresh-venv/bin/python acme-status/dist/acme_status-0.1.0
 Run the billing check from an empty directory. The local status service ships in the wheel, so start it from the new environment:
 
 ```bash
-mkdir elsewhere && cd elsewhere
+mkdir -p elsewhere && cd elsewhere
 ../fresh-venv/bin/python -m acme_status.local_status_service &
 status_pid=$!
 sleep 1
+```
+
+Look for the `status service listening` line. If you see `cannot listen on port 8765` instead, something else holds the port, and its answer would not test your wheel. Stop that program and run the block again. Your shell also prints a line such as `[1] 12345` when a background job starts, and may print `Terminated` when you stop it. Both are normal.
+
+<!-- walk: wait-port 8765 -->
+```bash
 echo '{"service": "billing"}' > input.json
 ACME_STATUS_URL=http://127.0.0.1:8765 ../fresh-venv/bin/onex node status_check --input input.json
 kill "$status_pid"
+wait "$status_pid" 2>/dev/null || true
 ```
+
+The log ends with:
 
 ```text
 RuntimeLocal: result=completed
@@ -893,9 +929,23 @@ RuntimeLocal: result=completed
 While you're still in `elsewhere`, check the answer from the **installed wheel**. The result file is relative to the directory where you ran `onex`; the file in your source directory belongs to an earlier run.
 
 ```bash
-../fresh-venv/bin/python -c 'import json; r = json.load(open(".onex_state/workflow_result.json"))["handler_result"]; assert (r["service"], r["state"], r["healthy"]) == ("billing", "up", True), r; print(r)'
+../fresh-venv/bin/python - <<'PY'
+import json
+
+run = json.load(open(".onex_state/workflow_result.json"))
+assert run["result"] == "completed", run["result"]
+answer = run["handler_result"]
+assert (answer["service"], answer["state"], answer["healthy"]) == ("billing", "up", True), answer
+print(answer)
+PY
 cd ../acme-status
 ```
+
+```text
+{'service': 'billing', 'state': 'up', 'healthy': True, 'detail': ''}
+```
+
+An `AssertionError` instead means the wheel gave a different answer, or the run did not complete.
 
 CI runs the same wheel check with [`check-wheel-install.sh`](examples/acme-status/check-wheel-install.sh) and the [tested versions](examples/acme-status/tested-versions.txt).
 
@@ -905,21 +955,29 @@ Your teammate now has what you built. There is no separate switch to turn one no
 python -c "from importlib.metadata import entry_points; print(sorted(e.name for e in entry_points(group='onex.nodes') if e.dist.name == 'acme-status'))"
 ```
 
+```text
+['status_check']
+```
+
 ---
 
 ## 4. Connect your own service
 
 If your API already serves `GET /status/<service>` and returns the example's JSON, point `ACME_STATUS_URL` at its base URL. If it uses a different route, credentials or different names for its states, change the HTTP adapter, not the handler. For example, if your API returns `{"component":"billing","available":false}`, the adapter can return `ModelStatusReport(service="billing", state="down")`. Read the name from the **response**; copying it from the request would hide a reply about the wrong service.
 
-Run the adapter tests against representative responses, including a wrong service name. Then repeat the wheel check with a known service on your test system before handing the package to a teammate. A passing check against the local stand-in doesn't prove your real endpoint or credentials work.
+If your API needs a token, read it from an environment variable in the same place the handler reads `ACME_STATUS_URL`, pass it to the adapter as a constructor argument, and list the variable under `required_env` in `contract.yaml`.
 
-It is not wired into delegation. The next guide, [Run a status check before delegating a task](run-a-status-check-before-delegating.md), adds a second node that runs this check and then delegates a task only if the service is healthy. It runs as its own command, `onex node gated_delegate`, and does not change `onex delegate`.
+Test the adapter against your API's real response shape. Change `local_status_service.py`, the stand-in that the `http_source` fixture starts, so that it answers the way your API does, and do the same for the two faulty stand-ins in `tests/conftest.py`. Keep the wrong-service test. Then run `python -m pytest tests -q`.
+
+Before you hand the wheel to a teammate, run the step 12 check against your test system. Delete `fresh-venv` and `elsewhere` first, so that the rebuilt wheel is the one that gets installed. Run step 12's build and install blocks, and skip the block that starts the local status service. Set `ACME_STATUS_URL` to your test system's base URL, put a service it knows in `input.json`, and change the expected values in the check to that service's name and state. A passing check against the local stand-in doesn't prove your real endpoint or credentials work.
+
+Your status check is not part of delegation yet. The next guide, [Run a status check before delegating a task](run-a-status-check-before-delegating.md), adds a second node that runs this check and hands a task to a model only if the service is healthy. You run it as its own command, `onex node gated_delegate`. It does not change `onex delegate`.
 
 ## 5. Sidebar: `onex plugins install` and signing
 
 You do not need this to ship the extension above. It covers the `onex plugins` command, which is a different route from `uv pip install`.
 
-`onex plugins install` installs a package **from the Python package index by name** into your current environment, then validates the contract of every node the package advertises. On a failed validation it uninstalls the package again. It does not install a wheel file. With `--dry-run` it skips the install and validates what is already installed:
+`onex plugins install` runs `python -m pip install` for the name you give it, in your current environment, then validates the contract of every node the package advertises. On a failed validation it uninstalls the package again. It is meant for a package **name on the Python package index**. Do not give it a wheel file: pip installs the file, but the contract and signature checks are skipped. With `--dry-run` it skips the install and validates what is already installed:
 
 ```bash
 onex plugins install --dry-run acme-status
@@ -934,11 +992,11 @@ Dry run complete for acme-status
 
 The `v?` is not a fault in your package. It reads a `version` key your contract does not have.
 
-A real install, without `--dry-run`, ends with an error for a package like this one. `onex plugins` expects the package to declare an `onex.setup` capability, which a plain node extension does not, so the command reports that the package was installed and no plugin was enabled. The node is installed and runs. Use `uv pip install` for a node extension, and keep `--dry-run` as a contract check.
+A real install, without `--dry-run`, needs `pip` in the environment. An environment made with `uv venv` has none, so there the command stops with `Error: pip install failed: ... No module named pip`. Where pip exists, a package like this one still ends with an error. Without `--allow-unsigned`, the command uninstalls the package again because it has no signature (see below). With `--allow-unsigned`, the package stays installed, but `onex plugins` expects it to declare an `onex.setup` capability, a setup hook that a plain node extension does not have, so the command reports that the package was installed and no plugin was enabled. The node then runs. Use `uv pip install` for a node extension, and keep `--dry-run`, which needs no pip, as a contract check.
 
-A real install also refuses a package that has no `onex-signature` in its metadata, unless you pass `--allow-unsigned`. How to produce that signature is **coming**. Until then, an outside package installs through `onex plugins` only with `--allow-unsigned`, and the command warns that it is unsigned.
+A real install by name also refuses a package that has no `onex-signature` in its metadata, unless you pass `--allow-unsigned`. How to produce that signature is **coming**. Until then, an outside package installs through `onex plugins` only with `--allow-unsigned`, and the command warns that it is unsigned.
 
-`onex plugins enable` and `disable` manage capability plugins, and do not toggle individual nodes.
+`onex plugins enable` and `disable` turn whole plugins on and off, the kind that declare `onex.setup`. They do not toggle individual nodes.
 
 ---
 
@@ -956,19 +1014,19 @@ A real install also refuses a package that has no `onex-signature` in its metada
 
 | What | State |
 |---|---|
-| Choosing an adapter from a deployment setting for your node | **Coming.** The contract field `handler_dependencies` exists, and a runtime that has a settings overlay binds each listed protocol to an implementation. The local `onex node` run does not bind them. It builds the handler with no arguments, and the handler builds its own adapter. |
-| A documented route to put your protocol into the shared protocol package | **Coming.** The shared package holds ready-made protocols, such as a clock, that you can reuse today. |
+| Choosing an adapter from a deployment setting for your node | **Coming.** The contract field `handler_dependencies` exists, and a deployed runtime can bind each listed protocol to an implementation chosen by a deployment setting. The local `onex node` run does not bind them. It builds the handler with no arguments, and the handler builds its own adapter. On a runtime that does bind them, a listed protocol with no binding gets the contract refused, so the field only does its job once that binding exists. Locally it is documentation. |
+| A documented route to put your protocol into the shared protocol package | **Coming.** The shared package, `omnibase-spi`, holds ready-made protocols, such as `ProtocolClock`, that you can reuse today. Declare it in your `dependencies` if you import from it. |
 | Signing a package so `onex plugins install` accepts it without `--allow-unsigned` | **Coming.** |
 | A per-node on and off switch, and an installed-extension listing with versions | **Coming.** |
 | A shared place to publish an extension | **Coming.** |
-| Delegation accepting an extension, and the other limits of wrapping it | Listed at the top of [the next guide](run-a-status-check-before-delegating.md). |
-| An error message from a failed handler on the `onex node` run | **Coming.** Today the run says only that it failed. See mistake 6. |
+| Delegation accepting your extension | **Not announced.** Today delegation has no place to plug your code in, so the next guide wraps it in a second node. Its section [What works today](run-a-status-check-before-delegating.md#what-works-today) lists the limits of doing that. |
+| An error message from a failed handler on the `onex node` run | **Coming.** Today the run says only that it failed. See "The run fails and does not say why" below. |
 
 ---
 
 ## 8. Common mistakes
 
-Each one is a real run. The text after "You see" is what the tool printed.
+Each one is a real run. The text after "You see" is the part of the output that names the problem. The full output has more lines around it.
 
 ### 1. The node name is not found
 
@@ -994,10 +1052,11 @@ Fix: make `handler.module`, `handler.class` and `handler_routing.default_handler
 
 ### 3. The input has a field the model does not know
 
-You see:
+You sent, for example, `{"service": "billing", "extra": 1}`. You see:
 
 ```text
 1 validation error for ModelStatusCheckInput
+extra
   Extra inputs are not permitted [type=extra_forbidden, input_value=1, input_type=int]
 ```
 
@@ -1008,6 +1067,7 @@ Fix: send only the fields in the input model. Leave `extra="forbid"` on. It is w
 You see:
 
 ```text
+1 validation error for ModelStatusCheckInput
 service
   String should have at least 1 character [type=string_too_short, input_value='', input_type=str]
 ```
@@ -1024,7 +1084,7 @@ contract_version
   Field required [type=missing, ...]
 ```
 
-Running `onex validate .` on the same project ends with `[FAIL] contracts` and `Validation failures detected.` Fix: add `contract_version: {major: 1, minor: 0, patch: 0}`. Every contract also needs a `name`.
+Running `onex validate .` on the same project ends with `[FAIL] contracts` and `Validation failures detected.` Fix: add `contract_version: {major: 1, minor: 0, patch: 0}`. Give the contract a `name` as well: `onex plugins install` refuses a contract without one.
 
 ### 6. The run fails and does not say why
 
@@ -1032,11 +1092,11 @@ A handler that raises, for example because `ACME_STATUS_URL` is not set, or beca
 
 ### 7. The handler needs a constructor argument the runtime cannot give
 
-The local runtime builds your handler with no arguments, apart from `state_root` and `event_bus`. A required argument of any other name means the handler cannot be built. Give every other argument a default, and build the real dependency inside the constructor, as the handler in step 7 does.
+The local runtime builds your handler with no arguments, apart from `state_root` and `event_bus`. A required argument of any other name means the handler cannot be built. Give every other argument a default, and build the real dependency inside the constructor, as the handler in step 6 does.
 
 ### 8. A class name trips the naming advisory
 
-`onex validate` still ends with `All validations passed!`, and prints advisory lines under `[PASS] patterns`, as step 10 shows. A name such as `ModelServiceStatus` contains the anti-pattern `Service` and is advised to say what the thing is. This guide's report model was first called that, and is `ModelStatusReport` now.
+`onex validate` still ends with `All validations passed!`, and prints advisory lines under `[PASS] patterns`, as step 10 shows. A name such as `ModelServiceStatus` contains the anti-pattern `Service` and is advised to say what the thing is. Rename it. This guide's report model is called `ModelStatusReport` for that reason.
 
 ### 9. Only `omnibase-core` is installed
 
@@ -1048,7 +1108,7 @@ A handler named `execute` that takes an envelope is the older shape. It runs, an
 
 ### 11. Installing the package by name before it is published
 
-`uv pip install acme-status` and `onex plugins install acme-status` both ask the package index for that name. Your package is not there. Install the wheel file you built, as step 12 does.
+`uv pip install acme-status` and `onex plugins install acme-status` both ask the package index for that name, and your package is not there. In an environment made with `uv venv` the second stops even earlier, because it needs pip. Install the wheel file you built, as step 12 does.
 
 ---
 

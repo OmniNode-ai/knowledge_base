@@ -13,22 +13,29 @@ summary: "For a developer who finished Connect your first service to OmniNode. A
 
 # Run a status check before delegating a task
 
-Suppose you only want to send a prompt to a model while `billing` is healthy. In [the first guide](build-an-extension-effect-node.md) you built the check. Here you put it in front of delegation: one command checks `billing`, then either sends the prompt or tells you why it stopped. You'll try both outcomes without a model or an API key.
+Suppose you only want to send a prompt to a model while `billing` is healthy. In [the first guide](build-an-extension-effect-node.md) you built the check. Here you put it in front of delegation. Delegation is what `onex delegate` does: it sends your prompt to a model chosen from your settings and gives you the model's answer. With the check in front, one command checks `billing`, then either sends the prompt or tells you why it stopped. You'll try all three endings: the prompt is sent, it is not sent because the service is down, and it is not sent because the check itself failed. A stand-in model answers, so you need no real model and no API key.
 
-**Use `onex node gated_delegate` when you want the check.** This is a second node in your package, not a setting on `onex delegate`. Call the original command directly and the check never runs. Also, a healthy answer describes the service at the time of the check; it doesn't guarantee the service will stay up while the model works.
+**Use `onex node gated_delegate` when you want the check.** This is a second node in your package, not a setting on `onex delegate`. If you run `onex delegate` directly, the check never runs.
 
-**Want to see it run before building it?** With Python 3.12, [uv](https://docs.astral.sh/uv/) and ports 8765 and 8766 free, run `./guides/examples/acme-status/check-delegate-composition.sh` from a checkout of this repository. The [script](examples/acme-status/check-delegate-composition.sh) installs the finished wheel and uses a local stand-in for the model. Its success line is `gated delegation passed: healthy delegates, down stops, unreachable fails`.
+**Want to see it run before building it?** With Python 3.12, [uv](https://docs.astral.sh/uv/) and ports 8765 and 8766 free, run `./guides/examples/acme-status/check-delegate-composition.sh` from a clone of [this repository](https://github.com/OmniNode-ai/knowledge_base). The first guide shows the clone command. The [script](examples/acme-status/check-delegate-composition.sh) installs the finished wheel and uses a local stand-in for the model. It takes a minute or two and prints little while it works. If a port is in use, it stops and says so. Its success line is `gated delegation passed: healthy delegates, down stops, unreachable fails`.
+
+## What works today
+
+- Delegation has no place to plug your code in: no list of steps you can add to, no hook before or after a task, and no option that names a node. You cannot add the check to `onex delegate` itself. That is true of `omnimarket` 0.4.340, the package that holds delegation and the version this guide was tested with.
+- What works is wrapping: your own node runs the check, then calls delegation's code. [What enforces the check?](#what-enforces-the-check) explains the version pin this needs.
+- A healthy answer describes the service at the moment of the check. It does not promise the service stays up while the model works.
+- Nothing published says delegation will accept extensions later. Do not plan on it.
 
 ## Start here
 
-You need the finished `acme-status` project from the first guide. Open a terminal in the `acme` directory you made there and activate the environment. The environment holds `omninode-onex` 0.0.3, which brings the `omnimarket` this guide was tested with.
+You need the finished `acme-status` project from the first guide. Open a new Bash or Zsh terminal, so that no server or variable from the first guide is left in it. Go to the `acme` directory you made there and activate the environment. The environment holds `omninode-onex` 0.0.3, which brings the `omnimarket` this guide was tested with.
 
 ```bash
 source .venv/bin/activate
 cd acme-status
 ```
 
-Stay in this directory until the wheel test in step 9. Use a fresh Bash or Zsh terminal for the walkthrough.
+Stay in `acme-status` until the wheel test in step 9.
 
 ## One request, there and back
 
@@ -39,27 +46,31 @@ onex node gated_delegate  {service: billing, prompt: ...}
   -> gated handler asks the status_check handler -> adapter asks the status service
   <- healthy: true
   -> gated handler hands the prompt to the delegation handler
-     -> routing picks the first model -> the model answers -> the quality gate accepts
+     -> delegation picks a model -> the model answers -> delegation checks the answer is usable
   <- the answer
   <- gated handler returns {healthy: true, delegated: true, answer: ...}
 ```
 
-Only the service name goes to the status API. Only the prompt goes to delegation; the model doesn't receive the health report. The handler makes the decision before calling the model.
+Only the service name goes to the status service. Only the prompt goes to delegation; the model doesn't receive the health report. The handler makes the decision before calling the model.
 
-Read the exit code first. When it's 0, read `handler_result.delegated` to tell whether the model was called.
+Read the exit code first. When it is 0, open `.onex_state/workflow_result.json` and read `delegated` under `handler_result`. It tells you whether the prompt went to the model. Step 8 shows a command that prints it.
 
 | What happens at the check | What the run does | You get |
 |---|---|---|
 | `billing` is up and delegation completes | The prompt is sent. | Exit 0. `healthy: true`, `delegated: true`, answer and model name. |
 | `checkout` is down (or a service reports `degraded`) | The prompt is **not** sent. | Exit 0. `healthy: false`, `delegated: false`, status detail. |
-| No usable report: unreachable, unknown service, or a reply about the wrong service | The check raises before delegation. | Exit 1. No successful handler answer for this run. |
-| The check passes, but delegation cannot complete | Delegation was attempted. | Exit 1. No successful handler answer for this run. |
+| No usable report: unreachable, unknown service, or a reply about the wrong service | The check raises before delegation. | Exit 1. The run prints an error, and the result file holds no answer. |
+| The check passes, but delegation cannot complete | Delegation was attempted. | Exit 1. The run prints an error, and the result file holds no answer. |
+
+"checkout is down" is a successful check. The status service answered, the run exits 0, and no prompt is sent. "I couldn't check checkout" is a failed check. There was no usable answer, the run exits 1, and no prompt is sent either. The first means "do not delegate now". The second means "something is broken, find out what".
 
 ### What enforces the check?
 
 The Python handler in step 4 decides whether to call delegation. The YAML contract describes the two steps; the local runner does not execute that step list. A test checks its names, and a separate test checks that no prompt was sent on a negative answer.
 
-The wrapper calls the same delegation handler as the CLI through an **undocumented Python interface**. Step 6 pins `omnimarket==0.4.340` for that reason. Test the adapter before upgrading. This walkthrough exercises the local runner with HTTP stand-ins, not a broker deployment. Read the wrapper's answer from `.onex_state/workflow_result.json`; it does not create the CLI's separate `receipt.json`.
+The delegation code your node calls is the code `onex delegate` uses. It is an **undocumented Python interface** in `omnimarket`, so step 6 pins `omnimarket==0.4.340`. Before you upgrade `omninode-onex`, run this guide's tests and step 8 again. Our CI also runs the example against the newest versions as an early warning, and that run can fail while the pinned one passes.
+
+Everything here runs in one process on one machine, with stand-ins for the status service and the model. It has not been tried on a deployment with a message broker. `onex delegate` writes a run folder with a `receipt.json`. This node does not, so read its answer from `.onex_state/workflow_result.json`.
 
 ## Build it in order
 
@@ -246,7 +257,7 @@ The line `self._status.handle(...)` is where a failed check stops the run: it ra
 
 ### Step 5. Prove that a skipped task was never sent
 
-The fake delegation records every prompt it receives. The assertion to watch is `delegation.prompts == []`: returning `delegated=False` wouldn't be enough if the handler had already sent the prompt. The last test asks about `checkout` but gives it a valid “up” report for `billing`; that prompt must not be sent either.
+The fake delegation records every prompt it receives. The assertion to watch is `delegation.prompts == []`: returning `delegated=False` wouldn't be enough if the handler had already sent the prompt. The last test asks about `checkout` but gives it a valid "up" report for `billing`; that prompt must not be sent either.
 
 File: [`tests/test_gated_delegate_handler.py`](examples/acme-status/tests/test_gated_delegate_handler.py)
 
@@ -463,7 +474,7 @@ uv pip install -e .
 python -m pytest tests -q
 ```
 
-All tests should pass, including the five handler cases above and the separate contract-order test. These tests use a fake delegation. Step 8 checks that the installed delegation handler can also call the stand-in model.
+The last line should read `24 passed`: the 18 from the first guide, the five handler tests above and the contract test. The same deprecation warning as in the first guide appears above it. These tests use a fake delegation. Step 8 checks that the installed delegation handler can also call the stand-in model.
 
 ### Step 7. A stand-in model
 
@@ -518,10 +529,19 @@ def make_server(port: int = 8766) -> HTTPServer:
 
 
 if __name__ == "__main__":
-    make_server(int(sys.argv[1]) if len(sys.argv) > 1 else 8766).serve_forever()
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8766
+    try:
+        server = make_server(port)
+    except OSError as exc:
+        raise SystemExit(f"model service: cannot listen on port {port}: {exc.strerror}") from exc
+    print(f"model service listening on http://127.0.0.1:{port}", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("model service stopped")
 ```
 
-Delegation reads the models it may use from a file in your home folder, `bifrost_overrides.yaml`. The example keeps the text of that file under another name, so `onex validate` does not mistake it for a node contract. It points both of delegation's local choices at the stand-in:
+Delegation reads the models it may use from a file in your home folder, `.omninode/delegation/bifrost_overrides.yaml`. The example keeps the text of that file under another name, so `onex validate` does not mistake it for a node contract. Delegation has two local model slots, `local-coder` and `local-heavy-reasoning`. The file points both at the stand-in, so the stand-in answers whichever one delegation picks:
 
 File: [`stand-in-model-overrides.txt`](examples/acme-status/stand-in-model-overrides.txt)
 
@@ -537,18 +557,20 @@ backends:
 
 ### Step 8. Run it
 
-Use a new temporary directory for the demo's settings. The `env HOME=...` prefix below applies only to that invocation of `onex`, so your shell, `uv`, and your normal model settings stay as they were. Start with both demo ports free; if either server reports “address already in use”, stop here rather than sending a prompt to whatever already owns that port.
+Use a new temporary directory for the demo's settings. The `env HOME=... ACME_STATUS_URL=...` prefix on the commands below applies only to that one `onex` command, so your shell, `uv` and your normal model settings stay as they were.
 
 ```bash
 demo_dir="$(mktemp -d)"
+mkdir -p "$demo_dir/.omninode/delegation"
+cp stand-in-model-overrides.txt "$demo_dir/.omninode/delegation/bifrost_overrides.yaml"
 python -m acme_status.local_status_service &
 status_pid=$!
 python -m acme_status.local_model_service &
 model_pid=$!
 sleep 1
-mkdir -p "$demo_dir/.omninode/delegation"
-cp stand-in-model-overrides.txt "$demo_dir/.omninode/delegation/bifrost_overrides.yaml"
 ```
+
+Each stand-in prints a `listening` line. If either prints `cannot listen on port` instead, something else holds that port, and the run would talk to it in place of the stand-in. Stop the stand-in that did start with `kill "$status_pid" "$model_pid"`, free the port and run the block again. Your shell also prints a line such as `[1] 12345` for each background job, and may print `Terminated` when you stop one later. Both are normal.
 
 First run the existing workflow alone, to know it works on its own:
 
@@ -561,17 +583,20 @@ env HOME="$demo_dir" onex delegate "say hello in one word"
 Hello
 ```
 
-It also prints a line starting `onex delegate: model stand-in-model` and a list of the files of the run, on standard error.
+The answer takes several seconds, and a terminal shows `waiting for a model` until it arrives. On standard error the command also prints one line such as `onex delegate: model stand-in-model, 6.2 s, cost $0.00, saved $0.00002`. Your time will differ.
 
-Now run it behind your check. This is the first row of the table, `billing` is up:
+Now run it behind your check, starting with the healthy case. `billing` is up:
 
 ```bash
-export ACME_STATUS_URL=http://127.0.0.1:8765
-echo '{"service": "billing", "prompt": "say hello in one word"}' > input.json
-env HOME="$demo_dir" onex node gated_delegate --input input.json
+echo '{"service": "billing", "prompt": "say hello in one word"}' > gated-up.json
+env HOME="$demo_dir" ACME_STATUS_URL=http://127.0.0.1:8765 onex node gated_delegate --input gated-up.json
 ```
 
-The run ends with `RuntimeLocal: result=completed` and exit code 0. It prints many log lines. One of them is a warning that a quality-gate event was not delivered. That event goes to a bus this local run does not have, and the run is not affected. The answer is in `.onex_state/workflow_result.json`, under `handler_result`:
+The log ends with `RuntimeLocal: result=completed`, and the exit code is 0. The run prints about 160 log lines. Among them are several `event not delivered` warnings, lines that say `using DEV-ONLY file overlay` about your `bifrost_overrides.yaml`, and the `DEGRADED BUS` lines you saw in the first guide. All of them are expected here. Most of the not-delivered warnings name `KAFKA_BOOTSTRAP_SERVERS`: delegation tries to publish progress events to a message broker, and this local run has only the in-memory bus. One of them, about a `quality-gate-result` event, includes `1 validation error for ModelEmitRequest`. That error is about delegation's own event, not your input. None of these lines changes the answer or the exit code. The answer is not printed. It is in `.onex_state/workflow_result.json`, under `handler_result`. Print it:
+
+```bash
+python -c 'import json; print(json.dumps(json.load(open(".onex_state/workflow_result.json"))["handler_result"], indent=2))'
+```
 
 ```json
 {
@@ -584,11 +609,12 @@ The run ends with `RuntimeLocal: result=completed` and exit code 0. It prints ma
 }
 ```
 
-The second row, `checkout` is down:
+Now the successful check with a negative answer. `checkout` is down:
 
 ```bash
-echo '{"service": "checkout", "prompt": "say hello in one word"}' > down.json
-env HOME="$demo_dir" onex node gated_delegate --input down.json
+echo '{"service": "checkout", "prompt": "say hello in one word"}' > gated-down.json
+env HOME="$demo_dir" ACME_STATUS_URL=http://127.0.0.1:8765 onex node gated_delegate --input gated-down.json
+python -c 'import json; print(json.dumps(json.load(open(".onex_state/workflow_result.json"))["handler_result"], indent=2))'
 ```
 
 The run completes with exit code 0, and delegation was never started:
@@ -604,45 +630,50 @@ The run completes with exit code 0, and delegation was never started:
 }
 ```
 
-The third row. Stop the status service and ask about `billing` again:
+Now a failed check. Stop the status service and ask about `billing` again:
 
 <!-- walk: expect-exit 1 -->
 ```bash
 kill "$status_pid"
 wait "$status_pid" 2>/dev/null || true
-env HOME="$demo_dir" onex node gated_delegate --input input.json
+env HOME="$demo_dir" ACME_STATUS_URL=http://127.0.0.1:8765 onex node gated_delegate --input gated-up.json
 ```
 
-The run ends with `RuntimeLocal: result=failed` and exit code 1, and prints only the same `SkillRoutingError` as in step 11 of the first guide. Stop the stand-in model:
+The log ends with `RuntimeLocal: result=failed`, and the exit code is 1. Standard output holds the same kind of `SkillRoutingError` as in step 11 of the first guide, this time naming `gated_delegate`. Stop the stand-in model:
 
 ```bash
 kill "$model_pid"
 wait "$model_pid" 2>/dev/null || true
 ```
 
-Keep this terminal open for step 9.
+Keep this terminal open for step 9. That step uses `$demo_dir`, the active environment and the `acme-status` directory. If you closed the terminal, open a new one in `acme`, run `source .venv/bin/activate` and `cd acme-status`, then run the first three lines of this step again to recreate `$demo_dir`.
 
 ### Step 9. Run it from a wheel, from elsewhere
 
-The same check as step 12 of the first guide, for the new node. Build the wheel again, because it now holds both nodes. Install it in a second fresh environment, next to the same `omninode-onex`, and run the node from a directory that is not the source directory. The two stand-ins from step 8 are stopped, so start them from the new environment. Your scratch home folder from step 8 already holds the model settings.
+The same check as step 12 of the first guide, for the new node. Build the wheel again, because it now holds both nodes. Install it in a second fresh environment, next to the same `omninode-onex`, and run the node from a directory that is not the source directory. The two stand-ins from step 8 are stopped, so start them from the new environment. The demo settings are still in `$demo_dir`.
 
 ```bash
 uv build --wheel
 cd ..
 uv venv --python 3.12 fresh-venv-gated
 uv pip install --python fresh-venv-gated/bin/python acme-status/dist/acme_status-0.1.0-py3-none-any.whl omninode-onex==0.0.3
-mkdir elsewhere-gated && cd elsewhere-gated
+mkdir -p elsewhere-gated && cd elsewhere-gated
 ../fresh-venv-gated/bin/python -m acme_status.local_status_service &
 status_pid=$!
 ../fresh-venv-gated/bin/python -m acme_status.local_model_service &
 model_pid=$!
 sleep 1
-export ACME_STATUS_URL=http://127.0.0.1:8765
-echo '{"service": "billing", "prompt": "say hello in one word"}' > input.json
-env HOME="$demo_dir" ../fresh-venv-gated/bin/onex node gated_delegate --input input.json
+```
+
+Look for the two `listening` lines again. Then run the healthy case and the down case, and keep a copy of each result:
+
+<!-- walk: wait-port 8765 8766 -->
+```bash
+echo '{"service": "billing", "prompt": "say hello in one word"}' > gated-up.json
+env HOME="$demo_dir" ACME_STATUS_URL=http://127.0.0.1:8765 ../fresh-venv-gated/bin/onex node gated_delegate --input gated-up.json
 cp .onex_state/workflow_result.json up-result.json
-echo '{"service": "checkout", "prompt": "say hello in one word"}' > down.json
-env HOME="$demo_dir" ../fresh-venv-gated/bin/onex node gated_delegate --input down.json
+echo '{"service": "checkout", "prompt": "say hello in one word"}' > gated-down.json
+env HOME="$demo_dir" ACME_STATUS_URL=http://127.0.0.1:8765 ../fresh-venv-gated/bin/onex node gated_delegate --input gated-down.json
 cp .onex_state/workflow_result.json down-result.json
 ```
 
@@ -652,9 +683,12 @@ Check the two answers. They are the first two runs of step 8, now from a wheel:
 ../fresh-venv-gated/bin/python - <<'PY'
 import json
 
-up = json.load(open("up-result.json"))["handler_result"]
+up_run = json.load(open("up-result.json"))
+down_run = json.load(open("down-result.json"))
+assert (up_run["result"], down_run["result"]) == ("completed", "completed"), (up_run["result"], down_run["result"])
+up = up_run["handler_result"]
 assert (up["healthy"], up["delegated"], up["answer"], up["model"]) == (True, True, "Hello", "stand-in-model"), up
-down = json.load(open("down-result.json"))["handler_result"]
+down = down_run["handler_result"]
 assert (down["healthy"], down["delegated"], down["answer"]) == (False, False, ""), down
 print("gated delegation from a wheel passed")
 PY
@@ -664,15 +698,20 @@ PY
 gated delegation from a wheel passed
 ```
 
-Stop the two stand-ins:
+Stop the two stand-ins, go back to the project and delete the demo settings:
 
 ```bash
 kill "$status_pid" "$model_pid"
+wait "$status_pid" "$model_pid" 2>/dev/null || true
+cd ../acme-status
+rm -rf "$demo_dir"
 ```
 
-Your normal delegation settings haven't changed. The demo settings are in the temporary directory named by `$demo_dir`.
+You now have one package with two nodes. `onex node status_check` answers whether a service is up, and `onex node gated_delegate` sends a task only when it is. Your normal delegation settings never changed, because the demo settings lived only in the temporary directory you just deleted.
 
-The example folder carries a longer version of this check as a script, [`check-delegate-composition.sh`](examples/acme-status/check-delegate-composition.sh). It also runs the failed-check ending and `onex delegate` alone. CI runs it, and CI also runs this page's own commands from an empty directory. You do not need the script to follow this guide.
+Next, point the check at your own status API, as section 4 of [the first guide](build-an-extension-effect-node.md) describes. Then run `onex node gated_delegate` with `ACME_STATUS_URL` set to that API and without the `HOME` override, so that delegation uses the models from your own settings. The [Delegation quickstart](onex-plugin-quickstart.md) sets those up.
+
+The example folder carries this check as a script, [`check-delegate-composition.sh`](examples/acme-status/check-delegate-composition.sh). Unlike this step, it also runs `onex delegate` alone and the failed check from the installed wheel. CI runs it, and CI also runs this page's own commands from an empty directory. You do not need the script to follow this guide.
 
 ---
 

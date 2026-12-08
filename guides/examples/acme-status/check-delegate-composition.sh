@@ -2,6 +2,7 @@
 # Build the wheel, install it next to omninode-onex in a fresh environment, and run the
 # status-gated delegation from a directory that is not the source directory, with a scratch
 # home so nothing touches the real settings. Three runs: healthy, down, unreachable.
+# Needs local ports 8765 and 8766 free, and stops with a message if either is not.
 set -euo pipefail
 
 source_dir="$(cd "$(dirname "$0")" && pwd)"
@@ -15,6 +16,17 @@ cleanup() {
     rm -rf "$work"
 }
 trap cleanup EXIT
+# The runs below keep their logs in files that cleanup deletes, so show them when a step fails.
+show_logs() {
+    echo "check-delegate-composition: a step failed. The end of each log:" >&2
+    for log in "$work"/elsewhere/*.err; do
+        if [ -f "$log" ]; then
+            echo "== $(basename "$log")" >&2
+            tail -n 15 "$log" >&2
+        fi
+    done
+}
+trap show_logs ERR
 
 uv build --wheel --out-dir "$work/dist" "$source_dir"
 "$source_dir/install-wheel.sh" "$work/venv" "$(ls "$work"/dist/acme_status-*.whl)"
@@ -25,6 +37,13 @@ cd "$work/elsewhere"
 export HOME="$work/scratch-home"
 mkdir -p "$HOME"
 
+# Anything already listening on a port would answer in place of the wheel's own stand-in.
+for port in 8765 8766; do
+    if python -c "import socket, sys; sys.exit(socket.socket().connect_ex(('127.0.0.1', $port)))" 2>/dev/null; then
+        echo "check-delegate-composition: port $port is in use. Stop the program that holds it and run this again." >&2
+        exit 1
+    fi
+done
 python -m acme_status.local_status_service 8765 &
 status_pid=$!
 python -m acme_status.local_model_service 8766 &
@@ -34,6 +53,12 @@ for port in 8765 8766; do
         if python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:$port/status/billing')" 2>/dev/null; then break; fi
         sleep 0.1
     done
+done
+for pid in "$status_pid" "$model_pid"; do
+    if ! kill -0 "$pid" 2>/dev/null; then
+        echo "check-delegate-composition: a stand-in did not start." >&2
+        exit 1
+    fi
 done
 
 mkdir -p "$HOME/.omninode/delegation"
@@ -56,10 +81,9 @@ cp .onex_state/workflow_result.json down-result.json
 kill "$status_pid"
 wait "$status_pid" 2>/dev/null || true
 status_pid=""
-set +e
-onex node gated_delegate --input healthy.json >unreachable.out 2>unreachable.err
-unreachable_exit=$?
-set -e
+# This run is meant to fail, so its exit code is kept and the failure does not stop the script.
+unreachable_exit=0
+onex node gated_delegate --input healthy.json >unreachable.out 2>unreachable.err || unreachable_exit=$?
 
 python - "$unreachable_exit" <<'PY'
 import json

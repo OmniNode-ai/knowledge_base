@@ -161,11 +161,22 @@ def _check_versions() -> None:
                 raise SystemExit(f"{guide.name}: {match[1]}=={match[2]} but tested-versions.txt says {says}")
 
 
+def _wrap(script: str) -> str:
+    """Put the exit trap in front of a walk script.
+
+    A failing step names its guide line through WALK_AT. The trap also stops any stand-in a failed
+    walk left running, so the next walk on the same machine does not find its ports taken. A clean
+    walk has no job left, and ``kill`` with nothing to stop must not turn its exit code into a failure.
+    """
+    return (
+        'trap \'rc=$?; [ $rc -eq 0 ] || echo "guide walk failed at $WALK_AT" >&2; '
+        f"kill $(jobs -p) 2>/dev/null || true; exit $rc' EXIT\n{script}"
+    )
+
+
 def _run(script: str, cwd: Path, label: str) -> None:
-    # A failing step names its guide line through WALK_AT.
-    wrapped = f"trap 'rc=$?; [ $rc -eq 0 ] || echo \"guide walk failed at $WALK_AT\" >&2' EXIT\n{script}"
     print(f"== {label}: {cwd}", flush=True)
-    result = subprocess.run(["bash", "-c", wrapped], cwd=cwd, check=False)
+    result = subprocess.run(["bash", "-c", _wrap(script)], cwd=cwd, check=False)
     if result.returncode != 0:
         raise SystemExit(f"guide walk: {label} failed with exit {result.returncode}")
 
