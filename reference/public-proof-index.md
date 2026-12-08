@@ -35,23 +35,34 @@ inspect public evidence without treating architecture as a shipping promise.
 
 ## Published install and plugin
 
-Checked against public GitHub releases and PyPI metadata on 2026-10-20:
+What a customer installs today, checked against PyPI metadata and the public repositories on
+2026-12-08:
 
 | Artifact | Public version / inspection entry point | What it establishes |
 | --- | --- | --- |
-| CLI | [omnibase-core 0.47.49](https://pypi.org/project/omnibase-core/0.47.49/), [release](https://github.com/OmniNode-ai/omnibase_core/releases/tag/v0.47.49) | Published CLI package; metadata requires Python `>=3.12` |
+| Customer install | [omninode-onex 0.0.3](https://pypi.org/project/omninode-onex/0.0.3/), [package declaration](https://github.com/OmniNode-ai/omnimarket/blob/omninode-onex-v0.0.3/packages/omninode-onex/pyproject.toml) | The one package the quickstart installs. It carries no code of its own, provides the `onex` command, requires Python `>=3.12`, and pins six distributions with `==`: `omnibase-core` 0.47.90, `omnibase-infra` 0.38.96, `omnibase-spi` 0.23.16, `omnimarket` 0.4.340, `omninode-claude` 0.28.1 and `omninode-memory` 0.18.18 |
+| Customer Claude Code plugin | [marketplace manifest](https://github.com/OmniNode-ai/omniclaude/blob/845e00ec098b125c10d6a5a61974757e4f0d09a0/.claude-plugin/marketplace.json), [selected plugin](https://github.com/OmniNode-ai/omniclaude/blob/845e00ec098b125c10d6a5a61974757e4f0d09a0/plugins/onex-delegate/.claude-plugin/plugin.json), [prompt hook](https://github.com/OmniNode-ai/omniclaude/blob/845e00ec098b125c10d6a5a61974757e4f0d09a0/plugins/onex-delegate/hooks/hooks.json) | Marketplace `omninode-tools` (version `2.2.0`) selects the plugin `onex`, version `0.4.0`, from `plugins/onex-delegate`: one skill, one prompt hook that runs `onex delegation-hook` and is on while the plugin is enabled (`onex delegation off` turns it off), and no agents. The plugin asks for `omninode-onex` 0.0.3 or newer |
+
+The quickstart installs `omninode-onex` alone, and every version in the first row above is
+pinned exactly, so the same `omninode-onex` version always brings the same packages; a later
+`omninode-onex` release can pin other versions. Installing `omnibase-core` 0.47.90 or 0.47.91 by itself does not give
+you an `onex` command. Keep `--python 3.12` and consult
+[supported platforms](../guides/supported-platforms.md) for wheel/build limits.
+
+The next three rows are an earlier snapshot, checked against public GitHub releases and PyPI
+metadata on 2026-10-20. They are the source that the evidence links on this page point to, not
+what an install brings today:
+
+| Artifact | Public version / inspection entry point | What it establishes |
+| --- | --- | --- |
+| CLI | [omnibase-core 0.47.49](https://pypi.org/project/omnibase-core/0.47.49/), [release](https://github.com/OmniNode-ai/omnibase_core/releases/tag/v0.47.49) | In this release `omnibase-core` declared the `onex` command; 0.47.90 and 0.47.91 do not, which is why the quickstart installs `omninode-onex`. Metadata requires Python `>=3.12` |
 | Delegation CLI integration | [omnibase-infra 0.38.75](https://pypi.org/project/omnibase-infra/0.38.75/), [entry points](https://github.com/OmniNode-ai/omnibase_infra/blob/v0.38.75/pyproject.toml) | Registers the `delegate` subcommand |
 | Delegation implementation and cloud client | [omnimarket 0.4.317](https://pypi.org/project/omnimarket/0.4.317/), [package declaration](https://github.com/OmniNode-ai/omnimarket/blob/v0.4.317/pyproject.toml) | Published nodes and CLI extensions, including `cloud`, `local` and `secret`; declares compatible core/infra dependency ranges |
-| Customer Claude Code plugin | [marketplace manifest](https://github.com/OmniNode-ai/omniclaude/blob/be0561f096be14c5584c5a43cadf5401c450a7a9/.claude-plugin/marketplace.json), [selected plugin](https://github.com/OmniNode-ai/omniclaude/blob/be0561f096be14c5584c5a43cadf5401c450a7a9/plugins/onex-delegate/.claude-plugin/plugin.json) | Marketplace selects `plugins/onex-delegate`, version `0.3.2`, one skill and one prompt hook that stays inactive until you run `onex delegation on`, and no agents |
 
-The quickstart's three-package install specifies supported minimum versions, not exact
-pins. The resolver chooses a compatible combination; the checked releases above are a
-snapshot, not a guarantee that a later floating install is identical. Keep `--python 3.12`
-and consult [supported platforms](../guides/supported-platforms.md) for wheel/build limits.
-
-The broader omniclaude repository contains hooks, agent routing and other workflows.
+The broader omniclaude repository contains many other hooks, agent routing and other workflows.
 Its [repository charter](../architecture/omniclaude-repo-charter.md#installed-plugin-versus-repository-scope)
-explains ownership; those files are not installed by the customer marketplace entry.
+explains ownership; the customer marketplace entry installs only the one skill and the one prompt
+hook named in the plugin row above, and none of those other files.
 
 ## Reproducible entry points
 

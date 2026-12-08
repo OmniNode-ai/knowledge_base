@@ -347,7 +347,7 @@ described in [Context enrichment](../architecture/context-enrichment-pipeline.md
 
 The first product on top of all this is delegation, and it is the shortest way to see the system
 work. In Claude Code you type `/onex:delegate <task>`, or in a terminal `onex delegate "<task>"`.
-The plugin is one skill that runs that command. The command does the following.
+The plugin's skill runs that command. The command does the following.
 
 1. It classifies the task and reads your declared routing: your own model server, then
    progressively more capable tiers, ending at a ceiling tier. The names of the tiers are
@@ -420,8 +420,8 @@ sequenceDiagram
 What each step is, in words:
 
 1. **The catch.** In Claude Code the way in is the `/onex:delegate` skill from the customer plugin,
-   which has one skill and one prompt hook that stays inactive until you run `onex delegation on`,
-   and no agents. The skill runs one command, and this diagram starts at the skill.
+   which has one skill and one prompt hook that is on while the plugin is enabled (`onex delegation off`
+   turns it off), and no agents. The skill runs one command, and this diagram starts at the skill.
 2. **The command event.** The entry node accepts a typed request, guards against a replayed
    delivery and publishes the runtime's own request. Its contract also declares a wall-clock bound
    on a delegation that stays unfinished, and a reaper for runs whose process went away.

@@ -24,7 +24,8 @@ There are two ways to use it, and both use the same `onex` command-line tool:
 - **In a terminal**: `onex delegate "<your task>"`. Steps 1 to 5 set this up and prove it works.
 - **Inside Claude Code**: the `onex@omninode-tools` plugin adds `/onex:delegate`, which runs the
   same command for you. Step 7 adds it. (Step 8 is an optional path for people with gateway access.) The plugin ships one skill, `/onex:delegate`, and one prompt
-  hook that stays inactive until you run `onex delegation on`. It ships no agents.
+  hook. While the plugin is enabled and a model is set up, the hook answers your prompts with
+  your model instead of Claude; `onex delegation off` stops that (see step 7). It ships no agents.
 
 ---
 
@@ -87,14 +88,17 @@ Check it worked, in the new window:
 onex --version
 ```
 
-It prints `onex version 0.0.2` (or newer). The first `onex` command can take longer while
+It prints `onex version` and the version you installed, for example `onex version 0.0.3`. The
+first `onex` command can take longer while
 Python prepares itself; later ones start faster.
 
 What was installed: the `omninode-onex` package. It gives you the one `onex` command and keeps
 everything it needs in its own environment. There is no source checkout to clone and no
 workspace variable to set.
 
-To update later, run `onex update`.
+To update later, run `onex update`. It shows which packages change, asks before it changes
+anything (`--yes` skips the question), and keeps your settings and login. `onex update --check`
+shows the change and stops. The command came with 0.0.2, so an older install does not have it.
 
 Do not use `uv run onex ...`: `uv run` uses the environment of whatever project folder you are
 in, so it only works by coincidence. Call the plain `onex` command.
@@ -191,14 +195,17 @@ environment-present refusal tests are linked in the [public proof index](../refe
 
 ### If you skip this step
 
-The first delegation refuses before it reaches any model, and says what to do:
+The first delegation refuses before it reaches any model, and says what to do. It prints one
+line, `No model answered: no model is set up. Add one with: onex models add <provider>.`, and
+exits with code 1. With `--verbose` it also prints the cause, shortened; the run's
+`receipt.json` (step 5) keeps the whole of it:
 
 ```
-[ONEX_CORE_041_INVALID_CONFIGURATION] No local model is declared on this machine: no local
+[ONEX_CORE_041_INVALID_CONFIGURATION] No local model is declared on this computer: no local
 rung (local-coder, local-heavy-reasoning) has an endpoint. Declare yours in
 /home/you/.omninode/delegation/bifrost_overrides.yaml, e.g. 'backends: [{backend_id:
 local-coder, endpoint_url: http://127.0.0.1:8000/v1/chat/completions, model_name: <served
-model id>}]', or register your own provider key on this machine, then retry.
+model id>}]', or register your own provider key on this computer, then retry.
 ```
 
 ---
@@ -212,16 +219,20 @@ it from (see step 5):
 onex delegate "say hello in one word"
 ```
 
-It takes from a few seconds to a minute. You will see a few status lines, then the model's
-answer as plain text, then one summary line starting `onex delegate: model <model>, cost
-<cost>, run <run id>, full receipt <path>/receipt.json`, then a last line starting
-`delegate artifacts:` that lists three files and ends with `state_root=<folder>`. **It worked
-if the answer printed and the command exited 0.** There is no JSON in the default output any more. If the run
-fails, you will see one plain line starting `onex delegate failed:` and the command exits
-non-zero; the `delegate artifacts:` line still lists the three files so you can find the
-receipt. To see the full receipt as JSON, pass `--json`. When the output goes to a file or a pipe
-instead of a terminal, the default is the same: standard output carries the answer and the
-`delegate artifacts:` line, and the status and summary lines go to standard error. See
+It takes from a few seconds to a minute. On a terminal you see a line that counts the seconds
+(`waiting for a model, 7s`) while it waits; it disappears when the answer arrives. Then the
+model's answer prints as plain text, and last comes one summary line, for example
+`onex delegate: model <model>, 6.2 s, cost $0.00, saved $0.00002`. It names the model, the
+time, the cost and the saving. A saving that could not be measured is left out of the line.
+**It worked if the answer printed and the command exited 0.** This is what `omninode-onex` 0.0.3
+prints. If the run fails, nothing is printed as an answer; you see one plain line saying what
+failed and what to do, for example
+`No model answered: no model is set up. Add one with: onex models add <provider>.`, and the
+command exits non-zero. When the output goes to a file or a pipe instead of a terminal, standard
+output carries only the answer and the summary line goes to standard error. The default output
+shows no run id and no file paths: the run's files are in the folder step 5 names. To see the run
+id, the full receipt path and what the run did while it worked, add `--verbose` (it is listed
+under `onex delegate --help-all`); to see the full receipt as JSON, pass `--json`. See
 [Troubleshooting](#troubleshooting).
 
 A receipt records the system's reported route and outcome; it does not guarantee the answer
@@ -233,14 +244,16 @@ and run task-specific tests. See [credentials and receipt limits](../reference/p
 ## Step 5 — Find the answer and the receipt
 
 Each run writes its own folder, `~/.onex_state/runs/<run id>/`, in your home folder, whichever
-folder you ran the command from. The last line of step 4's output names the three files:
+folder you ran the command from. The newest folder there is your last run. (With `--verbose`, a
+last line starting `delegate artifacts:` names the first three files.) The folder holds:
 
 | File | What it holds |
 |------|---------------|
 | `result.txt` | The model's answer. |
 | `receipt.json` | The proof of who answered: `backend_id` and `endpoint` name the provider or server, and `model` names the model. `status` is `success` or `failed`. |
 | `run.json` | What you asked for: the prompt and the settings the run used. |
-| `workflow_result.json` | The full result of the run as JSON. The run folder also holds this file, though step 4's last line does not list it. |
+| `workflow_result.json` | The full result of the run as JSON. The `delegate artifacts:` line that `--verbose` prints does not list this file. |
+| `diagnostics.log` | What the run printed while it worked, kept here instead of on your screen. A default run writes it; a `--verbose` run prints that text and does not write the file. |
 
 `.onex_state` is a hidden folder. `open ~/.onex_state/runs`
 shows it in Finder on macOS (in Finder, Cmd+Shift+. shows hidden folders anywhere). To read the
@@ -277,11 +290,22 @@ same records, so nothing leaves it.
 onex dashboard
 ```
 
-The command prints the address it is serving on, for example
-`onex dashboard: http://127.0.0.1:54321/?<token>=<value> (tenant <your tenant id>)`. Open that
-whole address, including the part after `?`, in a browser: it carries an access token minted
-for this start, and a request without it is refused. Each start prints a new one. Leave the command
-running while you use the page, and press Ctrl+C to stop it.
+The command stays in the foreground and prints one line, for example
+
+``onex dashboard: http://127.0.0.1:54321/ is serving and needs this start's token; to open the dashboard, press Enter in the TUI, use the Open button, or run `onex dashboard open`.``
+
+The port is chosen at each start. That address carries no token. A browser pointed at it shows
+only a short page telling you to run `onex dashboard open --local`, and any other request to it
+is refused with `401` and `token_required`. Leave the command running and, in a second terminal,
+run `onex dashboard open --local`: it opens the page in your browser with a one-time code for
+this start. After each new start, run it again. (`onex dashboard open` without `--local`, the
+form the printed line names, opens the hosted dashboard instead.) With `omninode-onex` 0.0.3,
+the release this was checked on, `onex dashboard open --local` first asks you to be signed in and
+otherwise stops with ``You are not signed in. Run `onex login` first.``, so on a machine with no
+OmniNode account the page cannot be opened from the command in this release. The dashboard
+server itself runs without an account. Press Ctrl+C in the first terminal to stop the dashboard.
+To run it in the background instead, `onex dashboard start` prints `Dashboard running.` and
+returns, and `onex dashboard stop` prints `Dashboard stopped.`.
 
 The first run takes a few seconds longer than later ones: it downloads the dashboard's pages
 once and checks them against a checksum this release pins, then keeps them for next time. You
@@ -332,13 +356,25 @@ answer as it came back, with no summary added. The model that answered, the cost
 receipt are in the result files, written exactly as in step 5 under `~/.onex_state`, whichever
 folder Claude Code was started from, and `onex metering` and `onex dashboard` show them.
 
-To turn delegation on for your prompts in Claude Code, run `onex delegation on`; until you do, the plugin's prompt hook does nothing.
+The plugin also carries a prompt hook, and it is on as soon as the plugin is enabled. With a
+model set up, it sends every prompt to your model instead of Claude and shows the answer with the
+model and the run id. An empty prompt, a slash command, a prompt that starts with `@claude`, and
+a prompt onex marks as sensitive go to Claude unchanged, and with no model set up the hook
+changes nothing. `onex delegation status` says whether it is on. `onex delegation off` turns it
+off by disabling the plugin in Claude Code, so `/onex:delegate` goes too. `onex delegation on`
+turns it back on, and `onex delegation on --no-prompts` keeps `/onex:delegate` and stops the
+automatic answers. `onex delegation on` refuses with `No model can run tasks yet` until a model
+is added with `onex models add <provider>` (for a model server you run,
+`onex models add local --url <address> --model <model id>`); a model declared only in
+`bifrost_overrides.yaml` is not enough for that command, though the hook still uses it. The hook
+needs `omninode-onex` 0.0.3; if `onex --version` prints an older number, run `onex update` first.
 
 ---
 
 ## Step 8 — Delegate through the OmniNode gateway (optional, by invitation)
 
-Steps 1 to 7 are the beta and need no account. This step is a second path for someone the
+Steps 1 to 7 are the beta and need no account, apart from opening the dashboard page in step 6.
+This step is a second path for someone the
 OmniNode team has given access to the hosted gateway; the hosted service is not yet open to
 outside users and its sign-up is a waitlist. The same `onex` tool you installed in step 1
 reaches it with `onex cloud`, so there is nothing more to install. [Connecting to the OmniNode
@@ -349,7 +385,7 @@ You need three things from the OmniNode team, and `onex cloud login` needs all t
 | You need | What it is and where it comes from |
 |----------|------------------------------------|
 | The gateway address | The origin of the gateway you were given, for example `https://dev.api.omninode.ai` for the Dev gateway. The tool has no built-in default, so it never sends your key to a host you did not name. |
-| Your tenant slug | The short name of your tenant (for example `acme`). The OmniNode team gives it to you with your account, and it is the tenant your key belongs to. `onex cloud login` checks it against the gateway and refuses a slug that does not match the key. |
+| Your tenant slug | The short name of your tenant (for example `acme`). The OmniNode team gives it to you with your account, and it is the tenant your key belongs to. `onex cloud login` stores it with the key as you give it and contacts nothing. |
 | An API key | A long string starting `onxk_`, issued for that tenant by the dashboard or by the OmniNode team. |
 
 Store them once. The key is read from standard input, never from an argument, so it does not
@@ -421,7 +457,7 @@ registering your own provider key with `onex secret set`, a cloud model you pay 
 | The command in step 3 seems to hang | It is waiting for you to paste the key. Nothing shows while you paste; paste once and press Return. |
 | `error_message` contains `credential_rejected` and `Missing Authentication header` or `User not found` | The provider refused the key. The text you pasted was not a whole, current key (an OpenRouter key starts with `sk-or-v1-`). Copy it again from the provider's Keys page and re-run the step 3 command with `--force` added (`onex secret set llm.openrouter.api_key --force`); without `--force` it refuses to replace a key already stored. |
 | `error_message` mentions `429` or a rate limit | The provider is limiting how often you can call it (free models are limited). Wait a minute and try again, or add credit to your provider account. |
-| `No local model is declared on this machine` | You have neither registered a provider key nor declared a model server. Do step 3. |
+| `No model answered: no model is set up` (with `--verbose`: `No local model is declared on this computer`) | You have neither registered a provider key nor declared a model server. Do step 3. |
 | `this install has never minted a tenant identity` | Run `onex local init` once (step 2). |
 | `Error: No such command 'delegate'. Did you mean 'gate'?` | onex was installed with an older install line that left out delegation. Re-run the step 1 install command exactly as written. |
 | `Error: Unknown node 'node_delegate_skill_orchestrator'` | onex was installed with an older install line that left out delegation. Re-run the step 1 install command exactly as written. |

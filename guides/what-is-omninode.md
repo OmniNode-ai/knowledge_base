@@ -68,7 +68,9 @@ minutes, with what you should see at each step.
 ## What ships today
 
 Everything in this list installs from the public, MIT-licensed `omninode-onex` package on PyPI and runs
-on your own machine with no OmniNode account.
+on your own machine with no OmniNode account. The one exception is opening the dashboard page: with
+`omninode-onex` 0.0.3, `onex dashboard open --local`, the command that opens it in a browser, asks you
+to sign in first. The dashboard server itself runs without an account.
 
 | Capability | How you reach it |
 |---|---|

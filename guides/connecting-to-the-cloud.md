@@ -125,7 +125,7 @@ read -rs ONXK && printf '%s' "$ONXK" | \
     --tenant-slug <your tenant slug> --api-key-stdin
 ```
 
-`--tenant-slug` is required: it is the short name of the tenant your key belongs to, which the OmniNode team gives you with your account, and `onex cloud login` checks it against the gateway. Without it the command stops with `Missing option '--tenant-slug'`. For a Dev gateway, use its address (for example `https://dev.api.omninode.ai`) in place of the production one.
+`--tenant-slug` is required: it is the short name of the tenant your key belongs to, which the OmniNode team gives you with your account. `onex cloud login` stores it as you give it and does not contact the gateway. Without it the command stops with `Missing option '--tenant-slug'`. For a Dev gateway, use its address (for example `https://dev.api.omninode.ai`) in place of the production one.
 
 `https://api.omninode.ai` is the public production address of the ONEX control-plane API. The client has **no built-in default origin** — a default would mean sending a live customer key to whatever host the release happened to ship with — so `--base-url` is how it learns where to go, and it remembers it.
 
@@ -137,7 +137,7 @@ onex cloud status
 
 ```
 gateway base_url: https://api.omninode.ai
-profile:          default
+tenant_slug:      <your tenant slug>
 api_key:          stored by reference (not shown)
 ```
 
@@ -178,7 +178,7 @@ The command prints those paths and a summary line naming the model, the token co
 
 **A run that produced no content still writes its receipt**, and the command exits non-zero rather than reporting an empty success. A terminal failure with no content is a real outcome — the submit was accepted and the runtime could not answer — so it is named, saved, and never silently retried.
 
-`--task-type` is one of: `test`, `document`, `research`, `code_generation`, `code_review`, `refactor`, `reasoning`, `complex_reasoning`, `planning`, `review`, `summarization`. Add `--max-tokens` to cap the response; omit it and the platform resolves the budget from its own routing contract rather than a client-side default.
+`--task-type` is required and is one of: `test`, `document`, `research`, `code_generation`, `refactor`, `reasoning`, `complex_reasoning`, `planning`, `review`, `summarization`. Add `--max-tokens` to cap the response; omit it and the platform resolves the budget from its own routing contract rather than a client-side default.
 
 ### Collecting a run later
 
@@ -250,7 +250,7 @@ full workflow replay, or can reproduce a nondeterministic model answer. The arch
 | `onex cloud --help` says `No such command 'cloud'` | The `onex` that ran did not come from `omninode-onex` | Check that `uv tool list` shows `omninode-onex`, then re-run the step 3 install line. |
 | The install fails resolving `omninode-onex` or one of its packages | The interpreter is older than 3.12 | Pass `--python 3.12` as shown; `omninode-onex` declares `>=3.12`. |
 | A refusal naming `onex cloud login` | No credential is configured for this shell | Run `onex cloud login`, or point `--api-key-file` at a `0600` file holding the key. |
-| `onex cloud login` refuses the key | The key must arrive on stdin and start with `onxk_` | Create a fresh key if the old one was lost or revoked. |
+| `onex cloud login` stops with `no API key on stdin` | The key must arrive on stdin | Pipe the key in as step 3 shows. Create a fresh key if the old one was lost or revoked. |
 | `401` on every call | Key revoked, or the wrong plane | Confirm the key is listed and active, and that `onex cloud status` names the host that issued it. If the key was handed to you, ask for it to be reissued. |
 | `401` from a bearer token that worked earlier | Token expired, or the browser session behind it went stale | Mint a fresh token. In the dashboard, sign out completely or use a private window. |
 | `400` naming an extra or forbidden field | You sent a routing field such as `topic` or `tenant_id`, or a payload key outside the declared schema | Remove it. The refusal is deliberate: callers submit workflows, not routing instructions. |
