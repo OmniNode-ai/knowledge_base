@@ -474,7 +474,7 @@ uv pip install -e .
 python -m pytest tests -q
 ```
 
-The last line should read `28 passed`: the 22 from the first guide, the five handler tests above and the contract test. The same deprecation warning as in the first guide appears above it. These tests use a fake delegation. Step 8 checks that the installed delegation handler can also call the stand-in model.
+The last line should read `32 passed`: the 26 from the first guide, the five handler tests above and the contract test. The same deprecation warning as in the first guide appears above it. These tests use a fake delegation. Step 8 checks that the installed delegation handler can also call the stand-in model.
 
 ### Step 7. A stand-in model
 

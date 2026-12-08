@@ -257,13 +257,15 @@ __all__ = ["AdapterStatusSourceHttp"]
 
 
 def _is_http_address(base_url: str) -> bool:
-    """True for http://host or https://host, with a port in range when one is given."""
+    """True for http://host[:port][/path] or the https form, with no query string or fragment."""
     try:
         address = urllib.parse.urlsplit(base_url)
-        return address.scheme in ("http", "https") and bool(address.hostname) and address.port != 0
+        has_host = address.scheme in ("http", "https") and bool(address.hostname) and address.port != 0
     except ValueError:
         # An unclosed IPv6 bracket, or a port that is not a number in range.
         return False
+    # The service path is added after the base, so a query string or fragment would swallow it.
+    return has_host and "?" not in base_url and "#" not in base_url
 
 
 class AdapterStatusSourceHttp:
@@ -272,10 +274,10 @@ class AdapterStatusSourceHttp:
     def __init__(self, base_url: str, timeout_seconds: float = 5.0) -> None:
         if not _is_http_address(base_url):
             # Caught here, a mistyped address is a setup error. Left alone, urllib raises a bare ValueError.
+            # The address is not repeated in the error, because an address can carry a credential.
             raise ModelOnexError(
                 error_code=EnumCoreErrorCode.CONFIGURATION_ERROR,
-                message="the status URL must be http:// or https://, with a host and, if given, a numeric port",
-                base_url=base_url,
+                message="the status URL must look like http://host[:port][/path], with no query string or fragment",
             )
         self._base_url = base_url.rstrip("/")
         self._timeout = timeout_seconds
@@ -322,7 +324,7 @@ Both adapters follow the same rules, and these rules are what make an adapter re
 - **The handler checks that the answer is about the question, for every adapter.** A reply can fit the model perfectly and still answer the wrong question: you ask about `checkout` and a faulty status service, or a mistaken entry in an in-memory table, gives a valid report that says `billing` is up. The handler (step 6) compares the report's `service` with the name it asked about and raises `OPERATION_FAILED` when they differ, so no adapter can pass a mislabeled report on and yours does not repeat the check. Without it, a caller reads "billing is up" as "checkout is up". Step 7 tests it against every adapter.
 - **Pass context as keyword arguments.** `ModelOnexError` takes extra keywords (`service=service`) as its context. Do not wrap them in a `context=` dict, which would nest them one level down.
 - **Keep secrets and addresses out of the code.** The adapter takes its address as an argument.
-- **Refuse a bad address when the adapter is built.** An address such as `status.internal`, with no `http://` or `https://` in front, would otherwise surface on the first request as a bare `ValueError` from `urllib`, outside the protocol's errors. So would an unclosed bracket or a port that is not a number, and `http://:8765` names no host at all. The constructor raises `CONFIGURATION_ERROR` for each and says what to fix.
+- **Refuse a bad address when the adapter is built.** An address such as `status.internal`, with no `http://` or `https://` in front, would otherwise surface on the first request as a bare `ValueError` from `urllib`, outside the protocol's errors. So would an unclosed bracket or a port that is not a number, and `http://:8765` names no host at all. A base address may end in a path, such as `https://status.example/api`, but not in a query string or fragment, because `/status/<service>` is added after it. The constructor raises `CONFIGURATION_ERROR` for each of these and says what form the address must take. It does not repeat the address, because an address can carry a credential.
 - **Put no vendor type in the protocol.** If the protocol mentions a vendor's class, you have written a wrapper and not a protocol.
 
 You also need something for the HTTP adapter to ask. This is a stand-in, not a real service. It knows two services: `billing` is up and `checkout` is down.
@@ -440,7 +442,7 @@ Two rules this handler follows.
 - **The dependency comes in through the constructor.** The local runtime builds the handler with no arguments, so every constructor argument needs a default. The only two names the local runtime fills in for you are `state_root` and `event_bus`. Anything else, you build yourself, as the `if source is None` branch does.
 - **No secrets in code, no hidden defaults.** The address comes from the environment. If it is missing, the handler says so and does not guess.
 
-The handler tests cover the distinction from section 1: "down" is a valid answer, and an unreachable status service is a failed check. Every file they import exists by now, so you can run them as soon as you have saved the file: `python -m pytest tests -q` should end with `10 passed`. Step 9 runs the whole suite.
+The handler tests cover the distinction from section 1: "down" is a valid answer, and an unreachable status service is a failed check. Every file they import exists by now, so you can run them as soon as you have saved the file: `python -m pytest tests -q` should end with `13 passed`. Step 9 runs the whole suite.
 
 File: [`tests/test_status_check_handler.py`](examples/acme-status/tests/test_status_check_handler.py)
 
@@ -495,12 +497,30 @@ def test_a_missing_address_is_a_configuration_error(monkeypatch: pytest.MonkeyPa
     assert raised.value.error_code == EnumCoreErrorCode.CONFIGURATION_ERROR
 
 
-@pytest.mark.parametrize("address", ["status.internal", "http://:8765", "http://[::1", "http://status.internal:port"])
+MALFORMED_ADDRESSES = [
+    "status.internal",
+    "http://:8765",
+    "http://[::1",
+    "http://status.internal:port",
+    "http://status.internal/api?region=west",
+    "http://status.internal/api#top",
+]
+
+
+@pytest.mark.parametrize("address", MALFORMED_ADDRESSES)
 def test_a_malformed_address_is_a_configuration_error(monkeypatch: pytest.MonkeyPatch, address: str) -> None:
     monkeypatch.setenv("ACME_STATUS_URL", address)
     with pytest.raises(ModelOnexError) as raised:
         HandlerStatusCheck()
     assert raised.value.error_code == EnumCoreErrorCode.CONFIGURATION_ERROR
+
+
+def test_a_malformed_address_is_not_repeated_in_the_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ACME_STATUS_URL", "http://user:made-up-token@:8765")
+    with pytest.raises(ModelOnexError) as raised:
+        HandlerStatusCheck()
+    assert "made-up-token" not in str(raised.value)
+    assert "made-up-token" not in str(raised.value.context)
 
 
 def test_an_empty_service_name_is_rejected_by_the_model() -> None:
@@ -630,6 +650,10 @@ def test_unknown_service_raises_not_found(source: ProtocolStatusSource) -> None:
     assert raised.value.error_code == EnumCoreErrorCode.NOT_FOUND
 
 
+def test_a_base_address_with_a_path_is_accepted() -> None:
+    AdapterStatusSourceHttp("https://status.example/api/")
+
+
 def test_unreachable_source_raises_network_error() -> None:
     dead = AdapterStatusSourceHttp("http://127.0.0.1:9", timeout_seconds=0.5)
     with pytest.raises(ModelOnexError) as raised:
@@ -715,7 +739,7 @@ Run every test you have written. This is the command CI runs.
 python -m pytest tests -q
 ```
 
-The last line should read `22 passed`, followed by a time. A smaller number means a test file is missing or misnamed. Above it pytest prints a `PytestDeprecationWarning` about `asyncio_default_fixture_loop_scope`. It comes from a test plugin that was installed with `omninode-onex`, not from your code. At this point the suite covers the adapters, the handler and compatibility with an older consumer.
+The last line should read `26 passed`, followed by a time. A smaller number means a test file is missing or misnamed. Above it pytest prints a `PytestDeprecationWarning` about `asyncio_default_fixture_loop_scope`. It comes from a test plugin that was installed with `omninode-onex`, not from your code. At this point the suite covers the adapters, the handler and compatibility with an older consumer.
 
 ### Step 10. The contract and the entry point
 
