@@ -23,8 +23,8 @@ There are two ways to use it, and both use the same `onex` command-line tool:
 
 - **In a terminal**: `onex delegate "<your task>"`. Steps 1 to 5 set this up and prove it works.
 - **Inside Claude Code**: the `onex@omninode-tools` plugin adds `/onex:delegate`, which runs the
-  same command for you. Step 7 adds it. (Step 8 is an optional path for people with gateway access.) The plugin ships one skill, `/onex:delegate`, and nothing
-  else: no hooks, no agents.
+  same command for you. Step 7 adds it. (Step 8 is an optional path for people with gateway access.) The plugin ships one skill, `/onex:delegate`, and one prompt
+  hook that stays inactive until you run `onex delegation on`. It ships no agents.
 
 ---
 
@@ -331,6 +331,8 @@ Claude asks for permission to run the `onex delegate` command; allow it. It then
 answer as it came back, with no summary added. The model that answered, the cost and the
 receipt are in the result files, written exactly as in step 5 under `~/.onex_state`, whichever
 folder Claude Code was started from, and `onex metering` and `onex dashboard` show them.
+
+To turn delegation on for your prompts in Claude Code, run `onex delegation on`; until you do, the plugin's prompt hook does nothing.
 
 ---
 

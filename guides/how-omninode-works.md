@@ -420,10 +420,8 @@ sequenceDiagram
 What each step is, in words:
 
 1. **The catch.** In Claude Code the way in is the `/onex:delegate` skill from the customer plugin,
-   which has one skill and no hooks. It runs one command. (The plugin repository also holds an
-   optional hook on the `Agent` and `Task` tools that classifies a task and blocks the call when it
-   looks delegatable. That hook is not part of the customer install, and this diagram starts at
-   the skill.)
+   which has one skill and one prompt hook that stays inactive until you run `onex delegation on`,
+   and no agents. The skill runs one command, and this diagram starts at the skill.
 2. **The command event.** The entry node accepts a typed request, guards against a replayed
    delivery and publishes the runtime's own request. Its contract also declares a wall-clock bound
    on a delegation that stays unfinished, and a reaper for runs whose process went away.
