@@ -13,6 +13,8 @@ This repository is OmniNode's public documentation. The one-page overview is the
 - [Self-hosted quickstart](https://github.com/OmniNode-ai/knowledge_base/blob/main/guides/self-hosted-quickstart.md): run it on one machine you control, with or without containers, with each command checked and what is not supported yet
 - [Diagrams for every tutorial](https://github.com/OmniNode-ai/knowledge_base/blob/main/guides/tutorial-diagrams.md): one Mermaid diagram per interactive tutorial and repository tour, drawn from the tutorial's own data, with what is not built marked
 - [Delegation quickstart](https://github.com/OmniNode-ai/knowledge_base/blob/main/guides/onex-plugin-quickstart.md): install `onex`, run a first delegation on your own model or key, read the receipt, meter the cost and add the Claude Code plugin, in about 15 minutes
+- [Connect your first service to OmniNode](https://github.com/OmniNode-ai/knowledge_base/blob/main/guides/build-an-extension-effect-node.md): follow one request from the `onex` command to your service and back, then build, test and install the extension from an empty folder
+- [Run a status check before delegating a task](https://github.com/OmniNode-ai/knowledge_base/blob/main/guides/run-a-status-check-before-delegating.md): a node that checks your service and starts a delegated task only when it is healthy
 - [Supported platforms](https://github.com/OmniNode-ai/knowledge_base/blob/main/guides/supported-platforms.md): where the `onex` tool installs, and how on each kind of computer
 - [Repository README](https://github.com/OmniNode-ai/knowledge_base/blob/main/README.md): what this repository holds and how it is organized
 

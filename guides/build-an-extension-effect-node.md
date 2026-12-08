@@ -1,6 +1,6 @@
 ---
 type: guide
-status: draft
+status: current
 date: "2026-12-07"
 title: "Connect your first service to OmniNode"
 topics: [extension, effect, node, adapter, protocol, packaging, onex]
