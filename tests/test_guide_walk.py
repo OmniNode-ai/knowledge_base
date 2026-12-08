@@ -1,8 +1,11 @@
-"""The guide walk's exit trap keeps the walk's exit code and stops what a failed walk left running.
+"""The guide walk's exit trap and the order in which its comments on a block take effect.
 
 ``scripts/guide_walk.py`` runs each guide as one shell script behind an exit trap. A clean walk has
 stopped its own stand-ins, so the trap finds no job to stop, and that must still exit 0. A failed
 walk must keep its exit code, name the guide line and stop the stand-ins it started.
+
+A ``before:`` comment may start a service that a ``wait-port`` comment on the same block waits for,
+and an ``after:`` comment stops it once the block has run.
 """
 
 from __future__ import annotations
@@ -36,6 +39,21 @@ def _is_running(pid: int) -> bool:
     except ProcessLookupError:
         return False
     return True
+
+
+def test_before_runs_ahead_of_wait_port_and_after_runs_last(tmp_path: Path) -> None:
+    guide = tmp_path / "page.md"
+    guide.write_text(
+        "# Page\n\n"
+        "<!-- walk: before: start-the-service -->\n"
+        "<!-- walk: wait-port 8765 -->\n"
+        "<!-- walk: after: stop-the-service -->\n"
+        "```bash\nrun-the-check\n```\n",
+        encoding="utf-8",
+    )
+    script = guide_walk._script(guide, guide_walk._Walk())
+    order = [script.index(text) for text in ("start-the-service", "8765", "run-the-check", "stop-the-service")]
+    assert order == sorted(order), script
 
 
 def test_a_clean_walk_with_no_job_left_exits_zero(tmp_path: Path) -> None:

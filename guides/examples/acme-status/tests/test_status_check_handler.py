@@ -48,6 +48,13 @@ def test_a_missing_address_is_a_configuration_error(monkeypatch: pytest.MonkeyPa
     assert raised.value.error_code == EnumCoreErrorCode.CONFIGURATION_ERROR
 
 
+def test_an_address_without_http_in_front_is_a_configuration_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ACME_STATUS_URL", "status.internal")
+    with pytest.raises(ModelOnexError) as raised:
+        HandlerStatusCheck()
+    assert raised.value.error_code == EnumCoreErrorCode.CONFIGURATION_ERROR
+
+
 def test_an_empty_service_name_is_rejected_by_the_model() -> None:
     with pytest.raises(ValueError):
         ModelStatusCheckInput(service="")

@@ -34,8 +34,13 @@ export PATH="$work/venv/bin:$PATH"
 
 mkdir "$work/elsewhere"
 cd "$work/elsewhere"
-export HOME="$work/scratch-home"
-mkdir -p "$HOME"
+demo_home="$work/demo-home"
+mkdir -p "$demo_home/.omninode/delegation"
+cp "$source_dir/stand-in-model-overrides.txt" "$demo_home/.omninode/delegation/bifrost_overrides.yaml"
+# Run one command with nothing from the caller's shell except PATH, plus the demo's home and status
+# address. Settings exported there, such as model routes or a broker address, must not reach
+# delegation. Step 8 of the guide defines the same function.
+demo() { env -i PATH="$PATH" HOME="$demo_home" ACME_STATUS_URL=http://127.0.0.1:8765 "$@"; }
 
 # Anything already listening on a port would answer in place of the wheel's own stand-in.
 for port in 8765 8766; do
@@ -61,20 +66,16 @@ for pid in "$status_pid" "$model_pid"; do
     fi
 done
 
-mkdir -p "$HOME/.omninode/delegation"
-cp "$source_dir/stand-in-model-overrides.txt" "$HOME/.omninode/delegation/bifrost_overrides.yaml"
-
 # The existing workflow, alone.
-onex delegate "say hello in one word" 2>delegate.err | tee delegate.out
+demo onex delegate "say hello in one word" 2>delegate.err | tee delegate.out
 grep -qx "Hello" delegate.out
 
 # The same workflow behind the status check.
-export ACME_STATUS_URL=http://127.0.0.1:8765
 echo '{"service": "billing", "prompt": "say hello in one word"}' > healthy.json
-onex node gated_delegate --input healthy.json 2>healthy.err
+demo onex node gated_delegate --input healthy.json 2>healthy.err
 cp .onex_state/workflow_result.json healthy-result.json
 echo '{"service": "checkout", "prompt": "say hello in one word"}' > down.json
-onex node gated_delegate --input down.json 2>down.err
+demo onex node gated_delegate --input down.json 2>down.err
 cp .onex_state/workflow_result.json down-result.json
 
 # A failed check: nothing answers at the status address.
@@ -83,7 +84,7 @@ wait "$status_pid" 2>/dev/null || true
 status_pid=""
 # This run is meant to fail, so its exit code is kept and the failure does not stop the script.
 unreachable_exit=0
-onex node gated_delegate --input healthy.json >unreachable.out 2>unreachable.err || unreachable_exit=$?
+demo onex node gated_delegate --input healthy.json >unreachable.out 2>unreachable.err || unreachable_exit=$?
 
 python - "$unreachable_exit" <<'PY'
 import json

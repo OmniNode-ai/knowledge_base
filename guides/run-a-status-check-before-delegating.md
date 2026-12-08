@@ -474,7 +474,7 @@ uv pip install -e .
 python -m pytest tests -q
 ```
 
-The last line should read `24 passed`: the 18 from the first guide, the five handler tests above and the contract test. The same deprecation warning as in the first guide appears above it. These tests use a fake delegation. Step 8 checks that the installed delegation handler can also call the stand-in model.
+The last line should read `25 passed`: the 19 from the first guide, the five handler tests above and the contract test. The same deprecation warning as in the first guide appears above it. These tests use a fake delegation. Step 8 checks that the installed delegation handler can also call the stand-in model.
 
 ### Step 7. A stand-in model
 
@@ -557,12 +557,13 @@ backends:
 
 ### Step 8. Run it
 
-Use a new temporary directory for the demo's settings. The `env HOME=... ACME_STATUS_URL=...` prefix on the commands below applies only to that one `onex` command, so your shell, `uv` and your normal model settings stay as they were.
+Use a new temporary directory for the demo's settings, and run each demo command through a small shell function, `demo`. It runs one command with nothing from your shell except `PATH`, plus the demo's `HOME` and the status address. Settings exported in your shell, such as model routes or a broker address, do not reach the command, and your shell, `uv` and your normal model settings stay as they were.
 
 ```bash
 demo_dir="$(mktemp -d)"
 mkdir -p "$demo_dir/.omninode/delegation"
 cp stand-in-model-overrides.txt "$demo_dir/.omninode/delegation/bifrost_overrides.yaml"
+demo() { env -i PATH="$PATH" HOME="$demo_dir" ACME_STATUS_URL=http://127.0.0.1:8765 "$@"; }
 python -m acme_status.local_status_service &
 status_pid=$!
 python -m acme_status.local_model_service &
@@ -576,20 +577,20 @@ First run the existing workflow alone, to know it works on its own:
 
 <!-- walk: wait-port 8765 8766 -->
 ```bash
-env HOME="$demo_dir" onex delegate "say hello in one word"
+demo onex delegate "say hello in one word"
 ```
 
 ```text
 Hello
 ```
 
-The answer takes several seconds, and a terminal shows `waiting for a model` until it arrives. On standard error the command also prints one line such as `onex delegate: model stand-in-model, 6.2 s, cost $0.00, saved $0.00002`. Your time will differ.
+The answer takes several seconds. On standard error the command also prints one line such as `onex delegate: model stand-in-model, 6.2 s, cost $0.00, saved $0.00002`. Your time will differ.
 
 Now run it behind your check, starting with the healthy case. `billing` is up:
 
 ```bash
 echo '{"service": "billing", "prompt": "say hello in one word"}' > gated-up.json
-env HOME="$demo_dir" ACME_STATUS_URL=http://127.0.0.1:8765 onex node gated_delegate --input gated-up.json
+demo onex node gated_delegate --input gated-up.json
 ```
 
 The log ends with `RuntimeLocal: result=completed`, and the exit code is 0. The run prints about 160 log lines. Among them are several `event not delivered` warnings, lines that say `using DEV-ONLY file overlay` about your `bifrost_overrides.yaml`, and the `DEGRADED BUS` lines you saw in the first guide. All of them are expected here. Most of the not-delivered warnings name `KAFKA_BOOTSTRAP_SERVERS`: delegation tries to publish progress events to a message broker, and this local run has only the in-memory bus. One of them, about a `quality-gate-result` event, includes `1 validation error for ModelEmitRequest`. That error is about delegation's own event, not your input. None of these lines changes the answer or the exit code. The answer is not printed. It is in `.onex_state/workflow_result.json`, under `handler_result`. Print it:
@@ -613,7 +614,7 @@ Now the successful check with a negative answer. `checkout` is down:
 
 ```bash
 echo '{"service": "checkout", "prompt": "say hello in one word"}' > gated-down.json
-env HOME="$demo_dir" ACME_STATUS_URL=http://127.0.0.1:8765 onex node gated_delegate --input gated-down.json
+demo onex node gated_delegate --input gated-down.json
 python -c 'import json; print(json.dumps(json.load(open(".onex_state/workflow_result.json"))["handler_result"], indent=2))'
 ```
 
@@ -636,7 +637,7 @@ Now a failed check. Stop the status service and ask about `billing` again:
 ```bash
 kill "$status_pid"
 wait "$status_pid" 2>/dev/null || true
-env HOME="$demo_dir" ACME_STATUS_URL=http://127.0.0.1:8765 onex node gated_delegate --input gated-up.json
+demo onex node gated_delegate --input gated-up.json
 ```
 
 The log ends with `RuntimeLocal: result=failed`, and the exit code is 1. Standard output holds the same kind of `SkillRoutingError` as in step 11 of the first guide, this time naming `gated_delegate`. Stop the stand-in model:
@@ -646,11 +647,11 @@ kill "$model_pid"
 wait "$model_pid" 2>/dev/null || true
 ```
 
-Keep this terminal open for step 9. That step uses `$demo_dir`, the active environment and the `acme-status` directory. If you closed the terminal, open a new one in `acme`, run `source .venv/bin/activate` and `cd acme-status`, then run the first three lines of this step again to recreate `$demo_dir`.
+Keep this terminal open for step 9. That step uses `$demo_dir`, `demo`, the active environment and the `acme-status` directory. If you closed the terminal, open a new one in `acme`, run `source .venv/bin/activate` and `cd acme-status`, then run the first four lines of this step again to recreate `$demo_dir` and `demo`.
 
 ### Step 9. Run it from a wheel, from elsewhere
 
-The same check as step 12 of the first guide, for the new node. Build the wheel again, because it now holds both nodes. Install it in a second fresh environment, next to the same `omninode-onex`, and run the node from a directory that is not the source directory. The two stand-ins from step 8 are stopped, so start them from the new environment. The demo settings are still in `$demo_dir`.
+The same check as step 12 of the first guide, for the new node. Build the wheel again, because it now holds both nodes. Install it in a second fresh environment, next to the same `omninode-onex`, and run the node from a directory that is not the source directory. The two stand-ins from step 8 are stopped, so start them from the new environment. The demo settings are still in `$demo_dir`, and `demo` is still defined.
 
 ```bash
 uv build --wheel
@@ -670,10 +671,10 @@ Look for the two `listening` lines again. Then run the healthy case and the down
 <!-- walk: wait-port 8765 8766 -->
 ```bash
 echo '{"service": "billing", "prompt": "say hello in one word"}' > gated-up.json
-env HOME="$demo_dir" ACME_STATUS_URL=http://127.0.0.1:8765 ../fresh-venv-gated/bin/onex node gated_delegate --input gated-up.json
+demo ../fresh-venv-gated/bin/onex node gated_delegate --input gated-up.json
 cp .onex_state/workflow_result.json up-result.json
 echo '{"service": "checkout", "prompt": "say hello in one word"}' > gated-down.json
-env HOME="$demo_dir" ACME_STATUS_URL=http://127.0.0.1:8765 ../fresh-venv-gated/bin/onex node gated_delegate --input gated-down.json
+demo ../fresh-venv-gated/bin/onex node gated_delegate --input gated-down.json
 cp .onex_state/workflow_result.json down-result.json
 ```
 
@@ -709,7 +710,7 @@ rm -rf "$demo_dir"
 
 You now have one package with two nodes. `onex node status_check` answers whether a service is up, and `onex node gated_delegate` sends a task only when it is. Your normal delegation settings never changed, because the demo settings lived only in the temporary directory you just deleted.
 
-Next, point the check at your own status API, as section 4 of [the first guide](build-an-extension-effect-node.md) describes. Then run `onex node gated_delegate` with `ACME_STATUS_URL` set to that API and without the `HOME` override, so that delegation uses the models from your own settings. The [Delegation quickstart](onex-plugin-quickstart.md) sets those up.
+Next, point the check at your own status API, as section 4 of [the first guide](build-an-extension-effect-node.md) describes. Then run `onex node gated_delegate` directly, without `demo`, with `ACME_STATUS_URL` set to that API, so that delegation uses the models from your own settings. The [Delegation quickstart](onex-plugin-quickstart.md) sets those up.
 
 The example folder carries this check as a script, [`check-delegate-composition.sh`](examples/acme-status/check-delegate-composition.sh). Unlike this step, it also runs `onex delegate` alone and the failed check from the installed wheel. CI runs it, and CI also runs this page's own commands from an empty directory. You do not need the script to follow this guide.
 

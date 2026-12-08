@@ -49,7 +49,7 @@ The second guide adds a second node, `gated_delegate`. It runs the status check 
 ./check-delegate-composition.sh
 ```
 
-The script builds the wheel, installs it next to `omninode-onex` in a fresh environment, uses a temporary home folder so your real settings are untouched, and runs `onex delegate` alone and then the node three times: service up, service down, status service unreachable. It needs ports 8765 and 8766 free and stops with a message if either is not. When a step fails it prints the last lines of each run's error log. CI runs it too.
+The script builds the wheel, installs it next to `omninode-onex` in a fresh environment, uses a temporary home folder and passes nothing from your shell except `PATH`, so your real settings are neither touched nor used, and runs `onex delegate` alone and then the node three times: service up, service down, status service unreachable. It needs ports 8765 and 8766 free and stops with a message if either is not. When a step fails it prints the last lines of each run's error log. CI runs it too.
 
 ## What is where
 

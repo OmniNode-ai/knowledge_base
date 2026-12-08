@@ -260,6 +260,14 @@ class AdapterStatusSourceHttp:
     """GET <base_url>/status/<service>"""
 
     def __init__(self, base_url: str, timeout_seconds: float = 5.0) -> None:
+        address = urllib.parse.urlsplit(base_url)
+        if address.scheme not in ("http", "https") or not address.netloc:
+            # Caught here, a mistyped address is a setup error. Left alone, urllib raises a bare ValueError.
+            raise ModelOnexError(
+                error_code=EnumCoreErrorCode.CONFIGURATION_ERROR,
+                message="the status URL must start with http:// or https:// and name a host",
+                base_url=base_url,
+            )
         self._base_url = base_url.rstrip("/")
         self._timeout = timeout_seconds
 
@@ -305,6 +313,7 @@ Both adapters follow the same rules, and these rules are what make an adapter re
 - **The handler checks that the answer is about the question, for every adapter.** A reply can fit the model perfectly and still answer the wrong question: you ask about `checkout` and a faulty status service, or a mistaken entry in an in-memory table, gives a valid report that says `billing` is up. The handler (step 6) compares the report's `service` with the name it asked about and raises `OPERATION_FAILED` when they differ, so no adapter can pass a mislabeled report on and yours does not repeat the check. Without it, a caller reads "billing is up" as "checkout is up". Step 7 tests it against every adapter.
 - **Pass context as keyword arguments.** `ModelOnexError` takes extra keywords (`service=service`) as its context. Do not wrap them in a `context=` dict, which would nest them one level down.
 - **Keep secrets and addresses out of the code.** The adapter takes its address as an argument.
+- **Refuse a bad address when the adapter is built.** An address such as `status.internal`, with no `http://` or `https://` in front, would otherwise surface on the first request as a bare `ValueError` from `urllib`, outside the protocol's errors. The constructor raises `CONFIGURATION_ERROR` and says what to fix.
 - **Put no vendor type in the protocol.** If the protocol mentions a vendor's class, you have written a wrapper and not a protocol.
 
 You also need something for the HTTP adapter to ask. This is a stand-in, not a real service. It knows two services: `billing` is up and `checkout` is down.
@@ -422,7 +431,7 @@ Two rules this handler follows.
 - **The dependency comes in through the constructor.** The local runtime builds the handler with no arguments, so every constructor argument needs a default. The only two names the local runtime fills in for you are `state_root` and `event_bus`. Anything else, you build yourself, as the `if source is None` branch does.
 - **No secrets in code, no hidden defaults.** The address comes from the environment. If it is missing, the handler says so and does not guess.
 
-The handler tests cover the distinction from section 1: "down" is a valid answer, and an unreachable status service is a failed check. Every file they import exists by now, so you can run them as soon as you have saved the file: `python -m pytest tests -q` should end with `6 passed`. Step 9 runs the whole suite.
+The handler tests cover the distinction from section 1: "down" is a valid answer, and an unreachable status service is a failed check. Every file they import exists by now, so you can run them as soon as you have saved the file: `python -m pytest tests -q` should end with `7 passed`. Step 9 runs the whole suite.
 
 File: [`tests/test_status_check_handler.py`](examples/acme-status/tests/test_status_check_handler.py)
 
@@ -472,6 +481,13 @@ def test_an_unreachable_status_service_is_a_failed_check(monkeypatch: pytest.Mon
 
 def test_a_missing_address_is_a_configuration_error(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("ACME_STATUS_URL", raising=False)
+    with pytest.raises(ModelOnexError) as raised:
+        HandlerStatusCheck()
+    assert raised.value.error_code == EnumCoreErrorCode.CONFIGURATION_ERROR
+
+
+def test_an_address_without_http_in_front_is_a_configuration_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ACME_STATUS_URL", "status.internal")
     with pytest.raises(ModelOnexError) as raised:
         HandlerStatusCheck()
     assert raised.value.error_code == EnumCoreErrorCode.CONFIGURATION_ERROR
@@ -689,7 +705,7 @@ Run every test you have written. This is the command CI runs.
 python -m pytest tests -q
 ```
 
-The last line should read `18 passed`, followed by a time. A smaller number means a test file is missing or misnamed. Above it pytest prints a `PytestDeprecationWarning` about `asyncio_default_fixture_loop_scope`. It comes from a test plugin that was installed with `omninode-onex`, not from your code. At this point the suite covers the adapters, the handler and compatibility with an older consumer.
+The last line should read `19 passed`, followed by a time. A smaller number means a test file is missing or misnamed. Above it pytest prints a `PytestDeprecationWarning` about `asyncio_default_fixture_loop_scope`. It comes from a test plugin that was installed with `omninode-onex`, not from your code. At this point the suite covers the adapters, the handler and compatibility with an older consumer.
 
 ### Step 10. The contract and the entry point
 
@@ -969,7 +985,33 @@ If your API needs a token, read it from an environment variable in the same plac
 
 Test the adapter against your API's real response shape. Change `local_status_service.py`, the stand-in that the `http_source` fixture starts, so that it answers the way your API does, and do the same for the two faulty stand-ins in `tests/conftest.py`. Keep the wrong-service test. Then run `python -m pytest tests -q`.
 
-Before you hand the wheel to a teammate, run the step 12 check against your test system. Delete `fresh-venv` and `elsewhere` first, so that the rebuilt wheel is the one that gets installed. Run step 12's build and install blocks, and skip the block that starts the local status service. Set `ACME_STATUS_URL` to your test system's base URL, put a service it knows in `input.json`, and change the expected values in the check to that service's name and state. A passing check against the local stand-in doesn't prove your real endpoint or credentials work.
+Before you hand the wheel to a teammate, check it against your test system. A passing check against the local stand-in doesn't prove your real endpoint or credentials work. This check needs no stand-in. First name your test system and a service it knows:
+
+<!-- walk: skip -->
+```bash
+status_url="https://status.example.com"
+service="billing"
+```
+
+Then run this from `acme-status`, with the environment active. It builds the wheel again, installs it in a new environment, asks your API from a directory outside the source tree and prints the service name and state that came back:
+
+<!-- walk: before: status_url=http://127.0.0.1:8765 service=checkout -->
+<!-- walk: before: python -m acme_status.local_status_service & walk_own_pid=$! -->
+<!-- walk: wait-port 8765 -->
+<!-- walk: after: kill "$walk_own_pid" -->
+```bash
+uv build --wheel
+rm -rf ../own-venv ../own-check
+uv venv --python 3.12 ../own-venv
+uv pip install --python ../own-venv/bin/python dist/acme_status-0.1.0-py3-none-any.whl omninode-onex==0.0.3
+mkdir ../own-check && cd ../own-check
+printf '{"service": "%s"}\n' "$service" > input.json
+ACME_STATUS_URL="$status_url" ../own-venv/bin/onex node status_check --input input.json
+../own-venv/bin/python -c 'import json; run = json.load(open(".onex_state/workflow_result.json")); print(run["result"], run.get("handler_result"))'
+cd ../acme-status
+```
+
+The last line of output starts with `completed` and shows the answer, with the `service` and `state` your API reported. If it starts with `failed`, the check did not get a usable answer from your API. The run does not say why, so call the adapter from a test or a Python shell to see the typed error. If your adapter reads a token from another variable, set it on the same line as `ACME_STATUS_URL`.
 
 Your status check is not part of delegation yet. The next guide, [Run a status check before delegating a task](run-a-status-check-before-delegating.md), adds a second node that runs this check and hands a task to a model only if the service is healthy. You run it as its own command, `onex node gated_delegate`. It does not change `onex delegate`.
 
@@ -1088,7 +1130,7 @@ Running `onex validate .` on the same project ends with `[FAIL] contracts` and `
 
 ### 6. The run fails and does not say why
 
-A handler that raises, for example because `ACME_STATUS_URL` is not set, or because the status service cannot be reached, ends the `onex node` run with exit code 1. You see the `SkillRoutingError` shown in step 11 and nothing about the cause. Fix: reproduce the call in a unit test or a Python shell, where the typed `ModelOnexError` is raised with its code and message. A clearer error from the run is **coming**.
+A handler that raises, for example because `ACME_STATUS_URL` is not set, has no `http://` or `https://` in front, or names a status service that cannot be reached, ends the `onex node` run with exit code 1. You see the `SkillRoutingError` shown in step 11 and nothing about the cause. Fix: reproduce the call in a unit test or a Python shell, where the typed `ModelOnexError` is raised with its code and message. A clearer error from the run is **coming**.
 
 ### 7. The handler needs a constructor argument the runtime cannot give
 

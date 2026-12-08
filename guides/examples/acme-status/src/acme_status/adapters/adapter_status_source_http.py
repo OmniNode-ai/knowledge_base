@@ -17,6 +17,14 @@ class AdapterStatusSourceHttp:
     """GET <base_url>/status/<service>"""
 
     def __init__(self, base_url: str, timeout_seconds: float = 5.0) -> None:
+        address = urllib.parse.urlsplit(base_url)
+        if address.scheme not in ("http", "https") or not address.netloc:
+            # Caught here, a mistyped address is a setup error. Left alone, urllib raises a bare ValueError.
+            raise ModelOnexError(
+                error_code=EnumCoreErrorCode.CONFIGURATION_ERROR,
+                message="the status URL must start with http:// or https:// and name a host",
+                base_url=base_url,
+            )
         self._base_url = base_url.rstrip("/")
         self._timeout = timeout_seconds
 
