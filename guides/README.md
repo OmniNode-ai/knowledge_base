@@ -13,6 +13,8 @@ New to OmniNode? Read these in order. Stop when you have what you need.
 5. [Self-hosted quickstart](self-hosted-quickstart.md). For someone who wants to run OmniNode on one machine they control, with or without containers.
 6. [Interactive tutorials](https://omninode-ai.github.io/knowledge_base/). For visual learners: animated walkthroughs of the design. The same diagrams render on GitHub in [Diagrams for every tutorial](tutorial-diagrams.md).
 7. [How OmniNode works](how-omninode-works.md), then [Building on the ONEX runtime](getting-started-local.md). For developers who want the design in plain words, then want to write their own nodes. The second guide needs no model and no account.
+8. [Connect your first service to OmniNode](build-an-extension-effect-node.md). For developers who ask how to connect their service: follow one request from the `onex` command to a local status service and back, build the extension file by file with tests, then build the wheel, install it in a fresh environment and run the check from outside the source directory, the way a teammate would. Wanting to try Delegation? Start with the quickstart in item 4 instead.
+9. [Run a status check before delegating a task](run-a-status-check-before-delegating.md). For the developer who finished item 8: add a node, run as `onex node gated_delegate`, that checks your service and starts a delegated task only when it is healthy. Ordinary `onex delegate` calls do not change.
 
 The beta is the local install: delegation from your own computer to a model you run or a provider on your own key, with no OmniNode account ([ADR-0053](../adrs/ADR-0053-beta-scope-local-install-own-keys.md)). OmniNode does not sell inference; you pay your provider directly.
 

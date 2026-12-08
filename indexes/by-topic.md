@@ -28,6 +28,10 @@ Knowledge base artifacts grouped by topic.
 
 - **[Validation Orchestrator — Activation Guide](../guides/omnibase-infra-validation-orchestrator-activation.md)** (guide)
 
+## adapter
+
+- **[Connect your first service to OmniNode](../guides/build-an-extension-effect-node.md)** (guide)
+
 ## adapters
 
 - **[OmniMarket Claude Code Adapter](../guides/omnimarket-claude-code-adapter.md)** (guide)
@@ -764,6 +768,7 @@ Knowledge base artifacts grouped by topic.
 - **[Connecting to the OmniNode Cloud](../guides/connecting-to-the-cloud.md)** (guide)
 - **[How OmniNode works](../guides/how-omninode-works.md)** (guide)
 - **[Delegation quickstart](../guides/onex-plugin-quickstart.md)** (guide)
+- **[Run a status check before delegating a task](../guides/run-a-status-check-before-delegating.md)** (guide)
 - **[Self-hosted quickstart: run OmniNode on one machine](../guides/self-hosted-quickstart.md)** (guide)
 - **[Diagrams for every tutorial](../guides/tutorial-diagrams.md)** (guide)
 - **[What OmniNode is, and where it stands](../guides/what-is-omninode.md)** (guide)
@@ -971,6 +976,7 @@ Knowledge base artifacts grouped by topic.
 ## effect
 
 - **[Effect Timeout Behavior](../architecture/onex-effect-timeout-behavior.md)** (architecture)
+- **[Connect your first service to OmniNode](../guides/build-an-extension-effect-node.md)** (guide)
 - **[Effect Boundary Testing](../guides/omnibase-infra-effect-boundary-testing.md)** (guide)
 - **[Effect Boundary Guide](../guides/onex-effect-boundary.md)** (guide)
 - **[Security Considerations for Effect Contracts](../guides/onex-effect-contract-security.md)** (guide)
@@ -1138,6 +1144,11 @@ Knowledge base artifacts grouped by topic.
 - **[Execution Shape Examples](../architecture/onex-execution-shape-examples.md)** (architecture)
 - **[Execution Corpus Guide](../guides/onex-execution-corpus.md)** (guide)
 
+## extension
+
+- **[Connect your first service to OmniNode](../guides/build-an-extension-effect-node.md)** (guide)
+- **[Run a status check before delegating a task](../guides/run-a-status-check-before-delegating.md)** (guide)
+
 ## fail-fast
 
 - **[ADR-0046: Fail-Fast Routing — No Silent Fallback to general-purpose](../adrs/ADR-0046-no-fallback-routing.md)** (adr)
@@ -1205,6 +1216,10 @@ Knowledge base artifacts grouped by topic.
 ## full
 
 - **[Cold-lane full bring-up (deps + migration one-shots + full `--profile runtime`)](../runbooks/cold-lane-full-bringup.md)** (runbook)
+
+## gate
+
+- **[Run a status check before delegating a task](../guides/run-a-status-check-before-delegating.md)** (guide)
 
 ## gates
 
@@ -1727,6 +1742,7 @@ Knowledge base artifacts grouped by topic.
 - **[ONEX Four-Node Architecture Documentation](../architecture/onex-four-node-architecture.md)** (architecture)
 - **[Node Class Hierarchy Guide](../architecture/onex-node-class-hierarchy.md)** (architecture)
 - **[Node Purity Guarantees](../architecture/onex-node-purity-guarantees.md)** (architecture)
+- **[Connect your first service to OmniNode](../guides/build-an-extension-effect-node.md)** (guide)
 - **[Build Your First Node](../guides/omnibase-core-first-node.md)** (guide)
 - **[COMPUTE Node Template](../guides/onex-compute-node-template.md)** (guide)
 - **[Declarative Node Import Rules](../guides/onex-declarative-node-import-rules.md)** (guide)
@@ -2166,6 +2182,8 @@ Knowledge base artifacts grouped by topic.
 ## onex
 
 - **[ONEX Architecture Overview](../architecture/onex-runtime-overview.md)** (architecture)
+- **[Connect your first service to OmniNode](../guides/build-an-extension-effect-node.md)** (guide)
+- **[Run a status check before delegating a task](../guides/run-a-status-check-before-delegating.md)** (guide)
 - **[Event Envelope Canonical Field Names](../reference/event-envelope-field-names.md)** (reference)
 - **[ONEX Core Terminology](../reference/onex-terminology.md)** (reference)
 - **[ONEX Kafka Topic Naming Standard](../reference/onex-topic-taxonomy.md)** (reference)
@@ -2209,6 +2227,7 @@ Knowledge base artifacts grouped by topic.
 - **[Validation Orchestrator — Activation Guide](../guides/omnibase-infra-validation-orchestrator-activation.md)** (guide)
 - **[ORCHESTRATOR Node Tutorial: Build a Data Processing Pipeline](../guides/onex-node-building-06-orchestrator-node-tutorial.md)** (guide)
 - **[ORCHESTRATOR Node Template](../guides/onex-orchestrator-node-template.md)** (guide)
+- **[Run a status check before delegating a task](../guides/run-a-status-check-before-delegating.md)** (guide)
 - **[Node Registration Orchestrator](../reference/omnibase-infra-node-registration-orchestrator.md)** (reference)
 
 ## orchestrator-nodes
@@ -2258,6 +2277,7 @@ Knowledge base artifacts grouped by topic.
 - **[OmniMarket Dependency Boundary](../architecture/omnimarket-dependency-boundary.md)** (architecture)
 - **[OmniMarket Package Model](../architecture/omnimarket-package-model.md)** (architecture)
 - **[Package install CLI and channel-adapter scaffold generator](../plans/2026-04-01-package-install-cli-and-scaffold-generator.md)** (plan)
+- **[Connect your first service to OmniNode](../guides/build-an-extension-effect-node.md)** (guide)
 
 ## parallel
 
@@ -2456,6 +2476,7 @@ Knowledge base artifacts grouped by topic.
 - **[Protocol Patterns](../architecture/omnibase-infra-protocol-patterns.md)** (architecture)
 - **[Protocol Architecture](../architecture/onex-protocol-architecture.md)** (architecture)
 - **[Validation Protocol Compliance](../architecture/onex-validation-protocol-compliance.md)** (architecture)
+- **[Connect your first service to OmniNode](../guides/build-an-extension-effect-node.md)** (guide)
 - **[Protocol Discovery Guide](../guides/onex-protocol-discovery.md)** (guide)
 - **[ADR: Protocol Design Guidelines](../reference/omnibase-infra-adr-protocol-design-guidelines.md)** (reference)
 

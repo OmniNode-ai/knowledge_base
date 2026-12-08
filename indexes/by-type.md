@@ -315,7 +315,9 @@ Knowledge base artifacts grouped by type.
 - **[COMPUTE Node Tutorial](../guides/onex-node-building-03-compute-node-tutorial.md)** — current
 - **[Node Building Guide](../guides/onex-node-building-overview.md)** — current
 - **[Self-hosted quickstart: run OmniNode on one machine](../guides/self-hosted-quickstart.md)** — current. The shortest real path to run OmniNode on one machine you control: a four-command install with no containers, then an optional container stack on the same machine. It lists what each path needs, what was run to check each command, and what is not supported or not built yet.
+- **[Connect your first service to OmniNode](../guides/build-an-extension-effect-node.md)** — draft. For a developer who asks how to connect their service to OmniNode. Follow one request from the onex command to a local status service and back, build the extension file by file with tests at each step, then build the wheel, install it in a fresh environment and run the check from outside the source directory, the way a teammate would. The follow-on guide runs a status check before delegating a task.
 - **[Getting Started: Self-Hosting the Full Stack](../guides/getting-started-self-hosted.md)** — current
+- **[Run a status check before delegating a task](../guides/run-a-status-check-before-delegating.md)** — draft. For a developer who finished Connect your first service to OmniNode. Add a second node, gated_delegate, that asks your status service about a named service and starts a delegated task only when the answer is healthy. It runs as onex node gated_delegate and leaves ordinary onex delegate calls alone. Today delegation has no extension slot, so the node wraps it.
 - **[What OmniNode is, and where it stands](../guides/what-is-omninode.md)** — current
 
 ## Reference
