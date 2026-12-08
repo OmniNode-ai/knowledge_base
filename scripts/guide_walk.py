@@ -12,10 +12,14 @@ second guide starts a new shell inside ``WORKDIR/acme``, like a reader who opens
 A comment on the line before a code block steers the walk. The comment does not show on the page.
 
     <!-- walk: background -->        the block is one command; run it in the background
-    <!-- walk: wait-port 8765 ... --> wait until these local ports accept a connection first
-    <!-- walk: before: COMMAND -->    run this command first (a stand-in for pressing Ctrl-C)
+    <!-- walk: before: COMMAND -->    run this command first (a stand-in for pressing Ctrl-C, or for
+                                      something the reader brings, such as their own service)
+    <!-- walk: wait-port 8765 ... --> then wait until these local ports accept a connection
+    <!-- walk: after: COMMAND -->     run this command after the block
     <!-- walk: expect-exit N -->      the block's last command must exit with N
     <!-- walk: skip -->               do not run the block
+
+With several ``before:`` or ``after:`` comments on one block, the one nearest the block runs first.
 
 Job numbers such as ``kill %1`` are rewritten to the process ids the walk recorded, so the page can
 keep the text a reader types in an interactive terminal.
@@ -88,7 +92,7 @@ def _guide_blocks(guide: Path) -> list[tuple[int, str, str, dict[str, list[str]]
             if mark:
                 name, _, rest = mark["directive"].partition(" ")
                 name = name.removesuffix(":")
-                value = mark["directive"].removeprefix("before:") if name == "before" else rest
+                value = mark["directive"].removeprefix(f"{name}:") if name in ("before", "after") else rest
                 directives.setdefault(name, []).append(value.strip())
             index -= 1
         if index >= 0:
@@ -118,6 +122,9 @@ def _script(guide: Path, walk: _Walk) -> str:
             continue
         if lang != "bash" or "skip" in directives:
             continue
+        # A before: command may start what wait-port then waits for.
+        for command in directives.get("before", []):
+            walk.emit(walk.command_line(command))
         for ports in directives.get("wait-port", []):
             for port in ports.split():
                 walk.emit(
@@ -130,8 +137,6 @@ def _script(guide: Path, walk: _Walk) -> str:
                     f"else:\n"
                     f"    raise SystemExit('nothing listens on port {int(port)}')\""
                 )
-        for command in directives.get("before", []):
-            walk.emit(walk.command_line(command))
         block = body
         if "background" in directives:
             block = body.rstrip() + " &"
@@ -145,6 +150,8 @@ def _script(guide: Path, walk: _Walk) -> str:
             code = int(expected[0])
             walk.emit("WALK_RC=$?\nset -e")
             walk.emit(f'[ "$WALK_RC" -eq {code} ] || {{ echo "expected exit {code}, got $WALK_RC"; false; }}')
+        for command in directives.get("after", []):
+            walk.emit(walk.command_line(command))
     return "\n".join(walk.lines) + "\n"
 
 
@@ -161,11 +168,22 @@ def _check_versions() -> None:
                 raise SystemExit(f"{guide.name}: {match[1]}=={match[2]} but tested-versions.txt says {says}")
 
 
+def _wrap(script: str) -> str:
+    """Put the exit trap in front of a walk script.
+
+    A failing step names its guide line through WALK_AT. The trap also stops any stand-in a failed
+    walk left running, so the next walk on the same machine does not find its ports taken. A clean
+    walk has no job left, and ``kill`` with nothing to stop must not turn its exit code into a failure.
+    """
+    return (
+        'trap \'rc=$?; [ $rc -eq 0 ] || echo "guide walk failed at $WALK_AT" >&2; '
+        f"kill $(jobs -p) 2>/dev/null || true; exit $rc' EXIT\n{script}"
+    )
+
+
 def _run(script: str, cwd: Path, label: str) -> None:
-    # A failing step names its guide line through WALK_AT.
-    wrapped = f"trap 'rc=$?; [ $rc -eq 0 ] || echo \"guide walk failed at $WALK_AT\" >&2' EXIT\n{script}"
     print(f"== {label}: {cwd}", flush=True)
-    result = subprocess.run(["bash", "-c", wrapped], cwd=cwd, check=False)
+    result = subprocess.run(["bash", "-c", _wrap(script)], cwd=cwd, check=False)
     if result.returncode != 0:
         raise SystemExit(f"guide walk: {label} failed with exit {result.returncode}")
 

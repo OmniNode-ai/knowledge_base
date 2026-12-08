@@ -48,6 +48,32 @@ def test_a_missing_address_is_a_configuration_error(monkeypatch: pytest.MonkeyPa
     assert raised.value.error_code == EnumCoreErrorCode.CONFIGURATION_ERROR
 
 
+MALFORMED_ADDRESSES = [
+    "status.internal",
+    "http://:8765",
+    "http://[::1",
+    "http://status.internal:port",
+    "http://status.internal/api?region=west",
+    "http://status.internal/api#top",
+]
+
+
+@pytest.mark.parametrize("address", MALFORMED_ADDRESSES)
+def test_a_malformed_address_is_a_configuration_error(monkeypatch: pytest.MonkeyPatch, address: str) -> None:
+    monkeypatch.setenv("ACME_STATUS_URL", address)
+    with pytest.raises(ModelOnexError) as raised:
+        HandlerStatusCheck()
+    assert raised.value.error_code == EnumCoreErrorCode.CONFIGURATION_ERROR
+
+
+def test_a_malformed_address_is_not_repeated_in_the_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ACME_STATUS_URL", "http://user:made-up-token@:8765")
+    with pytest.raises(ModelOnexError) as raised:
+        HandlerStatusCheck()
+    assert "made-up-token" not in str(raised.value)
+    assert "made-up-token" not in str(raised.value.context)
+
+
 def test_an_empty_service_name_is_rejected_by_the_model() -> None:
     with pytest.raises(ValueError):
         ModelStatusCheckInput(service="")

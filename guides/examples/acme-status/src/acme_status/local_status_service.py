@@ -31,4 +31,13 @@ def make_server(port: int = 8765) -> HTTPServer:
 
 
 if __name__ == "__main__":
-    make_server(int(sys.argv[1]) if len(sys.argv) > 1 else 8765).serve_forever()
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
+    try:
+        server = make_server(port)
+    except OSError as exc:
+        raise SystemExit(f"status service: cannot listen on port {port}: {exc.strerror}") from exc
+    print(f"status service listening on http://127.0.0.1:{port}", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("status service stopped")

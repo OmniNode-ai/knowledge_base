@@ -91,6 +91,12 @@ jobs:
 
       - name: Build the wheel, install it in a fresh environment, run the status-gated delegation from elsewhere
         working-directory: guides/examples/acme-status
+        # The demo commands must ignore settings exported in the caller's shell. Before each demo
+        # command ran with nothing from the shell except PATH, either of these, exported, pointed
+        # delegation at another model setup and the demo failed.
+        env:
+          BIFROST_OVERLAY_PATH: /nonexistent/bifrost_overrides.yaml
+          BIFROST_CONTRACT_PATH: /nonexistent/bifrost_delegation.yaml
         run: ./check-delegate-composition.sh
 
   extension-guide-walk:
@@ -108,6 +114,11 @@ jobs:
           version: "latest"
 
       - name: Follow the guides from an empty directory
+        # The demo commands on the second page must ignore settings exported in the reader's shell.
+        # The first page's commands pass with them set as well.
+        env:
+          BIFROST_OVERLAY_PATH: /nonexistent/bifrost_overrides.yaml
+          BIFROST_CONTRACT_PATH: /nonexistent/bifrost_delegation.yaml
         run: python3 scripts/guide_walk.py "$RUNNER_TEMP/guide-walk"
 
   extension-latest-versions:

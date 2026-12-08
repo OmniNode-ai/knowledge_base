@@ -36,6 +36,10 @@ def test_unknown_service_raises_not_found(source: ProtocolStatusSource) -> None:
     assert raised.value.error_code == EnumCoreErrorCode.NOT_FOUND
 
 
+def test_a_base_address_with_a_path_is_accepted() -> None:
+    AdapterStatusSourceHttp("https://status.example/api/")
+
+
 def test_unreachable_source_raises_network_error() -> None:
     dead = AdapterStatusSourceHttp("http://127.0.0.1:9", timeout_seconds=0.5)
     with pytest.raises(ModelOnexError) as raised:
