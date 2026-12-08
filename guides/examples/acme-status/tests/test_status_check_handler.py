@@ -48,8 +48,9 @@ def test_a_missing_address_is_a_configuration_error(monkeypatch: pytest.MonkeyPa
     assert raised.value.error_code == EnumCoreErrorCode.CONFIGURATION_ERROR
 
 
-def test_an_address_without_http_in_front_is_a_configuration_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("ACME_STATUS_URL", "status.internal")
+@pytest.mark.parametrize("address", ["status.internal", "http://:8765", "http://[::1", "http://status.internal:port"])
+def test_a_malformed_address_is_a_configuration_error(monkeypatch: pytest.MonkeyPatch, address: str) -> None:
+    monkeypatch.setenv("ACME_STATUS_URL", address)
     with pytest.raises(ModelOnexError) as raised:
         HandlerStatusCheck()
     assert raised.value.error_code == EnumCoreErrorCode.CONFIGURATION_ERROR
