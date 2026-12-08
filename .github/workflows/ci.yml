@@ -37,8 +37,8 @@ jobs:
 
       - name: Lint scripts
         run: |
-          uv run ruff check scripts/ tests/
-          uv run ruff format --check scripts/ tests/
+          uv run ruff check scripts/ tests/ guides/examples
+          uv run ruff format --check scripts/ tests/ guides/examples
 
       - name: Run tests
         run: uv run pytest tests/ -v

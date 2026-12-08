@@ -149,9 +149,7 @@ class AdapterDelegationOnex:
         self._handler = HandlerDelegateSkill(event_bus)  # type: ignore[arg-type]
 
     async def delegate(self, prompt: str) -> ModelDelegationAnswer:
-        request = ModelDelegateSkillRequest(
-            prompt=prompt, task_type="document", source="external-client"
-        )
+        request = ModelDelegateSkillRequest(prompt=prompt, task_type="document", source="external-client")
         result = await self._handler.handle(request)
         if result is None or result.status != "completed":
             reason = "no answer" if result is None else result.error_message or result.status
@@ -245,9 +243,7 @@ class HandlerGatedDelegate:
         check = self._status.handle(ModelStatusCheckInput(service=request.service))
         if not check.healthy:
             # A negative answer: the check worked, so the run completes without delegating.
-            return ModelGatedDelegateOutput(
-                service=check.service, healthy=False, detail=check.detail, delegated=False
-            )
+            return ModelGatedDelegateOutput(service=check.service, healthy=False, detail=check.detail, delegated=False)
         result = await self._delegation.delegate(request.prompt)
         return ModelGatedDelegateOutput(
             service=check.service,
@@ -270,9 +266,6 @@ File: [`tests/test_gated_delegate_handler.py`](examples/acme-status/tests/test_g
 import asyncio
 
 import pytest
-from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
-from omnibase_core.errors.model_onex_error import ModelOnexError
-
 from acme_status.adapters.adapter_status_source_memory import AdapterStatusSourceMemory
 from acme_status.models.model_delegation_answer import ModelDelegationAnswer
 from acme_status.models.model_status_report import ModelStatusReport
@@ -288,6 +281,8 @@ from acme_status.nodes.gated_delegate.models.model_gated_delegate_output import 
 from acme_status.nodes.status_check.handlers.handler_status_check import (
     HandlerStatusCheck,
 )
+from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
+from omnibase_core.errors.model_onex_error import ModelOnexError
 
 STATUS = HandlerStatusCheck(
     source=AdapterStatusSourceMemory(
@@ -509,9 +504,7 @@ CHAT_REPLY = {
     "object": "chat.completion",
     "created": 0,
     "model": "stand-in-model",
-    "choices": [
-        {"index": 0, "message": {"role": "assistant", "content": "Hello"}, "finish_reason": "stop"}
-    ],
+    "choices": [{"index": 0, "message": {"role": "assistant", "content": "Hello"}, "finish_reason": "stop"}],
     "usage": {"prompt_tokens": 5, "completion_tokens": 1, "total_tokens": 6},
 }
 

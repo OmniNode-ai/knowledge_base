@@ -31,9 +31,7 @@ class HandlerGatedDelegate:
         check = self._status.handle(ModelStatusCheckInput(service=request.service))
         if not check.healthy:
             # A negative answer: the check worked, so the run completes without delegating.
-            return ModelGatedDelegateOutput(
-                service=check.service, healthy=False, detail=check.detail, delegated=False
-            )
+            return ModelGatedDelegateOutput(service=check.service, healthy=False, detail=check.detail, delegated=False)
         result = await self._delegation.delegate(request.prompt)
         return ModelGatedDelegateOutput(
             service=check.service,

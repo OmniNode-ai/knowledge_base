@@ -4,7 +4,6 @@ from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
-
 from acme_status.adapters.adapter_status_source_http import AdapterStatusSourceHttp
 from acme_status.adapters.adapter_status_source_memory import AdapterStatusSourceMemory
 from acme_status.local_status_service import make_server

@@ -19,9 +19,7 @@ class AdapterDelegationOnex:
         self._handler = HandlerDelegateSkill(event_bus)  # type: ignore[arg-type]
 
     async def delegate(self, prompt: str) -> ModelDelegationAnswer:
-        request = ModelDelegateSkillRequest(
-            prompt=prompt, task_type="document", source="external-client"
-        )
+        request = ModelDelegateSkillRequest(prompt=prompt, task_type="document", source="external-client")
         result = await self._handler.handle(request)
         if result is None or result.status != "completed":
             reason = "no answer" if result is None else result.error_message or result.status

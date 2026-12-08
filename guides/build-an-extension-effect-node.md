@@ -355,7 +355,6 @@ from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
-
 from acme_status.adapters.adapter_status_source_http import AdapterStatusSourceHttp
 from acme_status.adapters.adapter_status_source_memory import AdapterStatusSourceMemory
 from acme_status.local_status_service import make_server
@@ -428,9 +427,6 @@ File: [`tests/test_status_source_contract.py`](examples/acme-status/tests/test_s
 
 ```python
 import pytest
-from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
-from omnibase_core.errors.model_onex_error import ModelOnexError
-
 from acme_status.adapters.adapter_status_source_http import AdapterStatusSourceHttp
 from acme_status.adapters.adapter_status_source_memory import AdapterStatusSourceMemory
 from acme_status.models.model_status_report import ModelStatusReport
@@ -441,6 +437,8 @@ from acme_status.nodes.status_check.models.model_status_check_input import (
     ModelStatusCheckInput,
 )
 from acme_status.protocols.protocol_status_source import ProtocolStatusSource
+from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
+from omnibase_core.errors.model_onex_error import ModelOnexError
 
 KNOWN = ModelStatusReport(service="billing", state="up")
 
@@ -563,9 +561,6 @@ File: [`tests/test_status_check_handler.py`](examples/acme-status/tests/test_sta
 
 ```python
 import pytest
-from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
-from omnibase_core.errors.model_onex_error import ModelOnexError
-
 from acme_status.adapters.adapter_status_source_memory import AdapterStatusSourceMemory
 from acme_status.models.model_status_report import ModelStatusReport
 from acme_status.nodes.status_check.handlers.handler_status_check import (
@@ -574,6 +569,8 @@ from acme_status.nodes.status_check.handlers.handler_status_check import (
 from acme_status.nodes.status_check.models.model_status_check_input import (
     ModelStatusCheckInput,
 )
+from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
+from omnibase_core.errors.model_onex_error import ModelOnexError
 
 SOURCE = AdapterStatusSourceMemory(
     {
@@ -628,8 +625,6 @@ File: [`tests/test_output_compatibility.py`](examples/acme-status/tests/test_out
 from typing import Literal
 
 import pytest
-from pydantic import BaseModel, ConfigDict, ValidationError
-
 from acme_status.adapters.adapter_status_source_memory import AdapterStatusSourceMemory
 from acme_status.models.model_status_report import ModelStatusReport
 from acme_status.nodes.status_check.handlers.handler_status_check import (
@@ -638,6 +633,7 @@ from acme_status.nodes.status_check.handlers.handler_status_check import (
 from acme_status.nodes.status_check.models.model_status_check_input import (
     ModelStatusCheckInput,
 )
+from pydantic import BaseModel, ConfigDict, ValidationError
 
 
 class ModelOutputAsTheOldConsumerReadsIt(BaseModel):
