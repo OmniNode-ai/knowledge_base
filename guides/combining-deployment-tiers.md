@@ -480,7 +480,7 @@ survives a move.
 | | tier-0 | self-hosted | hosted |
 |---|---|---|---|
 | Bus construction argument | `event_bus=inmemory` (default) | `event_bus=kafka` + a bootstrap address | not yours to set |
-| Packages required | Core for the harness; the quickstart lists all three packages for product delegation | Relevant node packages plus infra and a checkout for `scripts/` and `docker/` | the documented client and a credential |
+| Packages required | Core for the harness; the quickstart installs the one `omninode-onex` package, which brings the packages product delegation needs | Relevant node packages plus infra and a checkout for `scripts/` and `docker/` | the documented client and a credential |
 | Preconditions before a run | none | migration gate healthy, secrets present, broker advertising a reachable address | an account and an API key |
 | Failure surface | one process, one traceback | dependency ordering, gate health, broker reachability | HTTP status codes |
 | What proves success | the evidence packet plus an independent read of the projection row | the same, plus behaviour visible only between processes | a terminal status, then a receipt |

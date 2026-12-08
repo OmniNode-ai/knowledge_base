@@ -38,7 +38,7 @@ It is for developers and teams who use coding agents such as Claude Code and wan
 - `onex delegate`, to your own model server or your own OpenRouter or GLM key;
 - a receipt for every run, naming the provider or server and the model;
 - `onex metering`, with spend measured against a baseline model;
-- `onex dashboard`, a local page showing each run and its receipt;
+- `onex dashboard`, a local page showing each run and its receipt (with `omninode-onex` 0.0.3, the command that opens it in a browser asks you to sign in first; the server itself runs without an account);
 - the Claude Code plugin `onex@omninode-tools`, which adds `/onex:delegate`.
 
 **In beta:** the beta for invited outside users exercises that same delegation path, from the same public quickstart.
