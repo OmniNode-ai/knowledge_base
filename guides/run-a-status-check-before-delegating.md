@@ -1,6 +1,6 @@
 ---
 type: guide
-status: draft
+status: current
 date: "2026-12-07"
 title: "Run a status check before delegating a task"
 topics: [extension, orchestrator, delegation, gate, onex]
