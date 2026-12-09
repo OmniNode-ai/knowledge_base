@@ -113,7 +113,7 @@ flowchart LR
     n8["render_bifrost_delegation_contract<br/>Container start: renders the deployed contract from the..."]
   end
   subgraph z2["In-Process Runtime Resolution"]
-    n4["delegation_config_provenance<br/>Single env-read surface — logs CONTRACT_OVERLAY_ENV..."]
+    n4["delegation_config_provenance<br/>The env-read surface for delegation path config — logs..."]
     n5["load_bifrost_delegation_config<br/>Reads base + overlay files, drives deep-merge, then..."]
     n6["deep_merge_bifrost_delegation_config<br/>Pure-compute recursive merge — overlay wins, lists merge by..."]
     n7["_load_bifrost_endpoints<br/>@lru_cache(maxsize=1) — rebuilt when the config bindings..."]
@@ -150,7 +150,7 @@ The tour, step by step:
 9. A per-location address card, kept on the record
 10. Refresh from the master copy on every restart
 11. A clear order of who overrides whom
-12. A reusable, sealed form for personal settings
+12. A reusable, sealed form for a settings file
 13. Who is allowed to own what
 
 ### Projections & the dashboard
@@ -205,7 +205,7 @@ The tour, step by step:
 6. They read the label on the package
 7. The order is written into the order book
 8. A note is posted that the order is filed
-9. The front screen learns which book to read
+9. The back room learns which book holds what
 10. It says plainly which books it can open
 11. The screen checks the book on a steady rhythm
 12. It asks the back room for the latest page
