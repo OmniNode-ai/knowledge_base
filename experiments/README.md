@@ -12,11 +12,8 @@ Experiment heading.
 
 ## What belongs here, and what does not
 
-An experiment starts from a hypothesis and ends with a result. Work that does not test a
-stated hypothesis goes elsewhere: an intended implementation path, with or without
-alternatives, is a plan in [`plans/`](../plans/README.md), and a decision taken is an ADR
-in [`adrs/`](../adrs/README.md). The rule for placing any document is in
-[docs-taxonomy.md](../docs-taxonomy.md).
+An experiment starts from a hypothesis and ends with a result. The rule for placing any
+document is in [docs-taxonomy.md](../docs-taxonomy.md).
 
 ## Writing an experiment record
 

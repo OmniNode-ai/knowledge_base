@@ -100,6 +100,5 @@ connection; step 5 does that.
 
 ## Related
 
-- [Standalone Quickstart](omnibase-infra-standalone-quickstart.md): the three-step policy
-  that stops after `omnibase_core` is installed.
+- [Standalone Quickstart](omnibase-infra-standalone-quickstart.md)
 - [Delegation quickstart](onex-plugin-quickstart.md): the product install.

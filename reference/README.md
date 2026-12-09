@@ -14,9 +14,6 @@ See [docs-taxonomy.md](../docs-taxonomy.md) for what belongs here, and [migratio
 
 ## Start here
 
-The two pages most readers come for: what public evidence exists for delegation and the
-platform, and which repositories make up the platform.
-
 - [`public-proof-index.md`](public-proof-index.md) — Public proof index: delegation and the ONEX platform
 - [`repository-registry.md`](repository-registry.md) — Repository Registry
 
