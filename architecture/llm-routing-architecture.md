@@ -40,8 +40,6 @@ When LLM routing runs, `_route_via_llm()` takes these steps:
 4. Call `HandlerRoutingLlm.compute_routing()`. The handler first honours an explicit request in the
    prompt (`@agent-name`, "use agent-X").
 
-## Turning it on
-
 `_use_llm_routing()` returns true only when all of these hold:
 
 - `ENABLE_LOCAL_INFERENCE_PIPELINE` is truthy (the parent switch for local inference features).

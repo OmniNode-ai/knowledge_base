@@ -60,8 +60,8 @@ that a missing value fails at startup.
 
 ## Bounded parsing of one variable
 
-Handlers that read a single numeric setting use `parse_env_int` and `parse_env_float` from
-`omnibase_infra.utils` (`src/omnibase_infra/utils/util_env_parsing.py`):
+`parse_env_int` and `parse_env_float` from `omnibase_infra.utils`
+(`src/omnibase_infra/utils/util_env_parsing.py`):
 
 ```python
 def parse_env_int(
@@ -104,7 +104,7 @@ With the default prefix `ONEX_CB` it reads `ONEX_CB_THRESHOLD` (an integer from 
 5) and `ONEX_CB_RESET_TIMEOUT` (seconds from 0 to 3600, default 60.0); with `prefix="KAFKA_CB"` it
 reads `KAFKA_CB_THRESHOLD` and `KAFKA_CB_RESET_TIMEOUT`. Both go through `parse_env_int` and
 `parse_env_float`, so the rules above apply. `service_name` and `transport_type` are not read from
-the environment; the caller supplies them.
+the environment.
 
 ## Current limits
 
