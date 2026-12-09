@@ -9,8 +9,6 @@ refs: []
 
 # Context Enrichment Pipeline Architecture
 
-**Key changes**: enrichment pipeline, enrichment observability, emit timeout fix
-
 ---
 
 ## Overview

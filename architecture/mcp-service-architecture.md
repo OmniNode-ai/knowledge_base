@@ -285,15 +285,9 @@ After `start()`, `HandlerMCP` retrieves `lifecycle.registry` and `lifecycle.exec
 
 ## Security Model
 
-### Authentication (MVP limitation)
+### Authentication
 
-Authentication is NOT implemented in the current release. The MCP HTTP endpoint is open. For production deployments:
-
-- Deploy behind an API gateway with authentication enforcement
-- Use VPC/firewall rules to restrict which clients can reach the MCP port
-- Restrict to trusted internal services only
-
-Authentication via Bearer token is planned.
+Authentication is on by default. The server requires a bearer token or API key from a configured list (`api_keys`); every listed key is valid, so each client can hold its own. Accepted headers are `Authorization: Bearer <token>`, `X-MCP-API-Key` and `X-API-Key`; a request without a valid key gets HTTP 401. `/health` is the only unauthenticated path. With authentication enabled, at least one key must be configured, or startup fails. Disable it only for local development: with `auth_enabled` false the server logs a startup warning.
 
 ### Circuit breaker
 
@@ -338,13 +332,9 @@ config = {
 
 The `ModelMcpHandlerConfig` Pydantic model handles type coercion (e.g., `"8090"` → `8090`) and strict validation (`extra="forbid"`).
 
-### Environment variables (the secrets manager path)
+### Environment variables
 
-When the secrets manager is active, MCP transport config is stored at:
-```
-/shared/mcp/MCP_SERVER_HOST
-/shared/mcp/MCP_SERVER_PORT
-```
+The transport reads `MCP_SERVER_HOST` and `MCP_SERVER_PORT`. The accepted API keys come from `MCP_API_KEYS` (a comma-separated list) or `MCP_API_KEY`.
 
 ---
 
@@ -367,16 +357,15 @@ All operations return `ModelHandlerOutput.for_compute(result=...)`.
 | Limitation | Notes |
 |------------|-------|
 | Manual tool registration only | Auto-discovery from contract `mcp_enabled: true` planned |
-| No authentication | Bearer token, API key, or identity service integration planned |
 | `mcp.call_tool` placeholder mode | Integrated mode requires registry + executor |
 
 ---
 
 ## See Also
 
-- `docs/architecture/LLM_INFRASTRUCTURE.md` — LLM HTTP transport patterns used by inference/embedding nodes
-- `docs/patterns/circuit_breaker_implementation.md` — Circuit breaker mechanics used by HandlerMCP
-- `docs/patterns/error_handling_patterns.md` — Error context and sanitization requirements
-- `docs/patterns/handler_plugin_loader.md` — How handlers are loaded from contracts
+- [LLM Infrastructure](llm-infrastructure.md) — LLM HTTP transport patterns used by inference/embedding nodes
+- [Circuit breaker implementation](../guides/omnibase-infra-circuit-breaker-implementation.md) — Circuit breaker mechanics used by HandlerMCP
+- [Error handling best practices](../guides/onex-error-handling-best-practices.md) — Error context and sanitization requirements
+- [Handler plugin loader security](../reference/omnibase-infra-adr-handler-plugin-loader-security.md) — How handlers are loaded from contracts
 - `src/omnibase_infra/handlers/mcp/` — MCP module source files
 - `src/omnibase_infra/services/mcp/` — MCP service implementations

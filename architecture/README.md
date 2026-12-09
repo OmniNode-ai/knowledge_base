@@ -42,7 +42,7 @@ A TDD moves from `draft` to `accepted` via PR review. When a later TDD renders a
 ## How to Propose a New Architecture TDD
 
 1. Copy `_template.md` to `architecture/short-title.md` — no date in the filename; a TDD is a living reference revised in place, so the authoring date lives in the `date:` frontmatter field only (see [CONTRIBUTING.md](../CONTRIBUTING.md#file-naming-convention)).
-2. Fill in the frontmatter: `status: draft`, the `title` (prefixed `Technical Design:`), `date`, and the `topics` / `refs` lists.
+2. Fill in the frontmatter: `status: draft`, a plain `title` (only the whole-platform design carries the `Technical Design:` prefix; do not add it to a new page unless it is a whole-platform design), `date`, and the `topics` / `refs` lists.
 3. Write the body sections: Purpose, Scope, Non-Goals, Design Principles, the subsystem-specific design sections, Current Versus Target State, and Acceptance Criteria.
 4. Open a PR for review.
 5. On approval, change `status` to `accepted` and update any TDD this one supersedes.
@@ -76,7 +76,7 @@ the platform pattern catalog.
 - [`onex-envelope-flow-architecture.md`](onex-envelope-flow-architecture.md) — Envelope Flow Architecture
 - [`onex-execution-shape-examples.md`](onex-execution-shape-examples.md) — Execution Shape Examples
 - [`onex-handler-architecture.md`](onex-handler-architecture.md) — Handler Architecture
-- [`onex-handler-classification-file-io-services.md`](onex-handler-classification-file-io-services.md) — Handler Classification: omnibase_core File I/O Services (Epic 3 — Ticket 3.4)
+- [`onex-handler-classification-file-io-services.md`](onex-handler-classification-file-io-services.md) — Handler Classification: omnibase_core File I/O Services
 - [`onex-import-compatibility-matrix.md`](onex-import-compatibility-matrix.md) — Import Compatibility Matrix
 - [`onex-message-topic-mapping.md`](onex-message-topic-mapping.md) — Message Category to Topic Mapping
 - [`onex-mixin-architecture.md`](onex-mixin-architecture.md) — ONEX Mixin Architecture

@@ -9,7 +9,7 @@ refs: []
 
 # Compliance Enforcement Architecture
 
-**Key changes**: compliance pipeline design, PostToolUse compliance emit, advisory injection, compliance result subscriber
+Status: the UserPromptSubmit script that drives this pipeline is present in the omniclaude repository but is not registered in the plugin's hooks configuration, so it does not run in a standard install. This page documents the design as implemented in that script.
 
 ---
 
@@ -32,25 +32,25 @@ The system is strictly informational. Advisories tell Claude "these patterns may
 PostToolUse hook (tool completes)
     │
     ├─ [ASYNC background] pattern_enforcement.py
-    │     Checks tool_name, file extension, cooldown
+    │     Checks tool_name, file extension, per-pattern session cooldown
     │     │
     │     └─► emit_event("compliance.evaluate", {...})
     │              → onex.cmd.omniintelligence.compliance-evaluate.v1
-    │              payload: {source_path, content_sha256, language, ...}
+    │              payload: {source_path, content, content_sha256, language, ...}
     │
     │  [PostToolUse exits 0 — compliance eval is backgrounded]
     │
     ▼
 omniintelligence (external service, separate repo)
     │  Subscribes to compliance-evaluate.v1
-    │  Runs pattern analysis against Qdrant vector index
+    │  Evaluates the file against the applicable patterns omniclaude attached, using an LLM client
     │  Produces ModelComplianceResult with violations list
     │
     └─► emit to onex.evt.omniintelligence.compliance-evaluated.v1
            payload: {session_id, violations: [{pattern_id, violated, confidence, ...}]}
 
-compliance_result_subscriber.py (background thread, started by SessionStart)
-    │  Kafka consumer group: "omniclaude-compliance-subscriber"
+compliance_result_subscriber.py (background worker, started by the runtime lifecycle)
+    │  Kafka consumer group: "omniclaude-compliance-subscriber.v1"
     │  auto_offset_reset="latest" (new events only)
     │  enable_auto_commit=True
     │
@@ -91,15 +91,15 @@ Next UserPromptSubmit
 Runs in the PostToolUse hook's async background. Evaluates whether the completed tool call warrants a compliance check:
 - Is the tool a file-writing tool (Write, Edit, etc.)?
 - Does the file have a language extension worth analyzing?
-- Has the cooldown period elapsed since the last compliance check for this file?
+- Has the cooldown period (30 minutes, per pattern per session) elapsed since the last compliance check for this pattern?
 
-When all conditions are met, emits `compliance.evaluate` to `onex.cmd.omniintelligence.compliance-evaluate.v1` with the file path, content hash, language, and session/correlation IDs. The cooldown prevents flooding the compliance pipeline on rapid edits.
+When all conditions are met, emits `compliance.evaluate` to `onex.cmd.omniintelligence.compliance-evaluate.v1` with the file path, file content, content hash, language, applicable patterns, and session/correlation IDs. The cooldown prevents flooding the compliance pipeline on rapid edits. The trigger is the Write/Edit branch of `post-tool-use-quality.sh`, which runs only when both `ENABLE_PATTERN_ENFORCEMENT=true` and `ENABLE_LOCAL_INFERENCE_PIPELINE=true` (both default to false).
 
-The `compliance.evaluate` topic is a `cmd.omniintelligence.*` topic (restricted access). The payload contains source paths and content hashes — not raw file contents, which keeps the payload small and avoids sending code over Kafka unnecessarily.
+The `compliance.evaluate` topic is a `cmd.omniintelligence.*` topic (restricted access). The payload carries the file content (capped at 32 KB) with its SHA-256, so the evaluator can reproduce the check.
 
 ### `compliance_result_subscriber.py`
 
-A blocking Kafka consumer loop started by the SessionStart hook shell script. Key design decisions:
+A blocking Kafka consumer loop started by the runtime lifecycle as the `compliance-subscriber` worker. Key design decisions:
 
 - `auto_offset_reset="latest"`: only processes events emitted after the subscriber starts; historical compliance results from previous sessions are ignored.
 - `enable_auto_commit=True`: fire-and-forget acknowledgment. If the subscriber crashes and restarts, some advisories may be re-delivered and deduplicated by `save_advisories()`.
@@ -127,7 +127,7 @@ Handles persistence and formatting. Two operations are exposed:
 - Merges with any existing advisories for this session (multiple PostToolUse calls between prompts accumulate)
 - Deduplicates by `pattern_id` (entries without `pattern_id` always kept)
 - Caps at 2x `_MAX_ADVISORIES_PER_TURN` (10) on save; trimmed to 5 on load
-- Atomic write: temp file + `os.rename()` to prevent partial reads
+- Atomic write: temp file + `Path.replace()` to prevent partial reads
 
 **`load_and_clear_advisories(session_id)`** (called from UserPromptSubmit path):
 - Reads and immediately unlinks the advisory file (consume-once)
@@ -140,54 +140,7 @@ There is a documented race between save (async PostToolUse background) and load 
 
 ## ENFORCEMENT_MODE
 
-The `ENFORCEMENT_MODE` environment variable controls advisory presentation:
-
-| Mode | Behavior |
-|------|----------|
-| `warn` (default) | Advisories are injected as informational markdown. Claude may act on them or ignore them. |
-| `block` | Currently reserved. May be used in the future to prevent execution until advisories are addressed. Not implemented as of 2026-02-19. |
-| `silent` | Advisory formatting is skipped. Advisories are still written to the temp file but never injected into context. |
-
-The `warn` mode is the production default. `block` mode requires explicit opt-in and infrastructure that does not yet exist.
-
----
----
-
-## DACS Pre-Flight Boundary Attestation (External Integration Scope)
-
-While the `PostToolUse` → Kafka → `UserPromptSubmit` loop above is strictly asynchronous and
-informational (`warn` mode) for code-pattern advisories, high-stakes external side effects
-(such as financial execution, custody calls, or cross-domain tool invocations at `Effect`
-boundaries) require deterministic pre-flight enforcement and verifiable receipts.
-
-**DACS** (Distributed Attestation & Consensus System) complements this compliance pipeline as
-an external pre-flight guardrail and attestation boundary:
-
-| Layer | Mechanism | Execution Timing | Scope |
-|-------|-----------|------------------|-------|
-| **OmniNode Compliance Loop** (`omniclaude` + `omniintelligence`) | Async Kafka (`compliance-evaluate.v1` / `compliance-evaluated.v1`) | Post-tool background + next-turn `UserPromptSubmit` | Informational code-pattern advisories (`warn` default; `block` reserved) |
-| **DACS Boundary Guardrail** (External Integration) | Pre-flight mandate & ceiling check + attestation receipt | Synchronous, before external `Effect` / tool execution | Deterministic spend/policy enforcement (e.g., enforcing `dacsMaxAmount` even when `dacsMandate` / `dacsSessionId` are omitted, with contract-call checks scoped explicitly to native `value`) |
-
-**Status boundary (built vs. external):**
-- **Built in OmniNode:** Async `PostToolUse` emit, `omniintelligence` pattern evaluation, `compliance_result_subscriber.py` consumer, and `UserPromptSubmit` advisory injection (`warn` and `silent` modes).
-- **External / Not built into `omniclaude` hooks:** `ENFORCEMENT_MODE=block` remains unimplemented in `omniclaude`, and DACS pre-flight enforcement/attestation operates as an external boundary integration rather than inside the async Kafka advisory loop.
-
-## Async Compliance Evaluation from Delegation
-
-When the delegation orchestrator successfully generates a local model response, it also emits a `compliance.evaluate` event for that generated code:
-
-```python
-_emit_compliance_advisory(response_text, task_type, correlation_id, session_id)
-    → emit_event("compliance.evaluate", {
-        "response": response[:500],  # truncated
-        "task_type": task_type,
-        "correlation_id": correlation_id,
-        "session_id": session_id,
-        "source": "delegation_orchestrator"
-    })
-```
-
-This fires the same compliance pipeline against locally-generated code, not just user-instructed edits. The 500-char truncation is the privacy boundary for this source.
+Advisories are always informational; there is no mode switch for advisory presentation. `ENFORCEMENT_MODE` is read only to classify sessions as treatment or control.
 
 ---
 
@@ -228,7 +181,6 @@ Stale cleanup runs when `cleanup_stale_files()` is called: files older than 24 h
 | Advisory file race (save vs. load) | Advisory may be lost (acceptable per design) |
 | Advisory file stale (>1 hour) | Discarded by `load_and_clear_advisories` |
 | `pattern_advisory_formatter` not importable | `compliance_result_subscriber` logs DEBUG, returns `False` |
-| ENFORCEMENT_MODE=silent | Advisories written but never injected |
 
 ---
 
@@ -239,5 +191,4 @@ Stale cleanup runs when `cleanup_stale_files()` is called: files older than 24 h
 | `src/omniclaude/hooks/lib/compliance_result_subscriber.py` | Kafka consumer, violation → advisory transform, persistence (moved from `plugins/onex/hooks/lib/`) |
 | `plugins/onex/hooks/lib/pattern_advisory_formatter.py` | Advisory persistence, formatting, UserPromptSubmit read |
 | `plugins/onex/hooks/lib/pattern_enforcement.py` | PostToolUse compliance trigger |
-| `delegation_orchestrator.py` | Removed from the tree — see `docs/architecture/DELEGATION_ARCHITECTURE.md`; this row described the now-removed UserPromptSubmit delegation bridge |
 | `src/omniclaude/hooks/topics.py` (`COMPLIANCE_EVALUATE`, `COMPLIANCE_EVALUATED`) | Kafka topic definitions |
