@@ -17,9 +17,7 @@ onex.{kind}.{producer}.{event-name}.v{n}
 
 For example `onex.evt.platform.node-heartbeat.v1` or `onex.cmd.platform.topic-catalog-query.v1`.
 
-The producer segment names the repository or domain that owns the topic, such as `platform`,
-`omnibase-infra`, `omniclaude` or `omnimarket`. How the kind maps
-to a message category is on [Message category to topic mapping](../architecture/onex-message-topic-mapping.md).
+How the kind maps to a message category is on [Message category to topic mapping](../architecture/onex-message-topic-mapping.md).
 
 ## How it works
 
