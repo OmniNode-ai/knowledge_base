@@ -14,7 +14,7 @@ refs: []
 
 # Mixin YAML Schema Reference
 
-This page describes the YAML files that sit beside the mixins in `omnibase_core`, what reads them, and what they do not do. No YAML file defines a mixin's behaviour and no loader reads one: a mixin is a Python class in `omnibase_core.mixins`, explained in [Mixin Architecture](../architecture/onex-mixin-architecture.md). Configuration that a node carries in its contract is a subcontract model, described in [Subcontract Architecture](../architecture/onex-subcontract-architecture.md).
+This page describes the YAML files that sit beside the mixins in `omnibase_core`, what reads them, and what they do not do. No YAML file defines a mixin's behaviour and no loader reads one. Configuration that a node carries in its contract is a subcontract model, described in [Subcontract Architecture](../architecture/onex-subcontract-architecture.md).
 
 ## The two files
 

@@ -79,12 +79,11 @@ For whole directories, `omnibase_core.cli.cli_commands` defines `onex validate [
 
 ## Step 4: Use the behaviour at run time
 
-Each mixin adds its own methods. These are the ones the base classes bring, taken from `src/omnibase_core/mixins/`:
+Each mixin adds its own methods.
 
 | Mixin | Methods |
 |---|---|
 | `MixinFSMExecution` | `async execute_fsm_transition(fsm_contract: ModelFSMSubcontract, trigger: str, context)`, `async validate_fsm_contract(fsm_contract)`, `get_current_fsm_state()`, `get_fsm_state_history()`, `initialize_fsm_state(...)`, `reset_fsm_state(fsm_contract)`, `is_terminal_state(fsm_contract)` |
-| `MixinWorkflowExecution` | `async execute_workflow_from_contract(workflow_definition, workflow_steps, workflow_id, execution_mode=None)`, `async validate_workflow_contract(...)`, `get_workflow_execution_order(...)`, `update_workflow_state(...)` |
 | `MixinHandlerRouting` | `route_to_handlers(...)`, `validate_handler_routing()`, `get_routing_table()` |
 
 - **Reducer.** When `NodeReducer` is constructed, if the node has a `contract` with a `state_machine`, it keeps it as `self.fsm_contract` and initializes the FSM state. Otherwise FSM capability is inactive.
