@@ -63,8 +63,6 @@ An **execution shape** is one allowed pairing of a message category with the kin
 
    The error texts say why, for example `REDUCER cannot emit intents[] (pure fold - projections[] only). Reducers are pure functions that update state, not request side effects.`
 
-A reducer folds events into state and returns the new state as a projection (a read-optimised view of that state). A compute node transforms a typed input into a typed result with no side effects.
-
 The registration orchestrator's contract (`src/omnibase_infra/nodes/node_registration_orchestrator/contract.yaml`) subscribes to `onex.evt.platform.node-introspection.v1` and lists `onex.evt.platform.node-registration-result.v1` and `onex.evt.platform.node-registration-rejected.v1` among its publish topics. Its introspection handler (`handlers/handler_node_introspected.py`) returns a `ModelHandlerOutput` with `node_kind` ORCHESTRATOR carrying the events and intents of its registration decision, and empty `projections` and no `result`. [Execution Shape Examples](onex-execution-shape-examples.md) shows one real node per shape.
 
 ## Where it lives

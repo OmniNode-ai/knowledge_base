@@ -16,7 +16,7 @@ summary: "A template for the unified REDUCER node pattern, where FSM-driven stat
 
 ## Overview
 
-A REDUCER node holds state. It receives an event, folds it into the current state with a pure function, and hands back the new state. The background is in [Pure FSM Reducer Pattern](../architecture/onex-pure-fsm-reducer-pattern.md); this page is the practical template.
+A REDUCER node holds state. The background is in [Pure FSM Reducer Pattern](../architecture/onex-pure-fsm-reducer-pattern.md); this page is the practical template.
 
 The template follows a real node, `node_redeploy_fsm_reducer` in the public `omnimarket` repository (`src/omnimarket/nodes/node_redeploy_fsm_reducer/`). It folds "a deploy phase finished" events into a redeploy state and trips a circuit breaker after repeated failures. The excerpts below are copied from it; replace its names with your own. The node's directory holds:
 
@@ -80,7 +80,7 @@ event_bus:
     - onex.evt.omnimarket.redeploy-fsm-state-updated.v1
 ```
 
-When you adapt it, subscribe to an **event** topic (an `evt` segment): a reducer folds facts, and there is no execution shape that sends a command to a reducer (see [ONEX Canonical Execution Shapes](../architecture/onex-canonical-execution-shapes.md)).
+When you adapt it, subscribe to an **event** topic (an `evt` segment): there is no execution shape that sends a command to a reducer (see [ONEX Canonical Execution Shapes](../architecture/onex-canonical-execution-shapes.md)).
 
 ## 2. The request model (`models/`)
 
