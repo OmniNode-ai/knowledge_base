@@ -44,9 +44,9 @@ A developer adds a capability as a node, a `contract.yaml` and a handler, in the
 
 ## Where it is enforced
 
-- **Uncontracted code.** The canonical-file-shape check, the `omnibase_core` node `src/omnibase_core/nodes/node_canonical_file_shape_check_compute/`, runs in `omnibase_infra` as a pre-commit hook and as the `canonical-file-shape` job of `.github/workflows/ci.yml`. It refuses a new code file outside `src/<pkg>/{nodes,handlers,models,protocols,contracts,enums}/`, `tests/` and `docs/`. Existing files are listed in the shrink-only `.onex_ratchets/canonical_file_shape_baseline.txt`, which refuses a new line, and the CI job plants a bad sample on every run and fails unless the check refuses it.
-- **Duplicated service logic.** `omnibase_infra` `src/omnibase_infra/validation/application_relation_ownership.py` checks that a supplied inventory has exactly one writer or owner for every database relation; readers never count as owners.
-- **Static validation.** `ValidatorNodePurity` in `omnibase_core` `src/omnibase_core/validation/validator_node_purity.py` flags network clients (`net-client`), environment access (`env-access`) and file I/O (`file-io`) in node code; see [Node Purity Guarantees](../architecture/onex-node-purity-guarantees.md).
+- **Uncontracted code.** The canonical-file-shape check, the `omnibase_core` node `src/omnibase_core/nodes/node_canonical_file_shape_check_compute/`, runs in `omnibase_infra` as a pre-commit hook and as the `canonical-file-shape` job of `.github/workflows/ci.yml`. It refuses a new code file outside `src/<pkg>/{nodes,handlers,models,protocols,contracts,enums}/`, the `checker_*` and `validator_*` modules of a package's `validation/` directory, `tests/` and `docs/`. Existing files are listed in the shrink-only `.onex_ratchets/canonical_file_shape_baseline.txt`, which refuses a new line, and the CI job plants a bad sample on every run and fails unless the check refuses it.
+- **One owner per table.** `omnibase_infra` `src/omnibase_infra/validation/application_relation_ownership.py` checks that the node contracts and service manifests it is given, and a supplied inventory, declare exactly one owner for every database relation; readers never count as owners. Its unit tests run in the `omnibase_infra` CI.
+- **Static validation.** `ValidatorNodePurity` in `omnibase_core` `src/omnibase_core/validation/validator_node_purity.py` flags network clients (`net-client`), environment access (`env-access`) and file I/O (`file-io`) in files under a `nodes` directory; see [Node Purity Guarantees](../architecture/onex-node-purity-guarantees.md). `omnibase_core` exports it as the pre-commit hook `node-purity`, which `omnimarket` runs over its compute and reducer nodes.
 - **Contract validation.** `omnibase_infra` `src/omnibase_infra/validators/handler_routing_schema.py` fails a node contract whose `handler_routing.handlers[]` entry cannot be parsed into a dispatcher.
 - **Replay validation.** `omnimarket` `src/omnimarket/nodes/node_delivery_replay_projection_compute/` folds an ordered event sequence into a projection checksum and terminal cursor and reports whether a replay diverged.
 - **Runtime evidence.** `omnibase_infra` `scripts/ci/c28_consumer_flow_probe.py` reads consumer-flow counters from a running runtime; its exit code is the verdict, with "could not look" (exit 2) kept apart from "failed" (exit 1).
@@ -54,16 +54,16 @@ A developer adds a capability as a node, a `contract.yaml` and a handler, in the
 
 ## Example: replay proven without a cluster
 
-`node_delivery_replay_projection_compute` is a pure COMPUTE node. Its contract says it is "Directly-invoked only (no Kafka producer/consumer)" and that "Determinism is proven in-process/in-test — no live bus/DB/cluster dependency". The replay logic lives in one contracted node with no I/O, so its claim, that the same sequence always yields the same checksum and cursor, is proven by replay validation in a test, and the runtime calls the same node through its contract.
+`node_delivery_replay_projection_compute` is a pure COMPUTE node whose contract marks its lifecycle as experimental. Its contract says it is "Directly-invoked only (no Kafka producer/consumer)" and that "Determinism is proven in-process/in-test — no live bus/DB/cluster dependency". The replay logic lives in one contracted node with no I/O, so its claim, that the same sequence always yields the same checksum and cursor, is proven by replay validation in a test, and the runtime calls the same node through its contract.
 
 ## What breaking it looks like
 
-A new script dropped into `scripts/` is refused by the canonical-file-shape check. A node handler that imports an HTTP client or reads `os.environ` is flagged by the purity validator. A second handler writing an existing table fails the ownership validator. A contract in a schema the runtime cannot parse is the case `handler_routing_schema.py` exists for: it parsed to zero handlers while the topic was still consumed, so the topic looked handled and no handler ran.
+A new script dropped into `scripts/` is refused by the canonical-file-shape check. A node handler that imports an HTTP client or reads `os.environ` is flagged by the purity validator. A second node declaring ownership of an existing table fails the ownership validator. A contract in a schema the runtime cannot parse is the case `handler_routing_schema.py` exists for: it parsed to zero handlers while the topic was still consumed, so the topic looked handled and no handler ran.
 
 ## Where the code does otherwise
 
-- The canonical-file-shape baseline in `omnibase_infra` lists 1,879 code files outside the canonical locations, including tools named on these doctrine pages, such as `src/omnibase_infra/runtime/freshness_monitor.py`, `scripts/validation/check_migration_class.py` and `scripts/ci/c28_consumer_flow_probe.py`. The ratchet stops growth; it does not move them.
-- The purity validator honours a per-line suppression, `# node-purity-ok: <reason>`.
+- The canonical-file-shape baseline in `omnibase_infra` still lists many code files outside the canonical locations, including tools named on these doctrine pages, such as `src/omnibase_infra/runtime/freshness_monitor.py`, `scripts/validation/check_migration_class.py` and `scripts/ci/c28_consumer_flow_probe.py`. The ratchet stops growth; it does not move them.
+- The purity validator honours a per-line suppression, `# node-purity-ok: <reason>`. In `omnimarket` the `node-purity` hook covers compute and reducer nodes only, and an explicit list of older handler files is excluded from it.
 
 ## Related
 

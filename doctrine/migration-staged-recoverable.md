@@ -39,11 +39,11 @@ A developer writing a schema change splits it into an additive step that the run
 
 ## What breaking it looks like
 
-A destructive statement in a migration declared `expand-only` fails the class checker before commit and again in CI. An edit to an applied node migration fails the append-only check. An edit to either script of a recorded down-migration voids the record, and the checker fails CI until the run is repeated. Deleting an old code path without a comparison has no mechanical check; it is caught, if at all, in review against this page.
+A destructive statement in a migration declared `expand-only` fails the class checker before commit and again in CI. An edit to an applied node migration fails the append-only check. An edit to either script of a recorded down-migration voids the record, and the checker fails CI until the run is repeated.
 
 ## Where the code does otherwise
 
-The migration registry declares 298 migrations `forward-only` and 250 `expand-only`, uses no `contract` entries, and records two down-migration runs. Most non-additive schema changes are therefore rollback barriers, and recovery from them is a forward repair. That is allowed by the principle ("rollback or forward-repair plan"), but it means rollback is the exception, not the default.
+Many migrations in the registry are declared `forward-only`, which makes each a rollback barrier, and only a few have a recorded down-migration run. The `contract` class is defined but no migration is declared with it. Recovery from most non-additive schema changes is therefore a forward repair, not a rollback.
 
 ## Related records
 
