@@ -14,7 +14,7 @@ summary: "Explains the three tiers of node base classes in omnibase_core: ModelS
 
 # Node Class Hierarchy
 
-`omnibase_core` ships a set of Python base classes for nodes: an abstract root, one class per archetype, and four "service" wrappers that add mixins. The classes below are still in the source, so you need to recognise them when you read code. For new work, put the logic in a handler class with `handle(self, request: ModelX) -> ModelY`, and declare the node in `contract.yaml`; the [handler authoring guide](../guides/handler-authoring-guide.md) walks through it.
+`omnibase_core` ships a set of Python base classes for nodes: an abstract root, one class per archetype, and four "service" wrappers that add mixins. This page describes those classes and the one rule that governs any node class: **a node is a thin declarative shell**. Its behaviour is declared in `contract.yaml`, its logic lives in a handler class with `handle(self, request: ModelX) -> ModelY`, and a node class, where a repository uses one, holds no logic of its own. Some existing nodes do not yet follow this; each of those exceptions is held by a ratchet, a check that lets the number of exceptions fall and never rise.
 
 ## The classes
 
@@ -27,12 +27,12 @@ NodeCoreBase                                  (abstract root)
 ```
 
 1. **`NodeCoreBase`** (`omnibase_core.infrastructure.node_core_base`) is an abstract base class.
-2. **The four archetype classes** sit on it, one per archetype. `NodeEffect` runs the operations, retry policies and circuit breakers of an effect subcontract (`ModelEffectSubcontract`); `NodeReducer` runs the state machine of an FSM subcontract; `NodeOrchestrator` runs a workflow definition.
+2. **The four archetype classes** sit on it, one per archetype. The effect, reducer and orchestrator classes describe themselves as building nodes "entirely from YAML contracts without custom Python code". `NodeEffect` runs the operations, retry policies and circuit breakers of an effect subcontract (`ModelEffectSubcontract`); `NodeReducer` runs the state machine of an FSM subcontract; `NodeOrchestrator` runs a workflow definition. `NodeCompute` is a "pure computation node for deterministic operations".
 3. **The four `ModelService*` wrappers** combine an archetype class with a service mixin and a fixed set of feature mixins. They are importable from `omnibase_core.nodes.node_service_<archetype>` or together from `omnibase_core.infrastructure.infra_bases`.
 
 ## How you meet them in code
 
-- **A node class that is a thin shell over the handler.** Some `omnimarket` nodes add a `node.py` whose class only points at the contract:
+- **A node class that points at the contract.** Some `omnimarket` nodes add a `node.py` whose class only names its contract:
 
   ```python
   class NodeAgentMessageEffect(HandlerAgentMessage):
@@ -42,17 +42,17 @@ NodeCoreBase                                  (abstract root)
   ```
 
   (`src/omnimarket/nodes/node_agent_message_effect/node.py`)
+- **A class that extends an archetype class and adds nothing.** `omnibase_infra` asks for this form: its contributor guide says all behaviour is defined in `contract.yaml` and "`node.py` contains ONLY the class definition extending base - no custom logic".
 - **The scaffold's stub.** `onex new node` writes a node file `node_<name>_<archetype>.py` holding a plain class with no base class and one method that raises `NotImplementedError`.
+
+## Guidance for new work
+
+Start from `onex new node`. It writes a contract, a handler and its models, and a node stub that uses none of these base classes. Put the logic in the handler, declare the behaviour in the contract, and keep any node class free of logic. The [handler authoring guide](../guides/handler-authoring-guide.md) walks through it.
 
 ## Where it lives
 
 - The archetype classes: `omnibase_core`, modules `omnibase_core.nodes.node_compute`, `omnibase_core.nodes.node_effect`, `omnibase_core.nodes.node_reducer` and `omnibase_core.nodes.node_orchestrator`.
-- The abstract root: `omnibase_core`, module `omnibase_core.infrastructure.node_core_base`.
-
-## Current limits
-
-- In `omnibase_core`, `NodeCoreBase` is not exported from `omnibase_core.nodes`; import it from its own module.
-- In `omnibase_core`, `NodeReducer`'s output model, `ModelReducerOutput`, still carries an `intents` tuple, while the handler-level rule is that a reducer produces projections only.
+- The abstract root: `omnibase_core`, module `omnibase_core.infrastructure.node_core_base`. It is not exported from `omnibase_core.nodes`; import it from its own module.
 
 ## Related
 

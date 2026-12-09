@@ -12,18 +12,20 @@ refs: []
 
 # Node Archetypes Reference
 
-Every ONEX node is one of four archetypes: EFFECT, COMPUTE, REDUCER or ORCHESTRATOR. The archetype says what kind of work the node does and what it is allowed to produce. This page is the lookup table: the names each archetype goes by in a contract, the files a node is made of, the contract the scaffold writes and the form of topic names. For the reasoning behind the model, read the [four-node architecture](../architecture/onex-four-node-architecture.md); for writing a handler, the [handler authoring guide](../guides/handler-authoring-guide.md).
+Every ONEX node is one of four archetypes: EFFECT, COMPUTE, REDUCER or ORCHESTRATOR. The archetype says what kind of work the node does and what it is allowed to produce. This page is the lookup table: what each archetype may produce, the names each archetype goes by in a contract, the files a node is made of, the contract the scaffold writes and the form of topic names. For the reasoning behind the model, read the [four-node architecture](../architecture/onex-four-node-architecture.md); for writing a handler, the [handler authoring guide](../guides/handler-authoring-guide.md).
 
 ## Quick reference
 
-| Archetype | What it is for | Contract `node_type` | `descriptor.node_archetype` | Scaffold `purity` / `idempotent` |
-|---|---|---|---|---|
-| EFFECT | External I/O: network, storage, queues, files | `EFFECT_GENERIC` | `effect` | `impure` / `false` |
-| COMPUTE | Pure, deterministic transformation | `COMPUTE_GENERIC` | `compute` | `pure` / `true` |
-| REDUCER | Folding events into state | `REDUCER_GENERIC` | `reducer` | `pure` / `true` |
-| ORCHESTRATOR | Coordinating a multi-step workflow | `ORCHESTRATOR_GENERIC` | `orchestrator` | `impure` / `false` |
+| Archetype | What it is for | `ModelHandlerOutput` allows | Contract `node_type` | `descriptor.node_archetype` | Scaffold `purity` / `idempotent` |
+|---|---|---|---|---|---|
+| EFFECT | External I/O: network, storage, queues, files | Events | `EFFECT_GENERIC` | `effect` | `impure` / `false` |
+| COMPUTE | Pure, deterministic transformation | A typed result | `COMPUTE_GENERIC` | `compute` | `pure` / `true` |
+| REDUCER | Folding events into state | Projections | `REDUCER_GENERIC` | `reducer` | `pure` / `true` |
+| ORCHESTRATOR | Coordinating a multi-step workflow | Events and intents | `ORCHESTRATOR_GENERIC` | `orchestrator` | `impure` / `false` |
 
-Values in the last three columns are what `onex new node --type <archetype>` writes (`omnibase_core`, `src/omnibase_core/cli/cli_new.py`).
+Values in the last three columns are what `onex new node --type <archetype>` writes (`omnibase_core`, `src/omnibase_core/cli/cli_new.py`). The "`ModelHandlerOutput` allows" column is what that model's validator enforces each time one is built (`omnibase_core`, `src/omnibase_core/models/dispatch/model_handler_output.py`): EFFECT and ORCHESTRATOR may emit events; only ORCHESTRATOR may emit intents; only REDUCER may emit projections; only COMPUTE returns a result. A handler that returns its own typed model is classified by the bus runtime instead: a REDUCER's becomes projections (unless the contract declares it under `published_events`), and any other node's is published as an event.
+
+COMPUTE and REDUCER are pure: no I/O, and the same input gives the same output. Side effects belong in EFFECT nodes, and an ORCHESTRATOR coordinates the nodes that do the work rather than holding business logic. Some existing code does not yet follow these rules.
 
 ## The files of a node
 
@@ -38,9 +40,11 @@ models/model_<name>_output.py
 ```
 
 - `contract.yaml` declares the node: archetype, versions, models, handler binding, topics.
-- `handlers/handler_<name>.py` holds the handler class `Handler<Name>` with `handle(self, request: Model<Name>Input) -> Model<Name>Output`.
+- `handlers/handler_<name>.py` holds the handler class `Handler<Name>` with `handle(self, request: Model<Name>Input) -> Model<Name>Output`. The node's logic lives here.
 - `models/` holds one Pydantic model per file, with `extra="forbid"`.
 - `node_<name>_<archetype>.py` is a stub class with one method named for the archetype: `compute`, `apply_effect`, `reduce_state` or `orchestrate`.
+
+The contract declares the node's behaviour, including its topics, rather than code hard-coding it; the handler holds the logic; and the node itself is a thin shell with no business logic. Some existing nodes do not yet follow these rules; each of those exceptions is held by a ratchet, a check that lets the number of exceptions fall and never rise.
 
 ## The contract
 
@@ -100,6 +104,8 @@ onex.{kind}.{producer}.{event-name}.v{n}
 
 where `kind` is one of `cmd`, `evt`, `dlq`, `intent`, `snapshot` (`omnibase_core`, `src/omnibase_core/utils/util_topic_suffix.py`). For example, `omnimarket`'s ADR draft node subscribes to `onex.cmd.omnimarket.adr-draft-generation-start.v1` and publishes `onex.evt.omnimarket.adr-draft-generation-completed.v1`. Topics carry no environment prefix; `omnibase_infra` states that "Environment prefixes (dev., prod., etc.) must NOT appear on the wire" (`src/omnibase_infra/topics/__init__.py`).
 
+Topics are declared in the contract; node code does not name them.
+
 ## Real examples
 
 In `omnimarket` (`src/omnimarket/nodes/`):
@@ -115,10 +121,6 @@ In `omnimarket` (`src/omnimarket/nodes/`):
 
 - The scaffold and its contract template: `omnibase_core`, `src/omnibase_core/cli/cli_new.py`.
 - The topic-name format: `omnibase_core`, `src/omnibase_core/utils/util_topic_suffix.py`.
-
-## Current limits
-
-- In `omnibase_core`, the older base class `NodeReducer` returns `ModelReducerOutput`, which still carries an `intents` tuple, while the handler-level rule is that a reducer produces projections only.
 
 ## Related
 

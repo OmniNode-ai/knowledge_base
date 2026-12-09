@@ -23,15 +23,23 @@ ONEX has four node types, called archetypes: **EFFECT**, **COMPUTE**, **REDUCER*
 
 ## The same shape for all four
 
-A handler is tested by constructing a request and calling `handle`; no broker is involved.
+Whatever its type, a node follows the same design:
+
+- its **contract** (`contract.yaml`) declares it: its type, its handler and its topics. Behaviour is declared there, not hard-coded;
+- the **node** itself is a thin shell and holds no business logic;
+- a **handler** class holds the logic, with the entry point `handle(self, request: ModelX) -> ModelY`: one typed request model in, one typed response model out.
+
+The handler never sees the event envelope. The runtime receives a message from the bus, validates it into the request model and calls the handler with it. So a handler is tested by constructing a request and calling `handle`; no broker is involved.
+
+Some existing code does not yet follow these rules. Where it departs from the contract or node rule, each exception is held by a ratchet, a check that lets the number of exceptions fall and never rise.
 
 ## Create a node of a given type
-
-The [handler authoring guide](handler-authoring-guide.md) shows how to install the `onex` command and fill in the files it writes.
 
 ```bash
 onex new node my-thing --type effect        # or compute, reducer, orchestrator
 ```
+
+The scaffold writes the contract, a node stub, the handler and its request and response models. The [handler authoring guide](handler-authoring-guide.md) shows how to install the `onex` command and fill in the files it writes.
 
 The node type appears in the contract twice. For an effect node the scaffold writes:
 
@@ -43,9 +51,22 @@ descriptor:
   idempotent: false
 ```
 
+## What each type may produce
+
+| Type | Purpose | `ModelHandlerOutput` allows |
+|---|---|---|
+| EFFECT | Talk to the outside world | Events |
+| COMPUTE | Transform data, with no I/O | A typed result |
+| REDUCER | Fold events into state | Projections |
+| ORCHESTRATOR | Coordinate several steps | Events and intents |
+
+An **event** is a fact published on the bus. An **intent** is a typed request that some side effect should happen, to be carried out elsewhere. A **projection** is a read model: state kept so that it can be read.
+
+`ModelHandlerOutput` in `omnibase_core` enforces the table each time one is built. It rejects, for example, a reducer output that carries intents, with a `ModelOnexError` whose message begins `REDUCER cannot emit intents[] (pure fold - projections[] only).` When a handler simply returns its typed response model, the runtime in `omnibase_infra` classifies it by the contract's `node_type`: for a reducer the return becomes projections (unless the contract lists that model under `published_events`), and for any other node, a compute node included, it is published as an event.
+
 ## EFFECT: talk to the outside world
 
-Use an effect node for anything that reads or writes outside the process: a database, an HTTP API, a file, a message queue.
+Use an effect node for anything that reads or writes outside the process: a database, an HTTP API, a file, a message queue. Side effects belong here and nowhere else.
 
 The handler may be `async` when it awaits I/O. From `omnimarket` (`src/omnimarket/nodes/node_agent_message_effect/handlers/handler_agent_message.py`):
 
@@ -74,7 +95,7 @@ Its tests call `HandlerADRGeneration().handle(request)` directly. Tutorial: [COM
 
 ## REDUCER: fold events into state
 
-Use a reducer to keep state: take the current state and one event, return the new state.
+Use a reducer to keep state: take the current state and one event, return the new state. Reducers are pure: they fold state from events and never perform I/O.
 
 When the states and transitions form a state machine, declare the machine in the contract under `state_machine` (an FSM subcontract, `ModelFSMSubcontract`, with `states`, `initial_state`, `transitions` and more) rather than in Python. From `omnimarket` (`src/omnimarket/nodes/node_andon_stop_reducer/handlers/handler_andon_stop.py`):
 
@@ -87,7 +108,7 @@ Tutorial: [REDUCER Node Tutorial](onex-node-building-05-reducer-node-tutorial.md
 
 ## ORCHESTRATOR: coordinate steps
 
-Use an orchestrator when one request needs several steps in order or in parallel. A workflow can be declared in the contract under `workflow_coordination.workflow_definition`, with an `execution_graph` of steps and `coordination_rules`.
+Use an orchestrator when one request needs several steps in order or in parallel. Its job is to coordinate, not to hold business logic; the work is done by the nodes it triggers. A workflow can be declared in the contract under `workflow_coordination.workflow_definition`, with an `execution_graph` of steps and `coordination_rules`.
 
 From `omnimarket` (`src/omnimarket/nodes/node_adr_canary_orchestrator/handlers/handler_canary_orchestrator.py`):
 
@@ -96,6 +117,8 @@ From `omnimarket` (`src/omnimarket/nodes/node_adr_canary_orchestrator/handlers/h
 ```
 
 Tutorial: [ORCHESTRATOR Node Tutorial](onex-node-building-06-orchestrator-node-tutorial.md).
+
+Some existing code does not yet follow the purity and coordination rules above.
 
 ## Choosing a type
 
@@ -112,8 +135,13 @@ It transforms input into output ────────────────
 
 | Question | EFFECT | COMPUTE | REDUCER | ORCHESTRATOR |
 |---|---|---|---|---|
+| Same input, same output? | Not necessarily | Yes | Yes | Not necessarily |
 | Produces projections? | No | No | Yes | No |
 | Scaffold `purity` | `impure` | `pure` | `pure` | `impure` |
+
+## How the types work together
+
+Nodes are connected through topics, not direct calls: one node publishes to a topic its contract declares, and another node's contract subscribes to it. Because the wiring is in the contracts, each node can be built and tested on its own. The [patterns catalog](onex-node-building-07-patterns-catalog.md) shows more combinations.
 
 To build one next, go to the [COMPUTE Node Tutorial](onex-node-building-03-compute-node-tutorial.md).
 
