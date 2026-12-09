@@ -9,12 +9,12 @@ refs: []
 
 <!-- Migrated from omniclaude:docs/research/2026-06-12-updated-tool-output-shape-probe.md on 2026-09-01 -->
 
-> Dated as a point-in-time probe, but the Verdicts table and Phase 3 Emission Contract below are cited as the live mechanism authority by `plugins/onex/hooks/lib/skill_output_suppressor.py`, `plugins/onex/hooks/lib/post_tool_use_secret_redact_guard.py`, `scripts/post_tool_use_auto_checkpoint.sh`, and `tests/hooks/test_hooks_baseline_omn_13244.py`.
+> Dated as a point-in-time probe, but the Verdicts table and Phase 3 Emission Contract below are cited as the live mechanism authority by `plugins/onex/hooks/lib/skill_output_suppressor.py`, `plugins/onex/hooks/lib/post_tool_use_secret_redact_guard.py`, `plugins/onex/hooks/scripts/post_tool_use_auto_checkpoint.sh`, and `tests/hooks/test_hooks_baseline_omn_13244.py`.
 
 # PostToolUse `updatedToolOutput` Shape Probe — Empirical Resolution of F4
 
 **Date:** 2026-06-12
-**Plan:** `omni_home/docs/plans/2026-06-12-skill-output-suppression-plan.md` (Phase 0, items 1, 5, 6)
+**Plan:** the skill-output-suppression plan in the internal docs (Phase 0, items 1, 5, 6)
 **CLI version:** Claude Code `2.1.175` (`claude --version`, 2026-06-12)
 **Probe host:** macOS (darwin 24.3.0), live installed CLI, headless `claude -p` sessions
 **Probe location:** scratch project in a throwaway worktree with throwaway `.claude/settings.json` hooks — NOT the omniclaude plugin
@@ -31,9 +31,10 @@ refs: []
 
 **Design consequence:** Layer C (suppressor rewrite, Phase 3) uses PostToolUse
 `hookSpecificOutput.updatedToolOutput` with the **object form**. The PreToolUse
-`updatedInput` tee-rewrite fallback is NOT needed. The suppressor must remain
-the only `updatedToolOutput` emitter on the Bash matcher, and must be registered
-such that no later hook in the same matcher list can overwrite its replacement.
+`updatedInput` tee-rewrite fallback is NOT needed. Two hooks emit the
+field today: the secret-redaction guard (registered on the Bash matcher) and the output
+suppressor (on disk, not registered). Because the last registered hook wins (Probe 3), a
+new emitter must be registered with that order in mind.
 
 ## Probe Method
 
@@ -147,10 +148,11 @@ In both runs the hook listed LAST in the settings array won — the rule is
 positional (last-writer-wins), not name- or content-based. No merge behavior was
 observed.
 
-**Consequence (plan Phase 0 item 6):** the suppressor stays the ONLY
-`updatedToolOutput` emitter on the Bash matcher. If another Bash PostToolUse hook
-ever emits the field after the suppressor in registration order, it silently
-overwrites the suppression. Phase 3 should add a registration-order check (or a
+**Consequence (plan Phase 0 item 6):** two hooks emit `updatedToolOutput` today: the
+secret-redaction guard, which is registered on the Bash matcher, and the output
+suppressor, which is on disk but not registered. If another Bash PostToolUse hook
+ever emits the field after an earlier emitter in registration order, it silently
+overwrites that emitter's replacement. Phase 3 should add a registration-order check (or a
 single-emitter grep gate) to the validator scope.
 
 ## Probe 4 — Hook environment: `ONEX_STATE_DIR` yes, `ONEX_ARTIFACT_STORE_ROOT` no
@@ -162,7 +164,7 @@ string-form run (`evidence/hook_env_string.txt`):
   `~/.claude/settings.json` (verified present there), inherited by the CLI process
   and passed to hook subprocesses.
 - `ONEX_ARTIFACT_STORE_ROOT` — **absent**. It is set nowhere today: not in the
-  settings `env` block, not in `~/.omnibase/.env`, not in the interactive session
+  settings `env` block, not in a local environment file, not in the interactive session
   environment (all three checked 2026-06-12).
 
 **Verdict:** hook processes inherit the Claude process environment (including the
@@ -171,7 +173,7 @@ must be explicitly provided before any Phase 1 `ArtifactStore` call from hook co
 Per the plan (Phase 0 item 5), the hook wrapper scripts must inject it from the
 plugin settings path (same mechanism as `onex-paths.sh`), deriving
 `ONEX_ARTIFACT_STORE_ROOT=$OMNI_HOME/.onex_state/artifacts` (or sourcing
-`~/.omnibase/.env` once the variable is added there). The Phase 1 fail-fast
+a local environment file once the variable is added there). The Phase 1 fail-fast
 `KeyError` must never fire from inside a hook due to a missing wrapper export.
 
 Hook input capture (full `tool_response` shape delivered to PostToolUse, from
@@ -240,7 +242,7 @@ failing against a newer installed CLI.
 | Artifact | Location |
 |----------|----------|
 | Scratch project + hook scripts + raw captures | `$OMNI_HOME/omni_worktrees/probe-scratch/` (throwaway; key excerpts inlined above) |
-| String-form session transcript | `~/.claude/projects/-Users-...-probe-scratch/b00e4a65-c876-4768-baa6-1c6da9def8a9.jsonl` |
+| String-form session transcript | `<Claude Code project transcript directory>/probe-scratch/b00e4a65-c876-4768-baa6-1c6da9def8a9.jsonl` |
 | Object-form session transcript | `.../73a7636d-0d67-419c-9c03-d626aefb4c47.jsonl` |
 | Ordering run A / B transcripts | `.../6f6ee8ca-8582-42b9-8571-484c7a6ed4d2.jsonl` / `.../9b1d3ee7-fdd1-44f5-8d20-a38e4fb1769d.jsonl` |
 | stderr-merge session transcript | `.../8435bbb5-df20-40e4-ac8b-6d40fc3ca6f8.jsonl` |

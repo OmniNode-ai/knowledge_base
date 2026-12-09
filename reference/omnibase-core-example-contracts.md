@@ -14,13 +14,13 @@ refs: []
 
 # Example Contracts
 
-This directory contains example contract files demonstrating the ONEX contract formats.
+The `examples/contracts/` directory of the omnibase_core repository contains example contract files demonstrating the ONEX contract formats.
 
 ## DB Repository Contracts
 
-`db_repository_example.yaml` demonstrates the v1 DB repository contract format:
+`db_repository_example.yaml`, in the `examples/contracts/` directory of the omnibase_core repository, demonstrates the v1 DB repository contract format:
 
-- **Named parameters** (`:param`) - the only supported style in v1
+- **Named parameters** (`:param`) - used in the example; positional parameters (`$N` with `param_order`) are also supported, but the two styles cannot be mixed in one operation
 - **Read operations** - SELECT queries with ORDER BY for determinism
 - **Write operations** - INSERT, UPDATE, DELETE with WHERE clauses
 - **Model aliasing** - short names mapping to fully qualified imports
@@ -28,13 +28,15 @@ This directory contains example contract files demonstrating the ONEX contract f
 
 ### Validation Rules
 
-DB repository contracts are validated by 5 validators:
+The composite validator runs five validators on a DB repository contract:
 
 1. **Structural** - Valid identifiers, single statements
 2. **SQL Safety** - Mode/verb matching, no DDL, WHERE requirements
 3. **Table Access** - Only declared tables allowed
 4. **Deterministic** - ORDER BY for many=true and LIMIT/OFFSET
 5. **Parameters** - Named params match declarations
+
+Two further validators, `validate_db_ownership` and `validate_db_projection`, are not part of the composite and are called separately.
 
 ### Usage
 
@@ -88,6 +90,8 @@ for validator in [
 ```
 
 ## Other Contract Examples
+
+These files are in the `examples/contracts/` directory of the omnibase_core repository.
 
 | File | Description |
 |------|-------------|
@@ -153,16 +157,18 @@ db_repository:
 | `number` | Decimal number | `ge`, `le` |
 | `boolean` | True/false | None |
 
+`param_type` accepts `auto`, `string`, `number`, `integer`, `float`, `boolean`, `object`, `array`, `uuid`, and `enum`; the table lists the types used in the example. A parameter can also set `nullable` and `pattern`. The `returns` block also accepts `fields`, `strict`, and `allow_select_star`, and an operation can set a `safety_policy` (`allow_delete_without_where`, `allow_update_without_where`, `allow_multi_statement`).
+
 ### Validation Errors
 
 Common validation errors and fixes:
 
 | Error | Cause | Fix |
 |-------|-------|-----|
-| `Missing ORDER BY` | `many: true` without ORDER BY | Add ORDER BY clause |
-| `Table not allowed` | Query uses undeclared table | Add table to `tables` list |
-| `Mode mismatch` | SELECT in write mode | Change mode to `read` |
-| `Parameter undefined` | `:param` not in params | Add parameter definition |
-| `DDL not allowed` | CREATE/DROP/ALTER in SQL | Remove DDL statements |
+| `returns.many=True requires ORDER BY clause` | `many: true` without ORDER BY | Add ORDER BY clause |
+| `Table '...' is not in allowed tables list` | Query uses undeclared table | Add table to `tables` list |
+| `read mode requires SELECT statement` / `write mode requires INSERT, UPDATE, or DELETE statement` | SQL verb does not match `mode` | Change `mode` to match the SQL |
+| `Undefined parameters in SQL` | `:param` not in params | Add parameter definition |
+| `Forbidden DDL keyword` | CREATE/DROP/ALTER in SQL | Remove DDL statements |
 
-> **Note**: Table matching is case-insensitive, so `Table not allowed` errors are not caused by case differences. `tables: ["Users"]` will match `users`, `USERS`, or `Users` in SQL queries. However, quoted identifiers like `FROM "Users"` are compared case-sensitively and must match the declared table name exactly.
+> **Note**: Table matching is case-insensitive, so `is not in allowed tables list` errors are not caused by case differences. `tables: ["Users"]` will match `users`, `USERS`, or `Users` in SQL queries. However, quoted identifiers like `FROM "Users"` are compared case-sensitively and must match the declared table name exactly.

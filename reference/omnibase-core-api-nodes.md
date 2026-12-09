@@ -14,11 +14,9 @@ refs: []
 
 # Nodes API Reference - omnibase_core
 
-**Status**: ✅ Complete
-
 ## Overview
 
-This document provides comprehensive API reference for all node classes in omnibase_core. The ONEX framework provides four core node types: COMPUTE, EFFECT, REDUCER, and ORCHESTRATOR.
+This document is the API reference for the four base node classes and the service wrappers in omnibase_core. The `nodes/` package also contains concrete ONEX nodes (validation checks, gatherers, orchestrators) that are built on these classes and are not documented here. The ONEX framework provides four core node types: COMPUTE, EFFECT, REDUCER, and ORCHESTRATOR.
 
 ## Core Node Classes
 
@@ -130,7 +128,7 @@ class MetricsReducerNode(NodeReducer):
 #### Key Methods
 
 - `__init__(container: ModelONEXContainer)` - Initialize with dependency injection container
-- `async process(input_data: ModelReducerInput[T_Input]) -> ModelReducerOutput[T_Output]` - Process input using FSM-driven state transitions
+- `async process(input_data: ModelReducerInput[T_Input], projection_intents: tuple[ModelProjectionIntent, ...] = ()) -> ModelReducerOutput[T_Output]` - Process input using FSM-driven state transitions
 - `get_current_state() -> str | None` - Get current FSM state name, or `None` if FSM not initialized
 - `get_state_history() -> list[str]` - Get FSM state transition history in chronological order
 - `is_complete() -> bool` - Check if FSM has reached a terminal state
@@ -252,20 +250,27 @@ service = ModelServiceOrchestrator(container)
 
 **Purpose**: Abstract base class providing common infrastructure for all nodes.
 
-```
+```python
+from typing import Any
+
 from omnibase_core.infrastructure.node_core_base import NodeCoreBase
 
 class MyCustomNode(NodeCoreBase):
     def __init__(self, container: ModelONEXContainer):
         super().__init__(container)
+
+    async def process(self, input_data: Any) -> Any:
+        ...
 ```
 
 #### Key Methods
 
 - `__init__(container: ModelONEXContainer)` - Initialize with container
-- `load_contracts()` - Load node contracts
-- `emit_event(event: ModelEventEnvelope)` - Emit events
-- `handle_error(error: Exception)` - Error handling
+- `async initialize()` / `async cleanup()` - Node lifecycle
+- `async get_performance_metrics() -> dict[str, float]` - Get node performance metrics
+- `async get_introspection_data()` - Get node introspection data
+- `get_node_id()`, `get_node_type()`, `get_version()`, `get_state()` - Node identity and state accessors
+- abstract `async process(input_data)` - Node-specific processing, implemented by each node type
 
 ## Common Patterns
 
@@ -298,7 +303,7 @@ from typing import Any
 from uuid import UUID
 
 from omnibase_core.models.dispatch.model_handler_output import ModelHandlerOutput
-from omnibase_core.models.errors.model_onex_error import ModelOnexError
+from omnibase_core.errors.model_onex_error import ModelOnexError
 from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
 
 
@@ -338,7 +343,7 @@ from typing import Any
 from uuid import UUID
 
 from omnibase_core.models.dispatch.model_handler_output import ModelHandlerOutput
-from omnibase_core.models.errors.model_onex_error import ModelOnexError
+from omnibase_core.errors.model_onex_error import ModelOnexError
 from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
 
 
@@ -376,7 +381,7 @@ Create a fresh node instance for each request or thread. Do not use `threading.l
 # CORRECT: Per-request instance
 async def handle_request(container: ModelONEXContainer, input_data: dict[str, Any]):
     node = MyComputeNode(container)  # Fresh instance per request
-    return await node.process(input_data)
+    return await node.process(ModelComputeInput(data=input_data))
 ```
 
 ```python

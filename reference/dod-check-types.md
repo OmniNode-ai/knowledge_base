@@ -19,7 +19,7 @@ check will do. Two different gates execute the checks you write:
 | Runner | Where it runs | What it is |
 |---|---|---|
 | **Hosted** — `Contract Compliance Check` | every PR, in CI | `onex_change_control.scripts.contract_compliance_check` |
-| **Local** — `node_dod_verify` | the local Done gate / autoclose evidence sweep | the product repo's local `EvidenceCollector` |
+| **Local** — `node_dod_verify` | the local Done gate / autoclose evidence sweep | omnimarket's local `EvidenceCollector` |
 
 Both read the same contract bytes. **For check types both runners execute, this
 page states one shared behaviour** — that is the single-semantic-for-`test_passes` rule, and it is
@@ -42,6 +42,7 @@ surfaces until the local runner implements them.
 | `endpoint` | a URL or path | curls / stats it | — |
 | `behavior_proven` | prose attestation | non-executable WARN | non-executable |
 | `semantic_grading` | a receipt path | receipt-gate surface | receipt-gate surface |
+| `released` | one or more `<owner>/<repo>@<merge-sha>` citations | not covered by this table | fails unless each cited merge is contained in a release tag and the package index serves that version |
 
 ### `test_passes` is an executed alias of `command`
 
@@ -140,8 +141,7 @@ unbounded-producer rule handed out as *the* sanctioned fix — it is still a
 pipe into an early-exit `grep -q` consumer, and it was measured reproducing
 this exact 141 on a real merged evidence item (10/10 plain-`bash -c` runs
 exit 0, 10/10 `bash -o pipefail -c` runs exit 141). Use the here-string form
-for any new check_value; a corpus-wide sweep of existing instances is
-tracked internally.
+for any new check_value.
 
 ---
 

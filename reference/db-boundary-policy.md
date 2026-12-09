@@ -11,7 +11,7 @@ refs: []
 
 > **Source**: onex_change_control `docs/policy/db-boundary-policy.md`. Migrated to the
 > knowledge base 2026-08-25 — the Service Ownership table below was reconciled against the
-> live repos (see the migration note before that table).
+> live repos.
 
 **Enforcement tool**: `check-db-boundary` (entry point in `onex_change_control`)
 **Exception registry**: `onex_change_control/registry/db-boundary-exceptions.yaml`
@@ -26,16 +26,11 @@ Cross-service data access MUST go through the owning service's API or event bus.
 
 ## Service Ownership
 
-> **2026-08-25 migration correction.** The source table omitted `omnimarket`. Verified live:
-> `omnimarket/src/omnimarket/config/settings.py` reads both `omnibase_infra_db_url` and
-> `omnidash_analytics_db_url` directly by design (its own docstring: "omnimarket uses two
-> databases (`omnibase_infra` and `omnidash_analytics`)"), i.e. it is a documented cross-service
-> reader of two other services' databases, not an owner of its own. This is exactly the pattern
-> §"Exception Process" below requires a registered exception for, and `omnimarket` does not
-> appear as an entry in `registry/db-boundary-exceptions.yaml` as of this migration. Added the
-> row below with that access pattern stated plainly; flagging the missing exception-registry
-> entry rather than resolving it here — this is a policy/registry reconciliation call for the
-> repo owner, not a documentation correction this migration can settle unilaterally.
+> Cross-service readers need an entry in the exception registry; `omnimarket` is one. It reads
+> both `omnibase_infra_db_url` and `omnidash_analytics_db_url` directly (its settings module
+> says it uses two databases, `omnibase_infra` and `omnidash_analytics`) and also owns a
+> database of its own. As of 2026-08-25 it did not appear as an entry in
+> `registry/db-boundary-exceptions.yaml`.
 
 | Service | Database | Approved Direct Access |
 |---------|----------|----------------------|
@@ -43,8 +38,9 @@ Cross-service data access MUST go through the owning service's API or event bus.
 | `omniintelligence` | `omniintelligence` schema | Yes -- owns the DB |
 | `omnimemory` | `omnimemory` schema | Yes -- owns the DB |
 | `omnidash` | `omnidash_analytics` (read model) | Yes -- owns the read model |
-| `omnimarket` | None (reads `omnibase_infra` + `omnidash_analytics` directly) | **Unregistered** -- reads two other services' DB URLs by design; not present in the exception registry as of 2026-08-25 |
-| `omniclaude` | None (stateless plugin) | N/A |
+| `omnimarket` | Its own database (node-level migrations), plus direct reads of the `omnibase_infra` and `omnidash_analytics` URLs | **Unregistered** -- reads two other services' DB URLs by design; not present in the exception registry as of 2026-08-25 |
+| `omniclaude` | Its own database (session and hook-event tables) | Yes -- owns the DB |
+| `omniweb` | Its own database (waitlist, admin events) | Yes -- owns the DB |
 | `omnibase_core` | None (pure models/contracts) | N/A |
 | `omnibase_spi` | None (interface definitions) | N/A |
 | `onex_change_control` | None (governance tooling) | N/A |

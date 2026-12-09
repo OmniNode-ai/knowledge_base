@@ -18,7 +18,7 @@ refs: []
 
 This document describes the public API surface of `omnibase_core`, the foundational library for the ONEX Four-Node Architecture. All APIs use Python 3.12+ syntax with PEP 604 type unions (`X | None` instead of `Optional[X]`).
 
-This is not a backwards-compatible library. Interfaces change without deprecation periods. Breaking changes are always acceptable per the repo invariants.
+Internal module paths and node base-class internals can change without a deprecation period; the stable external surface is the `onex` command set, the `onex.nodes` entry-point group, the generated scaffold layout and contract validation.
 
 ---
 
@@ -88,7 +88,7 @@ When no infrastructure protocols are injected, the node operates in **pure mode*
 ### NodeEffect
 
 ```python
-class NodeEffect(NodeCoreBase, MixinEffectExecution, MixinHandlerRouting):
+class NodeEffect(NodeCoreBase, MixinEffectExecution, MixinHandlerRouting, MixinNodeDispatch):
     """Contract-driven effect node for external I/O operations."""
 
     effect_subcontract: ModelEffectSubcontract | None
@@ -134,7 +134,9 @@ class NodeReducer[T_Input, T_Output] (NodeCoreBase, MixinFSMExecution):
     def __init__(self, container: ModelONEXContainer) -> None: ...
 
     async def process(
-        self, input_data: ModelReducerInput[T_Input]
+        self,
+        input_data: ModelReducerInput[T_Input],
+        projection_intents: tuple[ModelProjectionIntent, ...] = (),
     ) -> ModelReducerOutput[T_Output]: ...
 
     async def validate_contract(self) -> list[str]: ...
@@ -177,7 +179,7 @@ class NodeReducer[T_Input, T_Output] (NodeCoreBase, MixinFSMExecution):
 ### NodeOrchestrator
 
 ```python
-class NodeOrchestrator(NodeCoreBase, MixinWorkflowExecution, MixinHandlerRouting):
+class NodeOrchestrator(NodeCoreBase, MixinWorkflowExecution, MixinHandlerRouting, MixinNodeDispatch):
     """Workflow-driven orchestrator node for coordination."""
 
     workflow_definition: ModelWorkflowDefinition | None
@@ -268,10 +270,10 @@ All input/output models are exported from `omnibase_core.nodes`.
 `ModelHandlerOutput[T]` is the canonical return type for all message handlers in the ONEX dispatch engine. It enforces node-kind-specific output constraints at the Pydantic model level.
 
 ```python
-class ModelHandlerOutputT:
+class ModelHandlerOutput(BaseModel, Generic[T]):
     """Unified handler output model with semantic node-kind constraints."""
 
-    model_config = ConfigDict(frozen=True)  # Immutable after creation
+    model_config = ConfigDict(frozen=True, extra="forbid", from_attributes=True)
 
     # Factory methods enforce output constraints:
     @classmethod
@@ -279,37 +281,65 @@ class ModelHandlerOutputT:
         cls,
         input_envelope_id: UUID,
         correlation_id: UUID,
-        handler_id: str,
+        handler_id: str = "",
+        dispatch_id: UUID | None = None,
         events: tuple[...] = (),
         intents: tuple[...] = (),
-    ) -> ModelHandlerOutput[T]: ...
+        metrics: dict[str, float] | None = None,
+        logs: tuple[str, ...] = (),
+        processing_time_ms: float = 0.0,
+    ) -> ModelHandlerOutput[None]: ...
 
     @classmethod
     def for_reducer(
         cls,
         input_envelope_id: UUID,
         correlation_id: UUID,
-        handler_id: str,
+        handler_id: str = "",
+        dispatch_id: UUID | None = None,
         projections: tuple[...] = (),
-    ) -> ModelHandlerOutput[T]: ...
+        metrics: dict[str, float] | None = None,
+        logs: tuple[str, ...] = (),
+        processing_time_ms: float = 0.0,
+    ) -> ModelHandlerOutput[None]: ...
 
     @classmethod
     def for_effect(
         cls,
         input_envelope_id: UUID,
         correlation_id: UUID,
-        handler_id: str,
+        handler_id: str = "",
+        dispatch_id: UUID | None = None,
         events: tuple[...] = (),
-    ) -> ModelHandlerOutput[T]: ...
+        metrics: dict[str, float] | None = None,
+        logs: tuple[str, ...] = (),
+        processing_time_ms: float = 0.0,
+    ) -> ModelHandlerOutput[None]: ...
 
     @classmethod
     def for_compute(
         cls,
         input_envelope_id: UUID,
         correlation_id: UUID,
-        handler_id: str,
-        result: T,  # Required for COMPUTE
+        handler_id: str = "",
+        dispatch_id: UUID | None = None,
+        result: T | None = None,  # Required for COMPUTE
+        metrics: dict[str, float] | None = None,
+        logs: tuple[str, ...] = (),
+        processing_time_ms: float = 0.0,
     ) -> ModelHandlerOutput[T]: ...
+
+    @classmethod
+    def for_void_compute(
+        cls,
+        input_envelope_id: UUID,
+        correlation_id: UUID,
+        handler_id: str = "",
+        dispatch_id: UUID | None = None,
+        metrics: dict[str, float] | None = None,
+        logs: tuple[str, ...] = (),
+        processing_time_ms: float = 0.0,
+    ) -> ModelHandlerOutput[None]: ...  # COMPUTE with no result
 ```
 
 **Output constraint enforcement** (enforced at construction via Pydantic validators):
@@ -335,28 +365,7 @@ class ModelHandlerOutputT:
 
 Abstract base for all ONEX contract models. Uses `BaseModel` + `ABC`.
 
-```python
-class ModelContractBase(BaseModel, ABC):
-    INTERFACE_VERSION: ClassVar[ModelSemVer] = ModelSemVer(major=1, minor=0, patch=0)
-
-    name: str
-    contract_version: ModelSemVer
-    node_version: ModelSemVer | None = None
-    description: str = ""
-    node_type: EnumNodeType
-    labels: list[str] = Field(default_factory=list)
-    dependencies: list[ModelDependency] = Field(default_factory=list)
-    execution_profile: ModelExecutionProfile | None = None
-    performance_requirements: ModelPerformanceRequirements | None = None
-    lifecycle_config: ModelLifecycleConfig | None = None
-    validation_rules: ModelValidationRules | None = None
-    protocol_dependencies: list[ModelProtocolDependency] = Field(default_factory=list)
-
-    # Infrastructure extensions
-    handler_routing: ModelHandlerRoutingSubcontract | None = None
-    yaml_consumed_events: list[str | ModelConsumedEventEntry] = Field(default_factory=list)
-    yaml_published_events: list[str | ModelPublishedEventEntry] = Field(default_factory=list)
-```
+Key fields: `name`, `contract_version`, `node_version`, `description`, `node_type`, `input_model`, `output_model`, `performance`, `lifecycle`, `dependencies`, `protocol_dependencies`, `validation_rules`, `execution`, `handler_routing`, `yaml_consumed_events`, `yaml_published_events`, `tags`. See `src/omnibase_core/models/contracts/model_contract_base.py` for the full list.
 
 ### Node-Specific Contract Models
 
@@ -369,10 +378,10 @@ class ModelContractBase(BaseModel, ABC):
 
 Each extends `ModelContractBase` with node-type-specific subcontracts:
 
-- `ModelContractCompute` adds `algorithm: ModelAlgorithmConfig`, `input_state`, and algorithm configuration
-- `ModelContractEffect` adds `effect_operations: ModelEffectSubcontract`
-- `ModelContractReducer` adds `state_transitions: ModelFSMSubcontract`, `aggregation`, `state_management`, `caching`, `event_type`
-- `ModelContractOrchestrator` adds `workflow_coordination: ModelWorkflowCoordinationSubcontract`, `consumed_events`, `published_events`
+- `ModelContractCompute` adds `algorithm: ModelAlgorithmConfig | None`, `input_state`, and algorithm configuration
+- `ModelContractEffect` adds `io_operations: list[ModelIOOperationConfig]`, `transaction_management`, `retry_policies`, `external_services`, `routing`
+- `ModelContractReducer` adds `state_machine: ModelFSMSubcontract` (the legacy name `state_transitions` is accepted as an alias), `aggregation`, `state_management`, `caching`, `event_type`
+- `ModelContractOrchestrator` adds `workflow_coordination: ModelWorkflowConfig`, `action_emission`, `conditional_branching`, `event_registry`, `consumed_events`, `published_events`
 
 ### Key Subcontract Models
 
@@ -484,7 +493,7 @@ All protocols use `typing.Protocol` with `@runtime_checkable` for duck typing su
 
 | Protocol | Purpose |
 |----------|---------|
-| `ProtocolHandler` | Runtime handler interface |
+| `ProtocolHandlerContext` | Handler execution context |
 | `ProtocolHandlerRegistry` | Handler lookup and registration |
 | `ProtocolMessageHandler` | Message processing handler |
 | `ProtocolHandlerContract` | Handler behavior contract |
@@ -529,19 +538,20 @@ All protocols use `typing.Protocol` with `@runtime_checkable` for duck typing su
 
 **File**: `src/omnibase_core/enums/`
 
-The enums package contains 100+ enum definitions. Key enums for the public API:
+The enums package contains several hundred enum definitions. Key enums for the public API:
 
 ### Node Architecture Enums
 
 | Enum | File | Values |
 |------|------|--------|
-| `EnumNodeType` | `enum_architecture.py` | `COMPUTE`, `EFFECT`, `REDUCER`, `ORCHESTRATOR` |
-| `EnumExecutionMode` | `enum_orchestrator_types.py` | `SEQUENTIAL`, `PARALLEL`, `BATCH` |
+| `EnumNodeType` | `enum_node_type.py` | `COMPUTE_GENERIC`, `EFFECT_GENERIC`, `REDUCER_GENERIC`, `ORCHESTRATOR_GENERIC`, plus further specific types |
+| `EnumNodeKind` | `enum_node_kind.py` | `COMPUTE`, `EFFECT`, `REDUCER`, `ORCHESTRATOR`, `RUNTIME_HOST` |
+| `EnumExecutionMode` | `enum_orchestrator_types.py` | `SEQUENTIAL`, `PARALLEL`, `CONDITIONAL`, `BATCH`, `STREAMING` |
 | `EnumActionType` | `enum_orchestrator_types.py` | Action type classifications |
 | `EnumBranchCondition` | `enum_orchestrator_types.py` | Workflow branching conditions |
-| `EnumReductionType` | `enum_reducer_types.py` | `AGGREGATE`, `BATCH`, `INCREMENTAL`, `WINDOWED` |
+| `EnumReductionType` | `enum_reducer_types.py` | `FOLD`, `ACCUMULATE`, `MERGE`, `AGGREGATE`, `NORMALIZE`, `DEDUPLICATE`, `SORT`, `FILTER`, `GROUP`, `TRANSFORM` |
 | `EnumConflictResolution` | `enum_reducer_types.py` | Conflict resolution strategies |
-| `EnumStreamingMode` | `enum_reducer_types.py` | Streaming mode for reducer |
+| `EnumStreamingMode` | `enum_reducer_types.py` | Streaming mode for reducer (`BATCH`, `INCREMENTAL`, `WINDOWED`, `REAL_TIME`) |
 | `EnumWorkflowStatus` | `enum_workflow_status.py` | Workflow execution status |
 
 ### Error and Status Enums
@@ -558,8 +568,8 @@ The enums package contains 100+ enum definitions. Key enums for the public API:
 
 | Enum | File | Purpose |
 |------|------|---------|
-| `EnumInjectionScope` | `enum_injection_scope.py` | `GLOBAL`, `TRANSIENT`, `SCOPED` |
-| `EnumServiceLifecycle` | `enum_service_lifecycle.py` | Service lifecycle states |
+| `EnumInjectionScope` | `enum_injection_scope.py` | `REQUEST`, `SESSION`, `THREAD`, `PROCESS`, `GLOBAL`, `CUSTOM` |
+| `EnumServiceLifecycle` | `enum_service_lifecycle.py` | Service lifecycle states (`SINGLETON`, `TRANSIENT`, `SCOPED`, `POOLED`, `LAZY`, `EAGER`) |
 | `EnumDependencyType` | `enum_dependency_type.py` | `PROTOCOL`, `SERVICE`, `MODULE`, `EXTERNAL`, `ENVIRONMENT` |
 
 ### Execution Enums (exported from `omnibase_core.nodes`)
@@ -584,9 +594,9 @@ from omnibase_core.nodes import (
 
 ### ModelOnexError
 
-**Import**: `from omnibase_core.models.errors.model_onex_error import ModelOnexError`
+**Import**: `from omnibase_core.errors.model_onex_error import ModelOnexError`
 
-**File**: `src/omnibase_core/models/errors/model_onex_error.py`
+**File**: `src/omnibase_core/errors/model_onex_error.py`
 
 Base exception for all ONEX errors. Combines standard Python exception behavior with structured error context.
 
@@ -607,7 +617,7 @@ class ModelOnexError(Exception):
 
 ```python
 from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
-from omnibase_core.models.errors.model_onex_error import ModelOnexError
+from omnibase_core.errors.model_onex_error import ModelOnexError
 
 raise ModelOnexError(
     message="Invalid computation type",

@@ -48,7 +48,7 @@ validator = ServiceContractValidator()
 
 contract_yaml = """
 name: DatabaseWriterEffect
-version:
+contract_version:
   major: 1
   minor: 0
   patch: 0
@@ -116,7 +116,7 @@ Main validator class for contract validation.
 
 #### Methods
 
-##### `validate_contract_yaml(contract_content: str, contract_type: Literal["effect", "compute", "reducer", "orchestrator"]) -> ModelContractValidationResult`
+##### `validate_contract_yaml(contract_content: str, contract_type: Literal["effect", "compute", "reducer", "orchestrator"] = "effect") -> ModelContractValidationResult`
 
 Validates a YAML contract against ONEX standards.
 
@@ -134,14 +134,16 @@ Validates Pydantic model code against a contract.
   - `contract_yaml`: YAML contract content as string
 - **Returns:** `ModelContractValidationResult` with compliance details
 
-##### `validate_contract_file(file_path: str | Path, contract_type: Literal["effect", "compute", "reducer", "orchestrator"]) -> ModelContractValidationResult`
+##### `validate_contract_file(file_path: str | Path, contract_type: Literal["effect", "compute", "reducer", "orchestrator"] = "effect", base_dir: Path | None = None) -> ModelContractValidationResult`
 
 Validates a YAML contract file.
 
 - **Parameters:**
   - `file_path`: Path to YAML contract file
   - `contract_type`: Type of contract to validate against
+  - `base_dir`: Optional base directory the file path must stay within
 - **Returns:** `ModelContractValidationResult` with validation details
+- **Raises:** `ModelOnexError` if the path is unsafe or the file is larger than the 10 MB YAML limit (model code passed to `validate_model_compliance` is limited to 5 MB)
 
 ### ModelContractValidationResult
 
@@ -155,7 +157,7 @@ Validation result model with scoring and feedback.
 - **`warnings: list[str]`** - Non-critical issues that should be addressed
 - **`suggestions: list[str]`** - Recommendations for improvement
 - **`contract_type: str | None`** - Type of contract validated
-- **`interface_version: str`** - INTERFACE_VERSION used for validation (1.0.0)
+- **`interface_version: ModelSemVer`** - INTERFACE_VERSION used for validation (1.0.0)
 
 ## Scoring System
 
@@ -175,20 +177,24 @@ The validator uses a weighted scoring system:
 - Each warning: -0.05
 - Minimum score: 0.0
 
+This formula applies to a contract that passes schema validation. If schema validation itself fails, each reported error costs 0.10, and an ONEX, value, or type error costs 0.20. `validate_model_compliance` scores differently: 0.15 per violation and 0.05 per warning, with larger penalties (0.20 to 0.30) when the expected models are missing from the code.
+
+A contract name without the node type suffix only produces a suggestion and costs nothing. An `input_model` or `output_model` that does not start with `Model` (for example a dotted module path) produces a warning and costs 0.05.
+
 ## Contract Types Supported
 
 ### Effect Contracts
 ```
 result = validator.validate_contract_yaml(yaml_content, "effect")
 ```
-- Requires: `io_operations` field
+- Validates: `io_operations` entries (each needs an `operation_type`) when present; the field itself is optional
 - Validates: Transaction management, retry policies, external services
 
 ### Compute Contracts
 ```
 result = validator.validate_contract_yaml(yaml_content, "compute")
 ```
-- Requires: `algorithm` field
+- Validates: the `algorithm` configuration when present (it must define at least one algorithm factor); the field itself is optional
 - Validates: Algorithm configuration, parallel processing
 
 ### Reducer Contracts
@@ -244,7 +250,7 @@ The validator provides three levels of feedback:
 
 ## Examples
 
-See `/examples/contract_validator_usage.py` for comprehensive examples including:
+See `examples/contract_validator_usage.py` in the omnibase_core repository for comprehensive examples including:
 - Basic YAML validation
 - Model compliance checking
 - File validation
@@ -313,8 +319,8 @@ uv run pytest tests/unit/validation/test_contract_validator.py -v
 ## Support
 
 For issues or questions:
-1. Check examples in `/examples/contract_validator_usage.py`
-2. Review test cases in `/tests/unit/validation/test_contract_validator.py`
+1. Check examples in `examples/contract_validator_usage.py` in the omnibase_core repository
+2. Review test cases in `tests/unit/validation/test_contract_validator.py` in the omnibase_core repository
 3. Consult ONEX architecture documentation
 
 ---

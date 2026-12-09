@@ -15,7 +15,7 @@ refs: []
 
 # NodeEffect Contract Examples
 
-This directory contains comprehensive example YAML contracts for NodeEffect operations in the ONEX framework. These examples demonstrate how to define external I/O operations declaratively using the v1.1.0 contract schema.
+The `examples/contracts/effect/` directory of the omnibase_core repository contains comprehensive example YAML contracts for NodeEffect operations in the ONEX framework. These examples demonstrate how to define external I/O operations declaratively; the shipped examples use `contract_version` 1.1.0.
 
 ## Overview
 
@@ -29,6 +29,8 @@ NodeEffect is the ONEX node type responsible for **external interactions** (I/O 
 All examples follow the **contract-driven pattern**, where the YAML contract defines the complete operation logic, eliminating boilerplate code from node implementations.
 
 ## Examples
+
+> **Note**: In the current v1.0 implementation, per-operation `retry_policy` and `circuit_breaker` settings are detected but not applied, and `response_handling.extract_fields` is parsed but not applied automatically. Only the subcontract-level defaults (`default_retry_policy` and `default_circuit_breaker`) take effect.
 
 ### 1. HTTP API Calls (`http_api_call.yaml`)
 
@@ -246,28 +248,29 @@ io_config:
 
 **Key Features**:
 ```yaml
-# Circuit breaker configuration matching ModelEffectCircuitBreaker schema
-circuit_breaker:
-  enabled: true
-  failure_threshold: 5
-  success_threshold: 2
-  timeout_ms: 30000
-  half_open_requests: 2
+effect_operations:
+  # Subcontract-level circuit breaker matching ModelEffectCircuitBreaker schema
+  default_circuit_breaker:
+    enabled: true
+    failure_threshold: 5
+    success_threshold: 2
+    timeout_ms: 30000
+    half_open_requests: 2
 
-# Retry policy matching ModelEffectRetryPolicy schema
-retry_policy:
-  max_retries: 4
-  backoff_strategy: exponential
-  base_delay_ms: 1000
-  max_delay_ms: 10000
-  jitter_factor: 0.1
+  # Subcontract-level retry policy matching ModelEffectRetryPolicy schema
+  default_retry_policy:
+    max_retries: 4
+    backoff_strategy: exponential
+    base_delay_ms: 1000
+    max_delay_ms: 10000
+    jitter_factor: 0.1
 
-# Observability configuration matching ModelEffectObservability schema
-observability:
-  log_request: true
-  log_response: true
-  emit_metrics: true
-  trace_propagation: true
+  # Observability configuration matching ModelEffectObservability schema
+  observability:
+    log_request: true
+    log_response: true
+    emit_metrics: true
+    trace_propagation: true
 ```
 
 ---
@@ -355,7 +358,11 @@ body_template: |
   }
 
 # In Python code:
+from omnibase_core.enums import EnumEffectType
+from omnibase_core.models.effect import ModelEffectInput
+
 input_data = ModelEffectInput(
+    effect_type=EnumEffectType.API_CALL,
     operation_data={
         "user_id": "usr_12345",
         "email": "john@example.com",  # sanitization-ok: illustrative example value, not a real address
@@ -386,21 +393,29 @@ class NodeUserApiEffect(NodeEffect):
 
 ### 3. Initialize with Container
 
+`NodeEffect` takes only the container; the contract is attached as an effect subcontract built from the `effect_operations` block of the YAML.
+
 ```python
 from omnibase_core.models.container.model_onex_container import ModelONEXContainer
+from omnibase_core.models.contracts.subcontracts.model_effect_subcontract import (
+    ModelEffectSubcontract,
+)
 
 container = ModelONEXContainer()
-node = NodeUserApiEffect(container, contract=contract_data)
+node = NodeUserApiEffect(container)
+node.effect_subcontract = ModelEffectSubcontract(**contract_data["effect_operations"])
 ```
 
 ### 4. Execute Operations
 
 ```python
 import os
-from omnibase_core.models import ModelEffectInput
+from omnibase_core.enums import EnumEffectType
+from omnibase_core.models.effect import ModelEffectInput
 
 # NOTE: Load sensitive values from environment, never hardcode tokens
 input_data = ModelEffectInput(
+    effect_type=EnumEffectType.API_CALL,
     operation_data={
         "email": "john.smith@example.com",  # sanitization-ok: illustrative example value, not a real address
         "display_name": "John Smith",
@@ -409,7 +424,7 @@ input_data = ModelEffectInput(
 )
 
 result = await node.process(input_data)
-print(result.result_data["operations"]["create_user"]["extracted_fields"]["user_id"])
+print(result.result)
 ```
 
 ## Handler Types
@@ -542,7 +557,6 @@ response_handling:
   extract_fields:
     user_id: "$.id"          # Not "$.id.user_id"
     email: "$.email"
-  store_full_response: false  # Save memory
 ```
 
 ### 7. Secure Sensitive Data
@@ -563,14 +577,15 @@ boolean fields. Set both to `false` when handling sensitive data.
 Enable transactions for DB operations that must be atomic (ModelEffectTransactionConfig):
 
 ```yaml
-transaction_config:
-  enabled: true
-  isolation_level: READ_COMMITTED  # or REPEATABLE_READ, SERIALIZABLE, READ_UNCOMMITTED
-  rollback_on_error: true
-  timeout_ms: 30000
+effect_operations:
+  transaction:
+    enabled: true
+    isolation_level: read_committed  # or repeatable_read, serializable, read_uncommitted
+    rollback_on_error: true
+    timeout_ms: 30000
 ```
 
-**Note**: Transaction configuration only applies to DB handler type.
+**Note**: Transaction configuration only applies to DB handler type, and is set at the subcontract level; per-operation transaction configuration is not supported.
 
 ### 9. Validate Responses
 
@@ -583,7 +598,7 @@ response_handling:
     user_id: "$.id"
     email: "$.email"
   fail_on_empty: true           # Fail if response is empty/null
-  extraction_engine: jsonpath   # or jq, xpath
+  extraction_engine: jsonpath   # or dotpath
 ```
 
 ### 10. Add Correlation IDs
@@ -602,8 +617,12 @@ headers:
 
 ```python
 import pytest
+from omnibase_core.enums import EnumEffectType, EnumTransactionState
 from omnibase_core.nodes import NodeEffect
-from omnibase_core.models import ModelEffectInput
+from omnibase_core.models.contracts.subcontracts.model_effect_subcontract import (
+    ModelEffectSubcontract,
+)
+from omnibase_core.models.effect import ModelEffectInput
 
 @pytest.mark.asyncio
 async def test_http_api_call_contract(container):
@@ -611,10 +630,12 @@ async def test_http_api_call_contract(container):
     contract = load_yaml("examples/contracts/effect/http_api_call.yaml")
 
     # Create node
-    node = NodeUserApiEffect(container, contract=contract)
+    node = NodeUserApiEffect(container)
+    node.effect_subcontract = ModelEffectSubcontract(**contract["effect_operations"])
 
     # Test input
     input_data = ModelEffectInput(
+        effect_type=EnumEffectType.API_CALL,
         operation_data={
             "email": "test@example.com",  # sanitization-ok: illustrative example value, not a real address
             "display_name": "Test User"
@@ -623,7 +644,7 @@ async def test_http_api_call_contract(container):
 
     # Execute and verify
     result = await node.process(input_data)
-    assert result.result_data["operations"]["create_user"]["success"]
+    assert result.transaction_state == EnumTransactionState.COMMITTED
 ```
 
 ### Integration Testing
@@ -632,13 +653,14 @@ async def test_http_api_call_contract(container):
 @pytest.mark.integration
 async def test_resilient_payment_flow(container):
     contract = load_yaml("examples/contracts/effect/resilient_effect.yaml")
-    node = NodePaymentEffect(container, contract=contract)
+    node = NodePaymentEffect(container)
+    node.effect_subcontract = ModelEffectSubcontract(**contract["effect_operations"])
 
     # Test with real payment gateway (staging)
     result = await node.process(payment_input)
 
     # Verify all operations succeeded
-    assert all(op["success"] for op in result.result_data["operations"].values())
+    assert result.transaction_state == EnumTransactionState.COMMITTED
 ```
 
 ## Migration from Code-Based Effects
@@ -670,10 +692,10 @@ Just load the contract and execute!
 
 ## Further Reading
 
-- **NodeEffect Architecture**: `docs/architecture/ONEX_FOUR_NODE_ARCHITECTURE.md`
-- **Contract Schema**: `docs/reference/contracts/EFFECT_CONTRACT_SCHEMA.md`
-- **Building Effect Nodes**: `docs/guides/node-building/04_EFFECT_NODE_TUTORIAL.md`
-- **Resilience Patterns**: `docs/patterns/RESILIENCE_PATTERNS.md`
+- **NodeEffect Architecture**: [ONEX Four-Node Architecture](../architecture/onex-four-node-architecture.md)
+- **Contract Reference**: [Contract.yaml Reference](omnibase-core-contracts.md)
+- **Resilience Patterns**: [Circuit Breaker Pattern for External Dependencies](../architecture/onex-circuit-breaker-pattern.md)
+- **Timeouts**: [Effect Timeout Behavior](../architecture/onex-effect-timeout-behavior.md)
 
 ---
 
