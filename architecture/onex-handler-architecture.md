@@ -42,8 +42,8 @@ The `handle(self, request: ModelX) -> ModelY` shape is canonical, and new handle
      default_handler: ${handler_module}:${handler_class}
    ```
 
-2. **The bus runtime wires the handler.** The bus runtime in `omnibase_infra` wires handlers from contracts in `src/omnibase_infra/runtime/auto_wiring/handler_wiring.py`. It reads the request type from the `handle` annotation; a handler declared that way receives a validated payload model and may be sync or async.
-3. **The handler returns its own typed response model.** `ModelHandlerOutput` (`omnibase_core.models.dispatch.model_handler_output`) is the dispatch layer's output wrapper. A canonical handler returns its own typed response model and does not need it. The bus runtime turns the return value into a dispatch result.
+2. **The bus runtime wires the handler.** The bus runtime in `omnibase_infra` wires handlers from contracts in `src/omnibase_infra/runtime/auto_wiring/handler_wiring.py`.
+3. **The handler returns its own typed response model.** `ModelHandlerOutput` (`omnibase_core.models.dispatch.model_handler_output`) is the dispatch layer's output wrapper. A canonical handler returns its own typed response model. The bus runtime turns the return value into a dispatch result.
 
 ## How the shape is checked
 
@@ -51,7 +51,7 @@ The `handle(self, request: ModelX) -> ModelY` shape is canonical, and new handle
 
 ## Testing a handler
 
-Because the handler is only `handle(request) -> response`, a unit test constructs a request model and calls the method. No bus, broker or envelope is needed. The `omnimarket` compute node `node_adr_draft_generation_compute` keeps its tests beside the node, in `tests/test_handler_adr_generation.py`, and they call `HandlerADRGeneration().handle(...)` with a `ModelADRGenerationRequest`.
+A unit test constructs a request model and calls the method. No bus, broker or envelope is needed. The `omnimarket` compute node `node_adr_draft_generation_compute` keeps its tests beside the node, in `tests/test_handler_adr_generation.py`, and they call `HandlerADRGeneration().handle(...)` with a `ModelADRGenerationRequest`.
 
 ## Where it lives
 

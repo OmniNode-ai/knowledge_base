@@ -23,7 +23,7 @@ ONEX has four node types, called archetypes: **EFFECT**, **COMPUTE**, **REDUCER*
 
 ## The same shape for all four
 
-The runtime receives a message from the bus, validates it into the request model and calls `handle`. So a handler is tested by constructing a request and calling `handle`; no broker is involved.
+A handler is tested by constructing a request and calling `handle`; no broker is involved.
 
 ## Create a node of a given type
 
