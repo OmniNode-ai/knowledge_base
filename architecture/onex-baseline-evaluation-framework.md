@@ -65,8 +65,7 @@ Helpers in the same directory, `src/omnibase_infra/services/eval/`, cover the ot
 
 ## Current limits
 
-- omnibase_infra: the runner does not send the task's `prompt` to any agent or model; whatever work
-  a task needs must happen in its setup commands.
+- omnibase_infra: the runner does not send the task's `prompt` to any agent or model.
 - omnibase_infra: `eval_event_emitter.py` builds the event bytes; publishing them is the caller's
   job.
 - omnibase_infra: `MetricCollector` does not consume from Kafka itself; the caller hands it events.

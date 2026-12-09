@@ -93,9 +93,8 @@ Note the difference from a settings class, where an out-of-range value is an err
 
 ## `from_env()` with a prefix
 
-A configuration object that several services build, each with its own values, takes a prefix. The
-circuit breaker configuration in
-`src/omnibase_infra/models/resilience/model_circuit_breaker_config.py` is the main example:
+The circuit breaker configuration in
+`src/omnibase_infra/models/resilience/model_circuit_breaker_config.py`:
 
 ```python
 config = ModelCircuitBreakerConfig.from_env(
@@ -124,5 +123,4 @@ file once and caches the result.
 
 - omnibase_infra: an out-of-range value is handled differently by pattern: `parse_env_int` and
   `parse_env_float` log a warning and use the default, while a settings class fails validation.
-- omnibase_core: no environment variable overrides the packaged resilience defaults; a change is a
-  change to the file and a new release of `omnibase_core`.
+- omnibase_core: no environment variable overrides the packaged resilience defaults.

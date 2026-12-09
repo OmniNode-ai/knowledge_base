@@ -12,7 +12,7 @@ refs: []
 This page covers one feature of the omniclaude Claude Code plugin: optional agent routing by a
 local language model.
 
-This page is not about delegation, which sends whole tasks to a model the user chose. Delegation
+This page is not about delegation. Delegation
 routing is described in [Delegation dispatch](delegation-dispatch.md) and
 [Delegation routing contract](delegation-routing-contract.md). The wider agent routing pipeline is
 in [Agent routing architecture](agent-routing-architecture.md), and the local model servers
@@ -32,8 +32,7 @@ order and returns the first result:
 
 So LLM routing is a second path, not the first. A prompt routed by the ONEX nodes never reaches it.
 
-When LLM routing runs, `_route_via_llm()` takes these steps and returns `None` on any failure,
-which sends the prompt on to trigger matching:
+When LLM routing runs, `_route_via_llm()` takes these steps:
 
 1. Resolve the model endpoint from the routing contract (see below).
 2. Health check: `GET <base url>/health`, which must return a 2xx status.
