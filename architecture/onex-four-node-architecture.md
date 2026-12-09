@@ -43,7 +43,7 @@ The "may produce" column is enforced by `ModelHandlerOutput` (`omnibase_core`, `
 REDUCER cannot emit intents[] (pure fold - projections[] only).
 ```
 
-A handler that returns its own typed model instead is classified by the runtime; step 4 below says how.
+A handler of the canonical shape that returns its own typed model instead is classified by the runtime; step 4 below says how.
 
 The archetype also says how a node behaves:
 
@@ -58,7 +58,7 @@ Some existing code does not yet follow these rules.
 1. **The contract declares the topics** the node subscribes to and publishes on. Node code does not name topics. Topics carry no environment prefix; `omnibase_infra` states that "Environment prefixes (dev., prod., etc.) must NOT appear on the wire" (`src/omnibase_infra/topics/__init__.py`). The form of a topic name is in the [node archetypes reference](../reference/onex-node-archetypes.md#topic-names).
 2. **The runtime receives a message and picks the handler.** The handler is bound in the contract: the `handler` block names `module`, `class` and `input_model`, and the `handler_routing` block names a `default_handler` (`module:ClassName`) or a list of routing entries. Routing strategies are `operation_match`, `payload_type_match` and `topic_pattern` (`EnumHandlerRoutingStrategy`).
 3. **The runtime owns the envelope.** It validates the message payload into the handler's request model and calls the handler with that model. A handler of the canonical shape never sees the event envelope. The bus runtime in `omnibase_infra` calls `handle_async` when the handler class declares one, and `handle` otherwise.
-4. **The runtime classifies what the handler returns.** In `omnibase_infra`, `src/omnibase_infra/runtime/auto_wiring/handler_wiring.py` maps the return value onto the dispatch result:
+4. **The runtime classifies what a handler of the canonical shape returns.** In `omnibase_infra`, `src/omnibase_infra/runtime/auto_wiring/handler_wiring.py` maps the return value onto the dispatch result:
    - a returned `ModelHandlerOutput` is taken apart into its events, intents and projections, and its `result` (a `ModelIntent` becomes an intent, any other model an event);
    - for a node whose contract `node_type` begins with `REDUCER` (in any case) and that declares no `state_io` block, a returned typed model, or a sequence of them, becomes projections, unless the returned model is one the contract's `published_events` declares as an event;
    - for any other node, a COMPUTE node included, a returned typed model is published as an event, and a sequence of models fans out into several events.
