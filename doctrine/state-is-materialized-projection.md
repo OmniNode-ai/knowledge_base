@@ -56,7 +56,7 @@ The node registry follows the same rule. [ADR-0004](../adrs/ADR-0004-registry-ow
 
 ## What breaking it looks like
 
-A reducer or compute node that writes a file or opens a database client fails the node-purity check (see [Reducers Define State Progression](reducers-define-state-progression.md)). An exposure with no table behind it is refused with a `503` instead of serving an empty page. A column name that drifts from the migration fails the drift gate. State held inside an effect node or a service is outside those checks, so it is left to review against this page.
+A reducer or compute node that writes a file or opens a database client fails the node-purity check (see [Reducers Define State Progression](reducers-define-state-progression.md)). An exposure with no table behind it is refused with a `503` instead of serving an empty page. A column name that drifts from the migration fails the drift gate. None of those three checks looks at state held inside an effect node or a service.
 
 ## Where the code does otherwise
 
