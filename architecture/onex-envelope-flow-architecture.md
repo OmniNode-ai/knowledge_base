@@ -66,5 +66,5 @@ The runtime that does the envelope work lives in `omnibase_infra`, under `src/om
 ## Related
 
 - [Repository map and runtime concepts](repository-map-and-runtime-concepts.md): the handler shape, the bus and contracts in context
-- [Event-Driven Architecture](onex-event-driven-architecture.md): topics, archetype output rules, intents and failure handling
+- [Event-Driven Architecture](onex-event-driven-architecture.md): topics, intents and failure handling
 - [Event Envelope Canonical Field Names](../reference/event-envelope-field-names.md)
