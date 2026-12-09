@@ -15,6 +15,8 @@ refs: []
 
 All compute plugins implementing `ProtocolPluginCompute` MUST guarantee deterministic behavior. This document defines the specific requirements, testing procedures, and verification criteria for ensuring determinism in compute plugins.
 
+New compute logic belongs in a NodeCompute node (contract.yaml plus handler) in omnimarket. `PluginComputeBase` and `ProtocolPluginCompute` remain in omnibase_infra for plugin-style registration through `RegistryCompute`, with no bundled example plugins. A plugin's `execute` takes `ModelPluginInputData` and `ModelPluginContext` and returns `ModelPluginOutputData` (all in `omnibase_infra.plugins.models`); the test snippets below write `input_data` and `context` as plain dict literals for brevity, so build them with `ModelPluginInputData.model_validate({...})` and `ModelPluginContext.model_validate({...})` in a real test. Async plugins must be registered with `deterministic_async=True`; plugins are synchronous by default.
+
 ## Core Principle
 
 **Determinism Requirement**: Given the same `input_data` and `context`, a compute plugin MUST always produce the exact same output, regardless of:
@@ -302,24 +304,24 @@ def test_call_order_independence():
 | `os.getpid()` | Process ID varies | Pass process ID as input if needed |
 | `id(obj)` | Memory address varies | Use object content, not identity |
 | `set` iteration | Unordered, non-deterministic | Convert to sorted list before iteration |
-| `hash(obj)` | Hash randomization in Python 3.3+ | Use `hashlib` with explicit algorithm |
+| `hash(obj)` | Hash randomization of `str`, `bytes` and `datetime` values (Python 3.3+) | Use `hashlib` with explicit algorithm |
 
 ### ⚠️ Use With Caution
 
 | Operation | Caution Reason | How to Use Safely |
 |-----------|----------------|-------------------|
-| `dict` iteration | Ordered in Python 3.7+ but not guaranteed | Explicitly sort keys: `sorted(dict.keys())` |
+| `dict` iteration | Insertion-ordered since Python 3.7, so the order depends on how the dict was built | Explicitly sort keys: `sorted(dict.keys())` |
 | `float` arithmetic | Floating-point precision issues | Use `decimal.Decimal` for exact math |
-| `json.dumps()` | Key order not guaranteed in all versions | Use `sort_keys=True` parameter |
+| `json.dumps()` | Key order follows dict insertion order | Use `sort_keys=True` parameter |
 | `pathlib` operations | Platform-specific separators | Use `as_posix()` for cross-platform paths |
 | `str.lower()` / `str.upper()` | Locale-dependent in some cases | Use `str.casefold()` for locale-independent comparison |
 
 ## Comprehensive Test Suite
 
-All compute plugins MUST pass the comprehensive determinism test suite:
+The base-class contract is exercised by `tests/unit/plugins/test_plugin_compute_base.py` in omnibase_infra, and the no-I/O, no-time and no-unseeded-random rules by `tests/unit/plugins/test_onex_architecture_compliance.py`. There is no shared determinism suite to inherit: the patterns above are templates for a plugin author's own tests. A plugin's own suite is organised along these lines:
 
 ```python
-# tests/unit/plugins/test_plugin_compute_determinism.py
+# tests for your own plugin
 
 class TestRepeatabilityRequirement:
     """Test Requirement 1: Same input → Same output (100+ iterations)."""
@@ -403,7 +405,11 @@ Before deploying a compute plugin, verify:
 ## Example: Deterministic Plugin Implementation
 
 ```python
-from typing import Any
+from omnibase_infra.plugins.models import (
+    ModelPluginContext,
+    ModelPluginInputData,
+    ModelPluginOutputData,
+)
 from omnibase_infra.plugins.plugin_compute_base import PluginComputeBase
 
 class MyDeterministicPlugin(PluginComputeBase):
@@ -426,8 +432,8 @@ class MyDeterministicPlugin(PluginComputeBase):
         self.max_depth = max_depth  # Immutable configuration - set once
 
     def execute(
-        self, input_data: dict[str, Any], context: dict[str, Any]
-    ) -> dict[str, Any]:
+        self, input_data: ModelPluginInputData, context: ModelPluginContext
+    ) -> ModelPluginOutputData:
         """Execute deterministic computation.
 
         Args:
@@ -445,14 +451,14 @@ class MyDeterministicPlugin(PluginComputeBase):
         sum_values = sum(sorted_values)
 
         # Return deterministic output
-        return {
-            "sorted_values": sorted_values,
-            "sum": sum_values,
-            "count": len(sorted_values),
-            "correlation_id": context.get("correlation_id"),
-        }
+        return ModelPluginOutputData(
+            sorted_values=sorted_values,
+            sum=sum_values,
+            count=len(sorted_values),
+            correlation_id=context.correlation_id,
+        )
 
-    def validate_input(self, input_data: dict[str, Any]) -> None:
+    def validate_input(self, input_data: ModelPluginInputData) -> None:
         """Validate input data.
 
         Args:
@@ -478,4 +484,4 @@ Determinism is a **non-negotiable requirement** for all compute plugins. By foll
 4. **Maintainable**: No hidden state or side effects
 5. **Composable**: Plugins combine without coordination complexity
 
-All compute plugins MUST pass the comprehensive determinism test suite before deployment.
+A plugin must pass its own repeatability, identity, concurrency, call-order, input-immutability and state-independence tests before deployment.

@@ -36,11 +36,12 @@ namespaced shared Qdrant collection and its payload indexes. The operator
 command runs inside the existing effects runtime so it uses the lab's injected
 Postgres, Memgraph, Qdrant, and embedding clients without a service restart.
 
-The package remains internal to this lane. A later OmniMemory implementation
-must consume the checked-in canonical JSON and schema digest through its own
-DTOs; neither product package may import the other. Public export, production
-runtime activation, or an importer outside this lane triggers an
-ownership-relocation review.
+`code_projection` is imported by `node_retrieval_eval_compute` (for replay and
+Qdrant configuration) and by its own `context_serving` subpackage. It is not
+published as a separate package. A later OmniMemory implementation must still
+consume the checked-in canonical JSON and schema digest through its own DTOs;
+neither product package may import the other. Public export or production
+runtime activation triggers an ownership-relocation review.
 
 The two existing code-file-discovered runtime events remain unchanged. They are
 both still imported by different live paths, so event reconciliation belongs to
@@ -252,6 +253,21 @@ tenant/source/batch/document membership, model/vector identity, policy and
 provenance digests, content-addressed bytes, and the retained cursor manifest.
 All readback fails closed on missing, duplicate, stale, fabricated, or foreign
 records.
+
+### Context serving
+
+The `omniintelligence.code_projection.context_serving` subpackage serves
+tenant-authorized code search and bounded context packs through its own
+command:
+
+```text
+uv run python -m omniintelligence.code_projection.context_serving \
+  --request-file <request-file> \
+  --artifact-root <durable-artifact-root>
+```
+
+It requires `CODE_CONTEXT_AUTHORIZATION_FILE` and an independently trusted
+`CODE_CONTEXT_AUTHORIZATION_SHA256` pin for that file.
 
 ## Tenant-aware v2 dev-lab execution proof
 
