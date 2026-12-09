@@ -15,7 +15,7 @@ summary: "A catalog of handler-based patterns for building ONEX nodes, where eac
 
 # Patterns Catalog -- Common ONEX Node Patterns
 
-This catalog collects the patterns that come up again and again when building ONEX nodes, grouped by node kind. Each one is a contract, a handler and its models, in the shape `onex new node` scaffolds.
+This catalog collects the patterns that come up again and again when building ONEX nodes, grouped by node kind.
 
 The [COMPUTE Node Tutorial](onex-node-building-03-compute-node-tutorial.md) builds a complete node step by step; this page assumes you have read it. The [EFFECT](onex-node-building-04-effect-node-tutorial.md), [REDUCER](onex-node-building-05-reducer-node-tutorial.md) and [ORCHESTRATOR](onex-node-building-06-orchestrator-node-tutorial.md) pages explain the other three kinds.
 
@@ -366,7 +366,7 @@ class HandlerOrderState:
         return ModelOrderStateOutput(state=new_state, intents=[intent])
 ```
 
-The request model is `state: ModelOrderState` plus `trigger: Literal["payment_received", "shipped", "cancel"]`; the response is `state` plus `intents: list[ModelIntent]`. An intent's `payload` must be a typed payload from `omnibase_core.models.reducer.payloads`, never a `dict`.
+The request model is `state: ModelOrderState` plus `trigger: Literal["payment_received", "shipped", "cancel"]`; the response is `state` plus `intents: list[ModelIntent]`.
 
 ---
 

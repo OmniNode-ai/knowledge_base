@@ -97,7 +97,7 @@ Import `ModelOnexError` from `omnibase_core.errors.model_onex_error` and `EnumCo
 
 ### 3. Turning cancellation into an error
 
-Catching `asyncio.CancelledError` and re-raising it as `ModelOnexError` stops a cancelled task from stopping. Let cancellation propagate. `except Exception` does not catch it; an explicit `except asyncio.CancelledError` or a bare `except:` does.
+Let cancellation propagate. `except Exception` does not catch it; an explicit `except asyncio.CancelledError` or a bare `except:` does.
 
 ## Performance pitfalls
 
@@ -117,7 +117,7 @@ A cache or result list kept on a handler instance grows without bound and makes 
 
 ### Sharing node instances across threads
 
-The node base classes are not thread-safe. `NodeReducer` and `NodeOrchestrator` keep FSM and workflow state on the instance, and concurrent use corrupts it.
+`NodeReducer` and `NodeOrchestrator` keep FSM and workflow state on the instance, and concurrent use corrupts it.
 
 **Do instead**: one instance per thread or per request, or an external lock around a shared instance. Share data between threads through immutable snapshots, not live instances. See [Threading](onex-threading.md).
 

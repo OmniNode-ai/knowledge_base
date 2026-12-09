@@ -23,7 +23,7 @@ This page explains what an EFFECT node is and the handler shape it uses. The ste
 
 An EFFECT node is where I/O happens in an ONEX system: files, databases, HTTP calls, message brokers. COMPUTE and REDUCER nodes are pure; when they need something written or fetched, an EFFECT node does it. See [Canonical Execution Shapes](../architecture/onex-canonical-execution-shapes.md) for how the four node kinds hand work to each other.
 
-Like every node, an EFFECT node is a directory holding a `contract.yaml`, a `handlers/` package and a `models/` package. The contract names the handler class and the two models. The node class holds no logic.
+The node class holds no logic.
 
 The handler has the canonical shape used by every node kind:
 
@@ -35,7 +35,7 @@ class HandlerSomething:
 
 What makes it an EFFECT handler is that it does I/O, and that the contract says so (`descriptor.purity: impure`). Two rules follow from doing I/O:
 
-- **Dependencies come in through the constructor.** A location, a client or a store is a constructor argument, so a test passes its own and the runtime passes the real one.
+- **Dependencies come in through the constructor.** A location, a client or a store is a constructor argument, so a test passes its own.
 - **Failures are raised as `ModelOnexError`** with an `EnumCoreErrorCode`, with the original exception chained by `from`.
 
 The [Handler Authoring Guide](handler-authoring-guide.md) covers the handler shape in full. To create a project, scaffold a node, test it and run it, follow [Build Your First Node](omnibase-core-first-node.md).
