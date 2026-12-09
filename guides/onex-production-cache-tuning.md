@@ -33,6 +33,7 @@ This guide provides best practices for configuring `ModelComputeCacheConfig` to 
 Cache memory usage follows this approximate formula:
 ```
 Total Memory (MB) = (max_size × avg_entry_size_kb) / 1024
+```
 
 **Default Entry Size:** ~1KB per cached computation (varies by computation complexity)
 
@@ -82,6 +83,7 @@ container = await create_model_onex_container(
     enable_cache=True,
     compute_cache_config=medium_config
 )
+```
 
 ---
 
@@ -97,7 +99,7 @@ container = await create_model_onex_container(
 **Characteristics:**
 - Evicts items not accessed recently
 - Good balance between simplicity and effectiveness
-- Low overhead (~O(1) access time)
+- Constant-time `get` and `put`; once the cache is full, each insert scans all entries to pick a victim (true of every eviction policy)
 
 **When to Use:**
 - Default choice for most applications
@@ -109,6 +111,7 @@ config = ModelComputeCacheConfig(
     max_size=512,
     eviction_policy="lru"
 )
+```
 
 ### LFU (Least Frequently Used)
 
@@ -120,7 +123,7 @@ config = ModelComputeCacheConfig(
 **Characteristics:**
 - Evicts items accessed least frequently
 - Retains popular computations longer
-- Slightly higher overhead than LRU
+- Tracks an access count per entry instead of a last-access time; eviction cost is the same full scan as the other policies
 
 **When to Use:**
 - API endpoints with hot paths
@@ -132,6 +135,7 @@ config = ModelComputeCacheConfig(
     max_size=1024,
     eviction_policy="lfu"
 )
+```
 
 ### FIFO (First In, First Out)
 
@@ -142,7 +146,7 @@ config = ModelComputeCacheConfig(
 
 **Characteristics:**
 - Evicts oldest entries first
-- Lowest overhead (~O(1) operations)
+- No access tracking required; eviction still scans all entries to find the oldest, like the other policies
 - No access tracking required
 
 **When to Use:**
@@ -155,6 +159,7 @@ config = ModelComputeCacheConfig(
     max_size=256,
     eviction_policy="fifo"
 )
+```
 
 ---
 
@@ -167,7 +172,9 @@ config = ModelComputeCacheConfig(
 | **Fast computations** (< 10ms) | 300-900s (5-15 min) | Short TTL, quick to recompute |
 | **Medium computations** (10-100ms) | 1800-3600s (30-60 min) | Balance between freshness and performance |
 | **Expensive computations** (> 100ms) | 3600-7200s (1-2 hours) | Long TTL to amortize cost |
-| **Static/immutable data** | None (no expiration) | Data never changes |
+| **Static/immutable data** | Long TTL (for example 86400s) | Data never changes; expiry cannot be turned off through this config (see below) |
+
+NodeCompute applies the TTL in whole minutes (seconds divided by 60, rounded down), so a `ttl_seconds` under 60 expires entries immediately.
 
 ### TTL Best Practices
 
@@ -180,11 +187,13 @@ config = ModelComputeCacheConfig(
    config = ModelComputeCacheConfig(ttl_seconds=7200)  # 2 hours
    ```
 
-2. **Disable TTL for Immutable Computations:**
+2. **Use a Long TTL for Immutable Computations:**
    ```python
    # Mathematical constants, hash computations
-   config = ModelComputeCacheConfig(ttl_seconds=None)
+   config = ModelComputeCacheConfig(ttl_seconds=86400)  # 24 hours
    ```
+
+   `ttl_seconds=None` is accepted by `ModelComputeCacheConfig`, but it does not turn expiry off: NodeCompute still expires entries after its `cache_ttl_minutes` (30 minutes unless a config TTL or the `compute.cache_ttl_minutes` performance setting overrides it).
 
 3. **Use Short TTL During Deployment:**
    ```python
@@ -206,6 +215,7 @@ config = ModelComputeCacheConfig(enable_stats=True)
 
 # Ultra-low latency (disable stats)
 config = ModelComputeCacheConfig(enable_stats=False)
+```
 
 ### Key Metrics to Monitor
 
@@ -221,6 +231,7 @@ print(f"Hit Rate: {stats['hit_rate']}%")  # Target: > 70%
 print(f"Evictions: {stats['evictions']}")  # High evictions = undersized cache
 print(f"Expirations: {stats['expirations']}")  # High = TTL too short
 print(f"Total Requests: {stats['total_requests']}")
+```
 
 ### Performance Targets
 
@@ -244,6 +255,7 @@ def check_cache_health(node: NodeCompute) -> dict[str, bool]:
         ) <= 0.1,
         "memory_ok": stats["total_entries"] < (stats["max_size"] * 0.8)
     }
+```
 
 ---
 
@@ -255,7 +267,7 @@ def check_cache_health(node: NodeCompute) -> dict[str, bool]:
 - [ ] **Statistics Enabled** - For production monitoring (unless ultra-low latency required)
 - [ ] **Monitoring Alerts Set** - Hit rate, eviction rate, memory usage
 - [ ] **Load Testing Completed** - Cache behavior validated under production load
-- [ ] **Thread Safety Reviewed** - See docs/THREADING.md for multi-threaded deployments
+- [ ] **Thread Safety Reviewed** - See the [Threading Guide](onex-threading.md) for multi-threaded deployments
 
 ---
 
@@ -274,13 +286,14 @@ if stats.get("hit_rate", 0) < 50:
     # Increase cache size
     new_config = ModelComputeCacheConfig(
         max_size=node.computation_cache.max_size * 2,
-        ttl_seconds=node.computation_cache.ttl_seconds * 1.5
+        ttl_seconds=int(node.computation_cache.ttl.total_seconds() * 1.5)
     )
 
     # Recreate container with new config
     container = await create_model_onex_container(
         compute_cache_config=new_config
     )
+```
 
 ### A/B Testing Cache Configurations
 
@@ -301,6 +314,7 @@ for config in configs:
 
     # Benchmark and compare metrics
     # ... (implementation specific)
+```
 
 ### Multi-Tier Caching
 
@@ -316,6 +330,7 @@ compute_config = ModelComputeCacheConfig(
 
 # L2: External Redis cache (larger, distributed)
 # ... (implementation specific to deployment)
+```
 
 ---
 
@@ -367,7 +382,7 @@ See `model_compute_cache_config.py` for complete API documentation.
 
 ### Thread Safety
 
-See THREADING.md for multi-threaded deployment guidelines.
+See the [Threading Guide](onex-threading.md) for multi-threaded deployment guidelines.
 
 ### Related Documentation
 
