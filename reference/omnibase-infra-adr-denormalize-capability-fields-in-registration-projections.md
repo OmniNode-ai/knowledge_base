@@ -50,37 +50,37 @@ We denormalized five capability fields directly into the `registration_projectio
 ### 1. Schema Changes
 
 ```sql
-ALTER TABLE registration_projections ADD COLUMN contract_type VARCHAR(50);
-ALTER TABLE registration_projections ADD COLUMN contract_version VARCHAR(20);
-ALTER TABLE registration_projections ADD COLUMN intent_types TEXT[];
-ALTER TABLE registration_projections ADD COLUMN protocols TEXT[];
-ALTER TABLE registration_projections ADD COLUMN capability_tags TEXT[];
+ALTER TABLE registration_projections ADD COLUMN contract_type TEXT;
+ALTER TABLE registration_projections ADD COLUMN contract_version TEXT;
+ALTER TABLE registration_projections ADD COLUMN intent_types TEXT[] DEFAULT ARRAY[]::TEXT[];
+ALTER TABLE registration_projections ADD COLUMN protocols TEXT[] DEFAULT ARRAY[]::TEXT[];
+ALTER TABLE registration_projections ADD COLUMN capability_tags TEXT[] DEFAULT ARRAY[]::TEXT[];
 ```
 
 ### 2. Index Strategy
 
 | Column | Index Type | Rationale |
 |--------|------------|-----------|
-| `contract_type` | B-tree | Low cardinality enum (EFFECT, COMPUTE, REDUCER, ORCHESTRATOR) |
+| `contract_type` | B-tree (composite with `current_state`) | Low cardinality enum (EFFECT, COMPUTE, REDUCER, ORCHESTRATOR) |
 | `contract_version` | None | Typically used in combination with other filters |
 | `intent_types` | GIN | Array containment queries (`@>`, `&&`) |
 | `protocols` | GIN | Array containment queries (`@>`, `&&`) |
 | `capability_tags` | GIN | Array containment queries (`@>`, `&&`) |
 
 ```sql
-CREATE INDEX idx_registration_projections_contract_type
-    ON registration_projections(contract_type);
-CREATE INDEX idx_registration_projections_intent_types
+CREATE INDEX idx_registration_contract_type_state
+    ON registration_projections(contract_type, current_state);
+CREATE INDEX idx_registration_intent_types
     ON registration_projections USING GIN(intent_types);
-CREATE INDEX idx_registration_projections_protocols
+CREATE INDEX idx_registration_protocols
     ON registration_projections USING GIN(protocols);
-CREATE INDEX idx_registration_projections_capability_tags
+CREATE INDEX idx_registration_capability_tags
     ON registration_projections USING GIN(capability_tags);
 ```
 
 ### 3. Data Population
 
-Capability fields are populated by the `RegistryProjectionEffect` node when processing registration events:
+Capability fields are populated by the registration projector contract (`projectors/contracts/registration_projector.yaml`) when processing registration events:
 
 ```python
 async def _extract_capabilities(
@@ -227,14 +227,15 @@ ON registration_projections USING GIN(capabilities);
 ### Key Files
 
 - `docker/migrations/forward/003_capability_fields.sql`: Schema migration
-- `src/omnibase_infra/nodes/registry_projection_effect/node.py`: Capability extraction
-- `tests/integration/registry/test_capability_queries.py`: Query pattern tests
+- `src/omnibase_infra/projectors/contracts/registration_projector.yaml`: Capability columns and indexes
+- `src/omnibase_infra/projectors/projection_reader_registration.py`: Capability queries
+- `tests/integration/projectors/test_gin_index_usage.py` and `tests/integration/projectors/test_projection_reader_gin_indexes.py`: Index and query pattern tests
 
 ### Migration Strategy
 
 The migration is additive and non-breaking:
 
-1. Add nullable columns (no default required)
+1. Add columns (nullable scalar columns; array columns default to an empty array)
 2. Create indexes (CONCURRENTLY to avoid locks)
 3. Backfill existing rows from source events
 4. Future registrations populate columns automatically
@@ -255,7 +256,7 @@ Track capability query performance via:
 -- Check index usage
 SELECT indexrelname, idx_scan, idx_tup_read, idx_tup_fetch
 FROM pg_stat_user_indexes
-WHERE indexrelname LIKE 'idx_registration_projections_%';
+WHERE indexrelname LIKE 'idx_registration_%';
 ```
 
 ## References

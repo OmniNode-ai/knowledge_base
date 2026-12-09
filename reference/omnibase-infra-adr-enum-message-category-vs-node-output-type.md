@@ -18,7 +18,7 @@ refs: []
 
 ONEX uses two distinct enums that appear similar but serve fundamentally different purposes:
 
-1. **EnumMessageCategory** (`omnibase_infra.enums`)
+1. **EnumMessageCategory** (`omnibase_infra.enums`, re-exported from `omnibase_core.enums`)
    - Values: `EVENT`, `COMMAND`, `INTENT`
    - Purpose: Message routing via Kafka topics
 

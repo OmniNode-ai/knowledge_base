@@ -29,7 +29,7 @@ Manifest models enable programmatic validation, manipulation, and querying of YA
 **Location**: `src/omnibase_core/models/core/model_mixin_metadata.py`
 
 **Features**:
-- 11 nested Pydantic models for complete mixin metadata
+- Nested Pydantic models for complete mixin metadata
 - Version management with semantic versioning
 - Configuration schema validation
 - Code pattern definitions for generation
@@ -39,7 +39,7 @@ Manifest models enable programmatic validation, manipulation, and querying of YA
 **Usage Example**:
 ```python
 from pathlib import Path
-from omnibase_core.models.core.model_mixin_metadata import ModelMixinMetadataCollection
+from omnibase_core.models.core.model_mixin_metadata_collection import ModelMixinMetadataCollection
 
 # Load all mixin metadata
 # NOTE: from_yaml() is the canonical API for loading YAML manifests
@@ -49,12 +49,14 @@ collection = ModelMixinMetadataCollection.from_yaml(
 )
 
 # Get specific mixin
-retry_mixin = collection.get_mixin("retry")
+# get_mixin accepts the YAML key ("mixin_retry") or the class name ("MixinRetry")
+# and returns None when nothing matches
+retry_mixin = collection.get_mixin("mixin_retry")
 print(f"Version: {retry_mixin.version}")
 print(f"Category: {retry_mixin.category}")
 
 # Check compatibility
-mixins_to_use = ["retry", "circuit_breaker", "caching"]
+mixins_to_use = ["mixin_retry", "mixin_circuit_breaker", "mixin_caching"]
 is_compatible, conflicts = collection.validate_compatibility(mixins_to_use)
 
 # Get all mixins by category
@@ -63,29 +65,26 @@ flow_control_mixins = collection.get_mixins_by_category("flow_control")
 
 **Model Structure**:
 
-The `ModelMixinMetadata` system comprises 11 nested models:
+The mixin metadata system is made of these models:
 
 1. **ModelMixinMetadata**: Root model for a single mixin
 2. **ModelMixinMetadataCollection**: Container for all mixins with query capabilities
-3. **ModelMixinConfig**: Configuration schema for mixin instances
-4. **ModelMixinDependency**: Dependency declarations between mixins
-5. **ModelMixinCompatibility**: Compatibility rules and conflict detection
-6. **ModelMixinCodePattern**: Code generation patterns and templates
-7. **ModelMixinPerformance**: Performance characteristics and benchmarks
-8. **ModelMixinExample**: Usage examples and documentation
-9. **ModelMixinVersion**: Version tracking with semantic versioning
-10. **ModelMixinCategory**: Categorization and taxonomy
-11. **ModelMixinMetrics**: Runtime metrics and monitoring data
+3. **ModelMixinCodePatterns**: Code generation patterns and templates
+4. **ModelMixinConfigField**: Configuration field definitions
+5. **ModelMixinPerformance**: Performance characteristics
+6. **ModelMixinPreset**: Preset configurations
+7. **ModelMixinVersion**: Version tracking with semantic versioning
 
 **Key Methods**:
 
 | Method | Purpose | Returns |
 |--------|---------|---------|
 | `from_yaml(path)` | Load metadata from YAML file | `ModelMixinMetadataCollection` |
-| `get_mixin(name)` | Retrieve specific mixin metadata | `ModelMixinMetadata` |
+| `get_mixin(name)` | Retrieve specific mixin metadata by YAML key or class name | `ModelMixinMetadata \| None` |
 | `get_mixins_by_category(category)` | Filter by category | `list[ModelMixinMetadata]` |
 | `validate_compatibility(mixins)` | Check mixin compatibility | `tuple[bool, list[str]]` |
-| `get_dependencies(mixin_name)` | Get dependency tree | `list[str]` |
+| `get_all_categories()` | List all categories | `list[str]` |
+| `get_mixin_count()` | Count the mixins | `int` |
 
 ### ModelDockerComposeManifest
 
@@ -94,7 +93,7 @@ The `ModelMixinMetadata` system comprises 11 nested models:
 **Location**: `src/omnibase_core/models/docker/model_docker_compose_manifest.py`
 
 **Features**:
-- Integrates 16 existing Docker models into unified structure
+- Integrates existing Docker models into unified structure
 - Service, network, volume, config, and secret definitions
 - Dependency validation (circular dependency detection)
 - Port conflict detection
@@ -136,21 +135,12 @@ manifest.save_to_yaml(Path("output.yaml"))
 The `ModelDockerComposeManifest` integrates these Docker models:
 
 1. **ModelDockerService**: Service definitions with image, command, environment
-2. **ModelDockerNetwork**: Network configurations
-3. **ModelDockerVolume**: Volume definitions and mount points
-4. **ModelDockerConfig**: Configuration file management
-5. **ModelDockerSecret**: Secret management
-6. **ModelDockerBuild**: Build context and Dockerfile specifications
-7. **ModelDockerDeploy**: Deployment strategies and resource limits
-8. **ModelDockerHealthCheck**: Health check configurations
-9. **ModelDockerLogging**: Logging driver configurations
-10. **ModelDockerPort**: Port mapping definitions
-11. **ModelDockerEnvironment**: Environment variable management
-12. **ModelDockerDependency**: Service dependency declarations
-13. **ModelDockerRestart**: Restart policy configurations
-14. **ModelDockerResource**: Resource limit and reservation
-15. **ModelDockerLabel**: Label and metadata management
-16. **ModelDockerExtension**: Custom extensions and overrides
+2. **ModelDockerNetworkConfig**: Network configurations
+3. **ModelDockerVolumeConfig**: Volume definitions and mount points
+4. **ModelDockerConfigFile**: Configuration file management
+5. **ModelDockerSecretFile**: Secret management
+
+A service in turn uses further models from `omnibase_core.models.docker`, such as `ModelDockerBuildConfig`, `ModelDockerDeployConfig`, `ModelDockerHealthcheckConfig`, `ModelDockerRestartPolicy` and `ModelDockerResourceLimits`.
 
 **Key Methods**:
 
@@ -158,12 +148,10 @@ The `ModelDockerComposeManifest` integrates these Docker models:
 |--------|---------|---------|
 | `from_yaml(path)` | Load from docker-compose.yaml | `ModelDockerComposeManifest` |
 | `save_to_yaml(path)` | Save to docker-compose.yaml | `None` |
-| `get_service(name)` | Retrieve service by name | `ModelDockerService` |
+| `get_service(name)` | Retrieve service by name (raises `ModelOnexError` if absent) | `ModelDockerService` |
 | `validate_dependencies()` | Check for circular dependencies | `list[str]` (warnings) |
 | `detect_port_conflicts()` | Find port binding conflicts | `list[str]` (warnings) |
-| `get_all_services()` | List all service names | `list[str]` |
-| `add_service(name, service)` | Add new service definition | `None` |
-| `remove_service(name)` | Remove service definition | `None` |
+| `get_all_services()` | List all service definitions | `list[ModelDockerService]` |
 
 ## Common Patterns
 
@@ -199,23 +187,26 @@ print("✅ Validation passed - safe to deploy")
 
 ```python
 from omnibase_core.models.docker.model_docker_compose_manifest import (
-    ModelDockerComposeManifest,
-    ModelDockerService
+    ModelDockerComposeManifest
 )
+from omnibase_core.models.docker.model_docker_service import ModelDockerService
+from omnibase_core.models.primitives.model_semver import ModelSemVer
 
 # Load existing manifest
 manifest = ModelDockerComposeManifest.from_yaml(
     Path("docker-compose.yaml")
 )
 
-# Add new service programmatically
+# Add new service programmatically (services is a dict keyed by service name)
 new_service = ModelDockerService(
+    version=ModelSemVer(major=1, minor=0, patch=0),
+    name="web-server",
     image="nginx:latest",
     ports=["8080:80"],
     environment={"ENV": "production"}
 )
 
-manifest.add_service("web-server", new_service)
+manifest.services["web-server"] = new_service
 
 # Save updated manifest
 manifest.save_to_yaml(Path("docker-compose.yaml"))
@@ -225,7 +216,7 @@ manifest.save_to_yaml(Path("docker-compose.yaml"))
 
 ```python
 from pathlib import Path
-from omnibase_core.models.core.model_mixin_metadata import (
+from omnibase_core.models.core.model_mixin_metadata_collection import (
     ModelMixinMetadataCollection
 )
 
@@ -235,7 +226,7 @@ collection = ModelMixinMetadataCollection.from_yaml(
 )
 
 # Find mixins for specific use case
-desired_capabilities = ["retry", "caching", "metrics"]
+desired_capabilities = ["mixin_retry", "mixin_caching", "mixin_metrics"]
 
 # Validate compatibility
 is_compatible, conflicts = collection.validate_compatibility(
@@ -248,13 +239,7 @@ if not is_compatible:
 else:
     print(f"✅ Mixins compatible: {desired_capabilities}")
 
-    # Get full dependency tree
-    all_required_mixins = set(desired_capabilities)
-    for mixin_name in desired_capabilities:
-        deps = collection.get_dependencies(mixin_name)
-        all_required_mixins.update(deps)
-
-    print(f"Total mixins required: {all_required_mixins}")
+    # For dependency resolution use MixinDiscovery.get_mixin_dependencies
 ```
 
 ## Integration with ONEX Workflow
@@ -330,7 +315,7 @@ async def execute_orchestration(
 All manifest models have comprehensive test coverage:
 
 - **Mixin Metadata Tests**: ../../tests/unit/models/core/test_model_mixin_metadata.py - 39 tests
-- **Docker Compose Manifest Tests**: ../../tests/unit/models/docker/test_model_docker_compose_manifest.py - 26 tests
+- **Docker Compose Manifest Tests**: ../../tests/unit/models/docker/test_model_docker_compose_manifest.py - 29 tests
 
 **Example Test Pattern**:
 ```python
@@ -348,7 +333,7 @@ def test_load_and_validate_manifest():
     )
 
     # Validate structure
-    assert manifest.version == "3.8"
+    assert (manifest.version.major, manifest.version.minor) == (3, 8)
     assert len(manifest.services) > 0
 
     # Validate dependencies
@@ -362,9 +347,8 @@ def test_load_and_validate_manifest():
 
 ## Related Documentation
 
-- Mixin System Architecture - Complete mixin system documentation
-- Validation Framework - Pydantic validation patterns
-- Configuration Management - Managing system configuration
+- [Mixin System Architecture](../architecture/onex-mixin-architecture.md) - Complete mixin system documentation
+- [Validation Framework](omnibase-core-validation-framework.md) - Validation framework reference
 
 ## Best Practices
 
@@ -388,7 +372,7 @@ manifest = ModelDockerComposeManifest.from_yaml(path)
 try:
     service = manifest.get_service("api")
     port = service.ports[0] if service.ports else None
-except KeyError:
+except ModelOnexError:
     logger.error("Service 'api' not found")
 
 # ❌ Bad: Unsafe dictionary access
@@ -465,6 +449,5 @@ Planned improvements for manifest models:
 ---
 
 **See Also**:
-- Architecture Overview
-- Error Handling Best Practices
-- Testing Guide
+- [Mixin System Architecture](../architecture/onex-mixin-architecture.md)
+- [Validation Framework](omnibase-core-validation-framework.md)
