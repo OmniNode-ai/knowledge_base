@@ -34,10 +34,10 @@ A developer therefore:
 
 ## Where it is enforced
 
-- **The cursor contract, in omnibase_core.** `ModelCursorContract` (`src/omnibase_core/models/projection/model_cursor_contract.py`) has `cursor_type: Literal["kafka_offset", "timestamp", "sequence"]` and `supports_replay: bool`. `ModelProjectionContract.cursor` is a required field, so no `ModelProjectionContract` can omit it. omnimarket's `projection_api` exposures do not use that model, and their `cursor_column` is optional. Every projection registered in omnibase_infra's `src/omnibase_infra/models/projection/projection_contract_registry.py` uses `kafka_offset` with `supports_replay=True`.
+- **The cursor contract, in omnibase_core.** `ModelCursorContract` (`src/omnibase_core/models/projection/model_cursor_contract.py`) has `cursor_type: Literal["kafka_offset", "timestamp", "sequence"]` and `supports_replay: bool`. `ModelProjectionContract.cursor` is a required field, so no `ModelProjectionContract` can omit it. omnimarket's `projection_api` exposures do not use that model. Their `cursor_column` is optional in the model, but omnimarket's CI runs a cursor-declared gate (`runtime_projection_contract_check --rule cursor`) that fails when an exposure without one is added outside a shrink-only baseline. Every projection registered in omnibase_infra's `src/omnibase_infra/models/projection/projection_contract_registry.py` uses `kafka_offset` with `supports_replay=True`.
 - **Scope, in omnibase_infra.** A Kafka offset is comparable only within one topic and partition. `registration_projections` stores `last_applied_offset` together with `last_applied_partition`, plus `last_applied_sequence` for transports without offsets (`docker/migrations/forward/001_registration_projection.sql`). `ModelSequenceInfo.is_stale_compared_to` (`src/omnibase_infra/models/projection/model_sequence_info.py`) compares sequence numbers first and uses offsets as a tiebreaker only when the partitions match. The event ledger is unique on `(topic, partition, kafka_offset)` (`src/omnibase_infra/nodes/node_ledger_write_effect/contract.yaml`).
 - **Replay, in omnimarket.** `ModelReplayCursor` (`src/omnimarket/nodes/node_delivery_replay_projection_compute/models/model_replay_cursor.py`) records, for each `(topic, partition)`, the highest offset seen, plus an event count and a canonical token for equality and divergence checks.
-- **The projection API, in omnimarket.** An exposure that declares a `cursor_column` can be read with `since`. `src/omnimarket/projection/table_reader.py` turns that into `cursor_column > since`, and the response carries a `next_cursor`. An exposure that declares none refuses `since` with a 422 `unsupported_filter`.
+- **The projection API, in omnimarket.** On `GET /projection/{topic}`, a bus-backed exposure that declares a `cursor_column` can be read with `since`. `src/omnimarket/projection/table_reader.py` turns that into `cursor_column > since`, and the response carries a `next_cursor`. A bus-backed exposure that declares none refuses `since` with a 422 `unsupported_filter`. An exposure that is not bus-backed answers every read on that route with a 503 `not_yet_bus_backed`.
 
 ## Example
 
@@ -46,6 +46,7 @@ Most omnimarket exposures that declare a `cursor_column` name `projection_cursor
 ```sql
 UPDATE public.usage_by_model_day AS agg
 SET call_share = ...,
+    updated_at = clock_timestamp(),
     projection_cursor = nextval('public.usage_by_model_day_projection_cursor_seq')
 ```
 
@@ -53,7 +54,7 @@ A reader walking that exposure by `since` therefore sees the revised rows again.
 
 ## Not the same word: paging and driver cursors
 
-Elsewhere, "cursor" names other things. The projection API's `since` parameter (named `cursor` on its evidence-pipeline routes) and its `next_cursor` response field are a keyset walk, and they are a progress cursor only when the `cursor_column` is a monotonic progress value such as `projection_cursor`. Some exposures walk by an identifier: `node_projection_done_items` uses `ticket`, `node_projection_lane_work` uses `workflow_id`, and `node_projection_automation_liveness` uses `process_key` and `run_key`. Those are paging keys, not truth boundaries. Database driver cursors are unrelated too, such as the one omnibase_infra wraps in `HandlerProjectionWriteCursor` (`src/omnibase_infra/handlers/handler_projection_write_cursor.py`).
+Elsewhere, "cursor" names other things. The projection API's `since` parameter (named `cursor` on its evidence-pipeline routes) and its `next_cursor` response field are a keyset walk, and they are a progress cursor only when the `cursor_column` is a monotonic progress value such as `projection_cursor`. Some exposures walk by an identifier: `node_projection_done_items` uses `ticket`, `node_projection_lane_work` uses `workflow_id`, and `node_projection_automation_liveness` uses `process_key`, `run_key` and `episode_id`. Those are paging keys, not truth boundaries. Database driver cursors are unrelated too, such as the one omnibase_infra wraps in `HandlerProjectionWriteCursor` (`src/omnibase_infra/handlers/handler_projection_write_cursor.py`).
 
 ## Where the code does otherwise
 
