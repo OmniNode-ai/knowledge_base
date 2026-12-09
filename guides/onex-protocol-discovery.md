@@ -18,13 +18,6 @@ ONEX components depend on interfaces, not on concrete classes. Those interfaces 
 
 ## Which package owns which protocols
 
-Two packages define protocols, and they sit at different layers of the build-time dependency order described in [Repository map and runtime concepts](../architecture/repository-map-and-runtime-concepts.md):
-
-```
-omnibase_core  ->  omnibase_spi  ->  omnibase_infra
- (vocabulary)     (protocols)     (implementations)
-```
-
 | Package | Location | What it holds |
 |---|---|---|
 | `omnibase_spi` | `src/omnibase_spi/protocols/` | The protocol catalogue: the interfaces that implementations in `omnibase_infra` and the product repositories satisfy. It also holds the `Literal...` type aliases used in those signatures. `omnibase_spi` depends on `omnibase_core`. |

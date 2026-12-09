@@ -17,7 +17,7 @@ summary: "Sets error handling standards for the ONEX Four-Node Architecture acro
 
 # ONEX Error Handling Best Practices
 
-This guide describes how errors are raised, classified, caught and tested in code built on `omnibase_core`, the Python core library of the ONEX node framework. Everything named here lives in the `omnibase_core` repository under `src/omnibase_core/`; module paths below are Python import paths.
+This guide describes how errors are raised, classified, caught and tested in code built on `omnibase_core`, the Python core library of the ONEX node framework.
 
 The short version:
 
@@ -164,7 +164,7 @@ class RuntimeHostError(ModelOnexError):
 
 The module docstring of `omnibase_core.errors.error_runtime` states the invariants for this family: every error carries a correlation ID, handler errors include `handler_type`, errors should include `operation` when applicable, and raw stack traces must not appear in error envelopes.
 
-Every subclass below takes the same leading arguments (`message`, `error_code`, `status`, `correlation_id`, `timestamp`, `operation`, `**context`), adds the listed keywords, and uses the listed default code when `error_code` is not given. The extra keywords are copied into the context and kept as attributes.
+Every subclass below adds the listed keywords, and uses the listed default code when `error_code` is not given. The extra keywords are copied into the context and kept as attributes.
 
 | Class | Module | Extra keywords | Default code |
 |---|---|---|---|
@@ -185,7 +185,7 @@ The `src/omnibase_core/errors/` directory holds further, more specialized classe
 
 ## Catching exceptions: the shared groups
 
-`omnibase_core.errors.exception_groups` defines tuples of exception types to use in `except` clauses instead of hand-written tuples. All eight are also exported from `omnibase_core.errors`. Members are listed alphabetically by class name, as in the source:
+`omnibase_core.errors.exception_groups` defines tuples of exception types to use in `except` clauses instead of hand-written tuples. All eight are also exported from `omnibase_core.errors`.
 
 | Tuple | Members | Intended use (from the module comments) |
 |---|---|---|

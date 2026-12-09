@@ -18,8 +18,7 @@ summary: "Provides docstring templates for contract model classes, with required
 This page describes how docstrings are written in `omnibase_core`, the core
 Python package of the ONEX framework, for Pydantic models, contract models and
 subcontracts. The style is Google-style: a one-line summary, an optional longer
-description, then named sections such as `Attributes:` and `Example:`. Paths
-below are relative to `src/omnibase_core/` in the `omnibase_core` repository.
+description, then named sections such as `Attributes:` and `Example:`.
 
 Contract models are the Pydantic models under `models/contracts/` that a node
 contract (the YAML file declaring a node's inputs, outputs and behaviour) is
@@ -58,7 +57,7 @@ machine, and so on).
 
 4. **Validators.** A field validator raising `ValueError`, from
    `models/context/model_error_metadata.py` (shortened). The `check-error-raising`
-   hook described below would accept
+   hook would accept
    these raises without a comment, because they sit in a `@field_validator`; the
    file adds `# error-ok:` anyway to record why a built-in exception is used:
 
@@ -100,9 +99,6 @@ All in the `omnibase_core` repository:
   (WARNING) flags openers like "This module provides ...". `md_separator`
   (WARNING) flags runs of four or more `=`. The hook runs with `--strict`, which
   turns WARNING findings into a failing exit code.
-- **`check-error-raising` hook** (`.pre-commit-config.yaml`,
-  `scripts/validation/check_error_raising.py`): not a docstring check, but it
-  decides which exceptions a `Raises:` section can name.
 
 ## Current limits
 

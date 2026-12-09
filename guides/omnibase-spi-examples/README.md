@@ -12,8 +12,7 @@ Each example is an `async` function that receives an implementation object that
 already exists; how you construct it depends on the implementation and is not part
 of the SPI. (Helpers such as `get_kafka_adapter()` that appear in some SPI
 docstrings are illustrations, not functions the package provides.) Signatures are
-copied from `src/omnibase_spi/protocols/` in the `omnibase_spi` repository, whose
-generated `docs/api-reference/*.md` files index the same surface.
+copied from `src/omnibase_spi/protocols/` in the `omnibase_spi` repository.
 
 Every protocol here is `@runtime_checkable`, so `isinstance(obj, ProtocolLogger)`
 works; the check looks at member names only, not signatures.
