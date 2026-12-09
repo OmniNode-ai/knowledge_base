@@ -292,25 +292,25 @@ Tutorial file: [`docs/tutorials/validators-gates.exhibit.html`](../docs/tutorial
 ```mermaid
 flowchart LR
   subgraph z0["Validator Library (omnibase_core)"]
-    n0["contract_config_compliance.py<br/>AST-scans handlers for bare os.environ reads outside..."]
-    n1["transport_mock_lint.py<br/>Detects unspec'd AsyncMock on bus surfaces, ratchet mode..."]
+    n0["contract_config_compliance.py<br/>AST-scans handler files for env reads outside..."]
+    n1["transport_mock_lint.py<br/>Flags AsyncMock/MagicMock without spec= on bus and..."]
   end
   subgraph z1["Pre-Commit Layer (local gate)"]
-    n2[".pre-commit-config.yaml<br/>50+ hooks, fail_fast: false, ratchet baselines..."]
+    n2[".pre-commit-config.yaml<br/>176 hooks (December 2026), fail_fast: false, shrink-only..."]
     n3["reject-deploy-gate-skip-token.sh<br/>Reads staged blobs via git show :$file, rejects any..."]
   end
   subgraph z2["Spec Propagation (architecture-handshakes)"]
-    n4["validator-requirements.yaml<br/>Single source of truth: which validators are required on..."]
-    n5["validator_requirements_consumer.py<br/>Meta-validator: cross-references spec vs..."]
+    n4["validator-requirements.yaml<br/>Single source of truth: which validators every governed..."]
+    n5["validator_requirements_consumer.py<br/>Meta-validator: cross-references the spec against..."]
   end
   subgraph z3["CI Gate Layer (GitHub Actions)"]
-    n6["deploy-gate.yml<br/>Requires deploy evidence for runtime-change PRs, skips on..."]
+    n6["deploy-gate.yml<br/>Runtime-change PRs must cite a ticket with deploy evidence,..."]
     n7["reject-deploy-gate-skip.yml<br/>Scans 5 surfaces for bypass tokens, no escape hatch"]
-    n8["receipt-gate.yml<br/>Checks out onex_change_control at pinned Evidence-Source..."]
+    n8["receipt-gate.yml<br/>Reusable workflow behind repo-evidence / dod-verify, runs a..."]
   end
   subgraph z4["Receipt and DoD Proof"]
     n9["ModelDodReceipt<br/>Frozen Pydantic model, enforce_adversarial_invariants..."]
-    n10["onex_change_control (pinned SHA)<br/>drift/dod_receipts/ loaded at exact Evidence-Source SHA —..."]
+    n10["contracts/#lt;ticket#gt;.yaml<br/>The cited ticket's contract, in the PR's own repository at..."]
   end
   n0 -->|"3"| n2
   n1 -->|"3"| n2
@@ -331,19 +331,19 @@ The tour, step by step:
 
 1. Someone writes a flawed part
 2. The part is dropped on the conveyor belt
-3. First the part gets cleaned up
+3. First the part is checked for tidiness
 4. The inspector spots the cut corner
 5. The part is sent back at the door
 6. The builder fixes it the right way
 7. A second guard checks for forged passes
 8. Everything passes — the part ships out
-9. At the shipping dock, five guards check at once
-10. A guard pins the paperwork to a fixed moment
+9. At the shipping dock, the guards check at once
+10. A guard reads the proof the change brought with it
 11. The proof has to survive a suspicious auditor
 12. The forged-pass guard searches everywhere
-13. A new rule rolls out to every workshop at once
-14. For old messes, the count can only shrink
-15. One last full check before it enters the warehouse
+13. A new rule is checked in every workshop
+14. For old messes, the pile can only shrink
+15. One last check before it enters the warehouse
 
 ### From package to running node
 
@@ -1185,55 +1185,59 @@ Tutorial file: [`docs/tutorials/change-control-end-to-end.exhibit.html`](../docs
 ```mermaid
 flowchart LR
   subgraph z0["The Ticket"]
-    n0["Labelled criteria<br/>Each criterion declares its own falsifier. That declaration..."]
-    n1["The creation revision<br/>The text of the ticket as it stood when it was created..."]
-    n2["The criterion hash<br/>A full digest over the RAW text of one criterion. It..."]
+    n0["Labelled criteria<br/>Each criterion carries a label (AC1, AC2 …) and the check..."]
+    n1["The criteria revision<br/>The criteria as the ticket reads now. A verdict names the..."]
+    n2["The criterion hash<br/>sha256 over one criterion's text, whitespace collapsed. It..."]
   end
   subgraph z1["The Product Change"]
-    n3["The product change<br/>A pull request citing a ticket. It carries the code, it..."]
-    n4["The autobind publisher<br/>Publishes one command asking for an evidence companion..."]
-    n5["The evidence-source stamp<br/>Patched back onto the product change, naming where its..."]
+    n3["The product change<br/>A pull request whose title cites its ticket. It carries the..."]
+    n4["The ticket contract<br/>contracts/#lt;ticket#gt;.yaml in the product repository, at the..."]
+    n5["A binding record<br/>One criterion label, the hash it was pinned to, and who..."]
   end
-  subgraph z2["The Bus"]
-    n6(("The Bus"))
+  subgraph z2["The Receipt Gate"]
+    n6["repo-evidence / dod-verify<br/>The required check that carries the evidence verdict on..."]
+    n7["The pinned verifier<br/>omnimarket's node_dod_verify, installed from a dev-merge..."]
+    n8["The must-fail control<br/>The bound checks again, at the merge base with the change's..."]
   end
-  subgraph z3["The Evidence Companion"]
-    n7["The per-ticket contract<br/>One file per ticket in a separate governance repository..."]
-    n8["An evidence item<br/>Names a source, the checks to execute, and the criteria it..."]
-    n9["A binding record<br/>One criterion, the revision it was pinned to, and who..."]
+  subgraph z3["Evidence and Receipts"]
+    n9["An evidence item<br/>Names a source, the checks to execute, and the criteria it..."]
+    n10["Falsifier checks<br/>Each accepted criterion whose falsifier names a test..."]
+    n11["A receipt<br/>What was proved, when, by whom, with what output. Four..."]
   end
-  subgraph z4["Gates and The Closer"]
-    n10["The binding gate<br/>Two severities: a refusal fails, a hold reports. Exactly..."]
-    n11["Eligibility and receipts<br/>Both resolve evidence at a PINNED governance commit. A..."]
-    n12["The closer<br/>Reads the verdict, walks three guards, and either flips the..."]
+  subgraph z4["The Closer"]
+    n12["The closer<br/>Re-runs the verifier for merged work, then flips the ticket..."]
+    n13["The Done-write gate<br/>One rule for every writer of a Done state: a PASS verdict..."]
+    n14["The durable-evidence gate<br/>Re-checks the trail at the moment of the transition. One..."]
   end
   n0 -->|"1"| n1
-  n3 -->|"2"| n4
-  n4 -->|"2"| n6
-  n6 -->|"3"| n7
-  n7 -.->|"3"| n5
-  n2 -->|"4"| n9
-  n1 -->|"5"| n2
-  n7 -->|"6"| n8
-  n9 -.->|"7"| n10
-  n8 -->|"8"| n9
-  n7 -.->|"9"| n11
-  n11 -->|"11"| n12
-  n12 -->|"13"| n0
+  n1 -->|"2"| n2
+  n3 -->|"3"| n4
+  n2 -->|"4"| n5
+  n4 -->|"5"| n9
+  n5 -.->|"6"| n10
+  n9 -->|"6"| n10
+  n3 -->|"7"| n6
+  n6 -->|"7"| n7
+  n7 -->|"8"| n8
+  n7 -->|"9"| n11
+  n11 -->|"10"| n12
+  n12 -->|"12"| n13
+  n13 -->|"13"| n14
+  n14 -.->|"13"| n0
 ```
 
 The tour, step by step:
 
 1. Say up front what would prove you wrong
-2. The change requests its own paperwork (topic: `onex.cmd.omnimarket.occ-autobind.v1`)
-3. The paperwork is created automatically
-4. The record copies the author, it does not decide
-5. A fingerprint of the exact wording
-6. Each piece of proof says how to test it
-7. Some problems stop you, others are just noted
-8. The tests are run, not just listed
+2. A fingerprint of the exact wording
+3. The paperwork travels with the change
+4. A proposal is not an acceptance
+5. Each piece of proof says how to test it
+6. The promised tests are run, not just listed
+7. A guard checks the paperwork before anything lands
+8. A test that always passes proves nothing
 9. Every test needs a signed result on file
-10. The paperwork lands before the change
+10. The paperwork and the change arrive together
 11. A separate process decides what is finished
 12. A full set of ticks is still not enough
 13. One final check before anything is marked done
@@ -1943,61 +1947,6 @@ The tour, step by step:
 8. The official address book
 9. The shared staff handbook
 10. How it all flows — and what to watch
-
-### onex_change_control: Governance and Drift-Control Hub
-
-The canonical governance library for the platform: versioned Pydantic contract/day-close schemas, CLI enforcement validators, contract-drift Nodes, and doc-freshness/promotion tooling that downstream repos run as CI gates to prove contract compliance and...
-
-Tour file: [`docs/tutorials/onex_change_control.html`](../docs/tutorials/onex_change_control.html) (GitHub shows its source; open it in a browser from a clone to run it)
-
-```mermaid
-flowchart TB
-  root["onex_change_control: Governance and Drift-Control Hub"]
-  n0["1 models/<br/>versioned Pydantic contract schemas"]
-  root --> n0
-  n1["2 enums/<br/>shared enum types for the schemas"]
-  root --> n1
-  n2["3 scripts/ + (project.scripts)<br/>registered CLI enforcement entry points"]
-  root --> n2
-  n3["4 nodes/<br/>the four contract-drift node archetypes"]
-  root --> n3
-  n4["5 overseer/<br/>worker/session governance models"]
-  root --> n4
-  n5["6 scanners/<br/>doc-freshness and compliance scanners"]
-  root --> n5
-  n6["7 promotion/<br/>dev-to-main cutover tooling"]
-  root --> n6
-  n7["8 kafka/<br/>governance event transport"]
-  root --> n7
-  n8["9 eval/<br/>A/B evaluation framework"]
-  root --> n8
-  n9["10 doctrine/<br/>authoritative policy loader"]
-  root --> n9
-  n10["11 boundaries/ + allowlists/<br/>drift policy inputs"]
-  root --> n10
-  n11["12 validators/<br/>architectural coherence validators"]
-  root --> n11
-  n12["13 templates/<br/>YAML artifact templates"]
-  root --> n12
-```
-
-The tour, step by step:
-
-1. The rulebook everyone builds to
-2. The acceptance forms
-3. The shared vocabulary
-4. The inspectors
-5. The drift-watchers
-6. The people-and-tasks ledger
-7. The freshness checkers
-8. Moving work to the finished side
-9. The announcement system
-10. The side-by-side comparison kit
-11. The official policy book
-12. What counts as out-of-bounds
-13. The consistency checkers
-14. The starter forms
-15. How it all works together
 
 ### omnimarket — the node corpus
 
