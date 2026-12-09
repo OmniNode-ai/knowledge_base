@@ -11,396 +11,248 @@ topics:
 refs: []
 ---
 
-<!-- Migrated from omnibase_core:docs/guides/templates/COMPUTE_NODE_TEMPLATE.md on 2026-09-02 -->
-
 # COMPUTE Node Template
 
 ## Overview
 
-Template for building ONEX COMPUTE nodes. COMPUTE nodes perform **pure transformations** -- deterministic computations with no side effects. Same input always produces same output.
+A COMPUTE node is a pure transformation: it takes a typed request and returns a typed result, with no I/O and no side effects. The same input always produces the same output, which makes a compute node the easiest kind to test and to replay.
 
-**Architectural invariants**:
+This template follows a real node, `node_adr_draft_generation_compute` in the public `omnimarket` repository (`src/omnimarket/nodes/node_adr_draft_generation_compute/`). It turns an extracted architecture decision into a Markdown decision-record draft, deterministically and without calling a model. The excerpts below are copied from it; replace its names with your own.
 
-- Nodes are thin shells -- only `__init__` calling `super().__init__(container)`
-- Handlers own ALL business logic
-- YAML contracts define behavior
-- COMPUTE nodes MUST return `result` via `ModelHandlerOutput.for_compute(result=...)`
-- COMPUTE nodes CANNOT emit `events[]`, `intents[]`, or `projections[]`
+## When to use a compute node
 
-## When to Use
+Use one when the work is a function of its input alone: validation against rules, format conversion, parsing, rendering, scoring, an algorithm. If the work needs to read or write anything outside the process (a database, a file, the network, the clock), it is an EFFECT; if it needs to remember state between messages, it is a REDUCER.
 
-- Data validation and rule enforcement
-- Format conversion and mapping
-- Business rule evaluation
-- Parsing and serialization
-- Algorithm execution
-- Price calculations and aggregations
+## What a compute node may return
 
-## Directory Structure
+The dispatch engine checks every handler output against its node kind (`ModelHandlerOutput`, `src/omnibase_core/models/dispatch/model_handler_output.py`). For a compute node:
 
-```
-nodes/node_data_validator/
-    contract.yaml          # ONEX contract (required)
-    node.py                # Thin node shell (required)
-    handlers/
-        handler_validation.py  # Business logic lives here
-    models/
-        __init__.py
-        model_validation_input.py
-        model_validation_output.py
+| Output field | Allowed? |
+|---|---|
+| `result` | Required |
+| `events` | No |
+| `intents` | No |
+| `projections` | No |
+
+A compute result must be "JSON-ledger-safe": JSON primitives, lists, string-keyed dicts, or a Pydantic model. A compute output with no result raises `ModelOnexError` unless it was built with `ModelHandlerOutput.for_void_compute`. `ModelHandlerOutput.for_compute(...)` has no `events`, `intents` or `projections` parameter, so passing one is a `TypeError`.
+
+In the canonical handler shape the handler simply returns its result model; the node in this template does exactly that and never builds a `ModelHandlerOutput` itself.
+
+## Start from the scaffold
+
+`omnibase_core`'s command line creates the files for a new node inside a project:
+
+```bash
+onex new node adr-draft --type compute
 ```
 
-## Template Files
+It writes, under `src/<package>/nodes/adr_draft/`:
 
-### 1. YAML Contract (`contract.yaml`)
+```text
+__init__.py
+contract.yaml
+node_adr_draft_compute.py
+handlers/__init__.py
+handlers/handler_adr_draft.py
+models/__init__.py
+models/model_adr_draft_input.py
+models/model_adr_draft_output.py
+```
 
-The contract is the **single source of truth** for node behavior.
+The generated handler is `handle(self, request: ModelAdrDraftInput) -> ModelAdrDraftOutput` and returns an empty output model, so the new node runs end to end before you edit it. The generated `node_adr_draft_compute.py` holds a class with one `compute` method that raises `NotImplementedError`; business logic goes in the handler. [Build Your First Node](omnibase-core-first-node.md) walks through this path, including `onex init` and `onex validate`.
+
+The finished `omnimarket` node looks like this:
+
+```text
+node_adr_draft_generation_compute/
+  __init__.py
+  contract.yaml
+  metadata.yaml
+  handlers/__init__.py
+  handlers/handler_adr_generation.py
+  models/__init__.py
+  models/model_decision_extraction.py
+  models/model_generation_request.py
+  models/model_generation_result.py
+  tests/__init__.py
+  tests/test_handler_adr_generation.py
+```
+
+## 1. The contract (`contract.yaml`)
+
+The contract declares the node's identity, how the runtime finds its handler, its purity, and its topics. Versions are structured, not strings.
 
 ```yaml
-contract_version:
-  major: 1
-  minor: 0
-  patch: 0
-node_version: "1.0.0"
-name: "node_data_validator"
-node_type: "COMPUTE_GENERIC"
-description: "Validates data structures against schema rules."
+name: node_adr_draft_generation_compute
+contract_version: {major: 1, minor: 0, patch: 0}
+node_type: compute
+runtime_profiles: [main]
+node_version: {major: 1, minor: 0, patch: 0}
+description: >
+  Deterministic ADR markdown renderer. Accepts a ModelDecisionExtraction and
+  produces a fully-formed ADR draft with no LLM calls. Same input always
+  produces identical output — required for extraction quality measurement.
 
-input_model:
-  name: "ModelValidationRequest"
-  module: "myapp.nodes.node_data_validator.models.model_validation_input"
-
-output_model:
-  name: "ModelValidationResult"
-  module: "myapp.nodes.node_data_validator.models.model_validation_output"
-
-capabilities:
-  - name: "data_validation"
-    description: "Validate data structures against schema rules"
-  - name: "schema_enforcement"
-  - name: "error_reporting"
-
-# Validation rules (contract-driven, not hardcoded in Python)
-validation_rules:
-  - rule_id: "VAL-001"
-    name: "Required Fields Check"
-    severity: "ERROR"
-    description: "Verify all required fields are present"
-    detection_strategy:
-      type: "field_presence"
-      required_fields:
-        - "user_id"
-        - "email"
-        - "created_at"
-
-  - rule_id: "VAL-002"
-    name: "Email Format Validation"
-    severity: "ERROR"
-    description: "Verify email follows valid format"
-    detection_strategy:
-      type: "regex_pattern"
-      field: "email"
-      pattern: "^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\\.[a-zA-Z0-9-.]+$"
-
-# Handler routing
 handler_routing:
-  routing_strategy: "payload_type_match"
+  routing_strategy: operation_match
   handlers:
-    - handler:
-        name: "HandlerValidation"
-        module: "myapp.nodes.node_data_validator.handlers.handler_validation"
+    - operation: adr_draft_generation
+      handler:
+        name: HandlerADRGeneration
+        module: omnimarket.nodes.node_adr_draft_generation_compute.handlers.handler_adr_generation
+
+handler:
+  module: omnimarket.nodes.node_adr_draft_generation_compute.handlers.handler_adr_generation
+  class: HandlerADRGeneration
+  input_model: omnimarket.nodes.node_adr_draft_generation_compute.models.model_generation_request.ModelADRGenerationRequest
+
+descriptor:
+  node_archetype: compute
+  purity: pure
+  idempotent: true
+  timeout_ms: 5000
+
+terminal_event: onex.evt.omnimarket.adr-draft-generation-completed.v1
+
+event_bus:
+  subscribe_topics:
+    - onex.cmd.omnimarket.adr-draft-generation-start.v1
+  publish_topics:
+    - onex.evt.omnimarket.adr-draft-generation-completed.v1
 ```
 
-### 2. Node Implementation (`node.py`)
+The real file also has `inputs` and `outputs` sections describing the fields, `metadata.transport_type: kafka`, and `externally_consumed_topics`, which declares that the completion topic leaves the node graph here (no other node contract subscribes to it).
 
-The node is a **thin coordination shell**. No business logic here.
+When you adapt it:
+
+- `handler.input_model` is the dotted path to the request class; the scaffold also writes top-level `input_model` and `output_model` as dotted paths.
+- `handler_routing` with `routing_strategy: operation_match` maps an operation name to the handler class. The scaffold instead writes a single `handler_routing.default_handler: "<module>:<Class>"`.
+- Keep `purity: pure` and `idempotent: true`. The scaffold writes the same values for a compute node and writes `node_type: COMPUTE_GENERIC`, the `EnumNodeType` member, with the readable name in `descriptor.node_archetype`.
+
+## 2. The models (`models/`)
+
+Request and result are Pydantic models, frozen and closed to unknown fields:
 
 ```python
-"""Data validator compute node for schema validation."""
+class ModelADRGenerationRequest(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
-from __future__ import annotations
-
-from typing import TYPE_CHECKING
-
-from omnibase_core.nodes import NodeCompute
-
-if TYPE_CHECKING:
-    from omnibase_core.models.container.model_onex_container import ModelONEXContainer
-
-
-class NodeDataValidator(NodeCompute):
-    """Data validator -- COMPUTE_GENERIC node.
-
-    Validates data structures against schema rules defined in contract.yaml.
-    All business logic is in handlers/handler_validation.py.
-
-    Pure computation -- no side effects.
-    Same input always produces same output.
-    """
-
-    def __init__(self, container: ModelONEXContainer) -> None:
-        """Initialize the validator node."""
-        super().__init__(container)
-
-
-__all__ = ["NodeDataValidator"]
+    extraction: ModelDecisionExtraction
+    run_id: str = ""
+    # ISO date (YYYY-MM-DD) for the ADR **Date** field. Derived from
+    # extraction.provenance.timestamp when empty so output is fully
+    # determined by inputs and never reads the wall clock.
+    adr_date: str = ""
 ```
 
-### 3. Handler Implementation (`handlers/handler_validation.py`)
+```python
+class EnumGenerationStatus(StrEnum):
+    OK = "ok"
+    ERROR = "error"
 
-All business logic lives in the handler, not the node.
+
+class ModelADRGenerationResult(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    status: EnumGenerationStatus
+    extraction_id: str
+    run_id: str
+    markdown: str
+    error: str | None = None
+```
+
+## 3. The handler (`handlers/`)
+
+One class, one `handle` method, a typed request in and a typed result out:
 
 ```python
-"""Validation handler for the data validator compute node."""
-
-from __future__ import annotations
-
-import re
-from typing import Any
-from uuid import UUID
-
-from omnibase_core.models.dispatch.model_handler_output import ModelHandlerOutput
+def _resolve_date(request: ModelADRGenerationRequest) -> str:
+    if request.adr_date:
+        return request.adr_date
+    # Derive from provenance timestamp (ISO 8601 date prefix) so the output is
+    # fully determined by the request fields and never reads the wall clock.
+    ts = request.extraction.provenance.timestamp
+    return ts[:10] if ts else ""
 
 
-class HandlerValidation:
-    """Handler that owns the validation business logic.
+class HandlerADRGeneration:
+    """Render ADR markdown from a ModelDecisionExtraction. Pure, deterministic, no I/O."""
 
-    This handler implements the actual computation. The node
-    delegates to this handler -- it never contains business logic itself.
-    """
+    def handle(self, request: ModelADRGenerationRequest) -> ModelADRGenerationResult:
+        ext = request.extraction
+        lines: list[str] = []
 
-    async def handle(
-        self,
-        input_data: dict[str, Any],
-        contract_rules: list[dict[str, Any]],
-        input_envelope_id: UUID,
-        correlation_id: UUID,
-    ) -> ModelHandlerOutput:
-        """Execute validation against contract-defined rules.
-
-        Args:
-            input_data: The data to validate.
-            contract_rules: Validation rules from contract.yaml.
-            input_envelope_id: ID of the input envelope that triggered this handler.
-            correlation_id: Correlation ID copied from the input envelope.
-
-        Returns:
-            ModelHandlerOutput with result containing validation findings.
-        """
-        errors: list[dict[str, str]] = []
-        warnings: list[dict[str, str]] = []
-
-        for rule in contract_rules:
-            rule_id = rule["rule_id"]
-            strategy = rule["detection_strategy"]
-
-            if strategy["type"] == "field_presence":
-                for field in strategy["required_fields"]:
-                    if field not in input_data:
-                        errors.append({
-                            "rule_id": rule_id,
-                            "field": field,
-                            "message": f"Required field '{field}' is missing",
-                        })
-
-            elif strategy["type"] == "regex_pattern":
-                field = strategy["field"]
-                pattern = strategy["pattern"]
-                value = input_data.get(field, "")
-                if value and not re.match(pattern, str(value)):
-                    errors.append({
-                        "rule_id": rule_id,
-                        "field": field,
-                        "message": f"Field '{field}' does not match pattern",
-                    })
-
-        # COMPUTE nodes MUST return result
-        return ModelHandlerOutput.for_compute(
-            input_envelope_id=input_envelope_id,
-            correlation_id=correlation_id,
-            handler_id="handler-validation",
-            result={
-                "valid": len(errors) == 0,
-                "errors": errors,
-                "warnings": warnings,
-                "rules_checked": len(contract_rules),
-            },
+        # Title + header fields
+        lines.append(f"# ADR: {ext.title}")
+        lines.append("")
+        lines.append("**Status**: Proposed")
+        lines.append(f"**Date**: {_resolve_date(request)}")
+        ...
+        return ModelADRGenerationResult(
+            status=EnumGenerationStatus.OK,
+            extraction_id=ext.extraction_id,
+            run_id=request.run_id,
+            markdown="\n".join(lines),
         )
 ```
 
-### 4. Input Model (`models/model_validation_input.py`)
+Note how the handler stays deterministic: the date comes from the request (an explicit `adr_date`, or the extraction's own timestamp), never from `datetime.now()`. The handler does not import or return an event envelope; the shared runtime adapter owns the envelope, validates the incoming payload into the request model, and publishes the returned result.
+
+## 4. Tests
+
+Because the handler is a plain class with a typed method, a test builds a request and calls it, with no bus or runtime. From the node's own `tests/test_handler_adr_generation.py`:
 
 ```python
-"""Input model for data validation compute operations."""
-
-from __future__ import annotations
-
-from typing import Any
-from uuid import UUID
-
-from pydantic import BaseModel, ConfigDict, Field
-
-
-class ModelValidationRequest(BaseModel):
-    """Input model for data validation."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid", from_attributes=True)
-
-    data: dict[str, Any] = Field(
-        description="The data structure to validate",
-    )
-    schema_id: str = Field(
-        description="Identifier of the validation schema to apply",
-    )
-    correlation_id: UUID | None = Field(
-        default=None,
-        description="Correlation ID for request tracing",
-    )
-```
-
-### 5. Output Model (`models/model_validation_output.py`)
-
-```python
-"""Output model for data validation compute operations."""
-
-from __future__ import annotations
-
-from pydantic import BaseModel, ConfigDict, Field
-
-
-class ModelValidationResult(BaseModel):
-    """Output model for data validation.
-
-    Contains the validation result with error and warning details.
-    """
-
-    model_config = ConfigDict(frozen=True, extra="forbid", from_attributes=True)
-
-    valid: bool = Field(
-        description="Whether the data passed all validation rules",
-    )
-    errors: list[dict[str, str]] = Field(
-        default_factory=list,
-        description="Validation errors found",
-    )
-    warnings: list[dict[str, str]] = Field(
-        default_factory=list,
-        description="Validation warnings found",
-    )
-    rules_checked: int = Field(
-        default=0,
-        description="Number of validation rules that were checked",
-    )
-```
-
-## Output Constraints
-
-COMPUTE is the **only** node kind that returns a typed `result`.
-
-| Field | COMPUTE |
-|-------|---------|
-| `result` | **Required** |
-| `events[]` | Forbidden |
-| `intents[]` | Forbidden |
-| `projections[]` | Forbidden |
-
-```python
-# CORRECT -- COMPUTE returns result
-output = ModelHandlerOutput.for_compute(
-    input_envelope_id=input_envelope_id,
-    correlation_id=correlation_id,
-    handler_id="handler-validation",
-    result={"valid": True, "errors": []},
-)
-
-# WRONG -- COMPUTE cannot emit events (raises ModelOnexError)
-output = ModelHandlerOutput.for_compute(
-    input_envelope_id=input_envelope_id,
-    correlation_id=correlation_id,
-    handler_id="handler-validation",
-    result={"valid": True},
-    events=[some_event],  # ModelOnexError!
-)
-```
-
-## Key Principles
-
-1. **Node is a thin shell**: Only `__init__` calling `super().__init__(container)`. No methods, no state, no logic.
-2. **Handler owns logic**: All computation happens in the handler class.
-3. **Contract drives behavior**: Validation rules, capabilities, and routing are defined in YAML.
-4. **Pure computation**: No I/O, no database calls, no side effects. Deterministic and cacheable.
-5. **PEP 604 types**: Use `X | None` not `Optional[X]`, `list[str]` not `List[str]`.
-6. **Pydantic v2**: Use `model_config = ConfigDict(...)` not `class Config:`. Use `pattern=` not `regex=`.
-7. **`ModelONEXContainer`**: Always use `ModelONEXContainer` for DI, never `ModelContainer`.
-8. **No backwards compatibility**: This repo has no external consumers. No shims, no deprecation periods.
-
-## Testing
-
-```python
-"""Tests for the data validator compute node."""
-
-from uuid import uuid4
-
-import pytest
-from omnibase_core.models.dispatch.model_handler_output import ModelHandlerOutput
-
-from myapp.nodes.node_data_validator.handlers.handler_validation import (
-    HandlerValidation,
-)
-
-
 @pytest.mark.unit
-class TestHandlerValidation:
-    """Test the validation handler directly -- not the node."""
+class TestHandlerADRGenerationStructure:
+    def test_result_status_ok(self) -> None:
+        extraction = _make_extraction()
+        request = ModelADRGenerationRequest(extraction=extraction, run_id="run-001")
+        result = HandlerADRGeneration().handle(request)
+        assert result.status == EnumGenerationStatus.OK
 
-    async def test_valid_data_passes(self) -> None:
-        handler = HandlerValidation()
-        rules = [
-            {
-                "rule_id": "VAL-001",
-                "detection_strategy": {
-                    "type": "field_presence",
-                    "required_fields": ["user_id", "email"],
-                },
-            }
-        ]
-        result = await handler.handle(
-            {"user_id": "u1", "email": "a@b.com"},  # sanitization-ok: illustrative example value, not a real address
-            rules,
-            input_envelope_id=uuid4(),
-            correlation_id=uuid4(),
-        )
-        assert result.result["valid"] is True
-        assert result.result["errors"] == []
+    # ...
 
-    async def test_missing_field_fails(self) -> None:
-        handler = HandlerValidation()
-        rules = [
-            {
-                "rule_id": "VAL-001",
-                "detection_strategy": {
-                    "type": "field_presence",
-                    "required_fields": ["user_id"],
-                },
-            }
-        ]
-        result = await handler.handle(
-            {},
-            rules,
-            input_envelope_id=uuid4(),
-            correlation_id=uuid4(),
-        )
-        assert result.result["valid"] is False
-        assert len(result.result["errors"]) == 1
+    def test_markdown_has_iso_date_from_timestamp(self) -> None:
+        # Date is derived from provenance.timestamp, not the wall clock.
+        extraction = _make_extraction(timestamp="2026-05-08T10:00:00Z")
+        request = ModelADRGenerationRequest(extraction=extraction)
+        result = HandlerADRGeneration().handle(request)
+        assert "**Date**: 2026-05-08" in result.markdown
 ```
 
-## Related Documentation
+`_make_extraction` is a helper in the same file that builds a `ModelDecisionExtraction` with defaults. The same file also pins determinism, which every compute node should test:
 
-| Topic | Document |
-|-------|----------|
-| Node archetypes reference | Node Archetypes |
-| Handler contract guide | Handler Contract Guide |
-| Four-node architecture | ONEX Four-Node Architecture |
-| Execution shapes | Canonical Execution Shapes |
-| Container types | Container Types |
-| Coding standards | CLAUDE.md |
+```python
+@pytest.mark.unit
+class TestHandlerADRGenerationDeterminism:
+    def test_same_input_produces_identical_output(self) -> None:
+        extraction = _make_extraction()
+        request = ModelADRGenerationRequest(extraction=extraction, run_id="run-det")
+        handler = HandlerADRGeneration()
+        result_a = handler.handle(request)
+        result_b = handler.handle(request)
+        assert result_a.markdown == result_b.markdown
+```
+
+## Checklist
+
+- [ ] The handler reads only its request: no files, network, database, environment or clock.
+- [ ] Request and result models use `frozen=True, extra="forbid"`.
+- [ ] `handle(self, request: ModelX) -> ModelY` is the only entry point, and it returns the result model.
+- [ ] The contract says `node_archetype: compute`, `purity: pure`, `idempotent: true`, and names a `terminal_event`.
+- [ ] Tests call `handle()` directly and check determinism.
+
+## Current limits
+
+- None of the five execution shapes targets a compute node, yet compute nodes, this one included, subscribe to a command topic in their contract. Treat the contract as the description of how a compute node is wired; see [ONEX Canonical Execution Shapes](../architecture/onex-canonical-execution-shapes.md).
+- Contracts in the public repositories bind handlers in two ways: `handler_routing.handlers` with `operation_match`, as here, and a single `handler_routing.default_handler`, as the scaffold writes. Both forms are in use.
+
+## Related documentation
+
+- [COMPUTE Node Tutorial](onex-node-building-03-compute-node-tutorial.md)
+- [Build Your First Node](omnibase-core-first-node.md)
+- [Handler Authoring Guide](handler-authoring-guide.md)
+- [ONEX Canonical Execution Shapes](../architecture/onex-canonical-execution-shapes.md)
+- [ONEX Four-Node Architecture](../architecture/onex-four-node-architecture.md)
+- [Node Purity Guarantees](../architecture/onex-node-purity-guarantees.md)
