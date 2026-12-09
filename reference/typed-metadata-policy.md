@@ -10,8 +10,7 @@ refs: []
 # Typed-Metadata Policy
 
 > **Source**: onex_change_control `docs/policy/typed-metadata-policy.md`. Migrated to the
-> knowledge base 2026-08-25 with the guard-script centralization status corrected against the
-> live repo (see the migration note in §5).
+> knowledge base 2026-08-25.
 
 ## 1. Rule
 
@@ -56,7 +55,7 @@ class ClaudeHookResultMetadataDict(TypedDict, total=False):
     reason: str
     kafka_emission: str
 
-class ModelClaudeHookResult(StampedModel):
+class ModelClaudeHookResult(BaseModel):
     metadata: ClaudeHookResultMetadataDict = Field(default_factory=dict)
 ```
 
@@ -87,7 +86,7 @@ If you cannot name a concrete external consumer, use Strategy B instead.
    metadata: dict[str, object] = Field(default_factory=dict)
    ```
 
-2. The pre-commit hook (installed via the `check-no-untyped-metadata` entry point — see §5) scans for `dict[str, Any]` and `dict[str, object]` in Pydantic model files. Lines bearing `ONEX_EXCLUDE: dict_str_any` are skipped.
+2. The pre-commit hook `no-untyped-metadata` (omnibase_core's `node_no_untyped_metadata_check_compute`, run as `python -m omnibase_core.nodes.node_no_untyped_metadata_check_compute.runtime_no_untyped_metadata_check`) scans for a `metadata` field typed `dict[str, Any]` or `dict[str, object]`. Lines containing `ONEX_EXCLUDE:` are skipped.
 
 3. If your exemption reason cannot name:
    - A concrete external consumer, **or**
@@ -102,7 +101,7 @@ If you cannot name a concrete external consumer, use Strategy B instead.
 **Before (untyped):**
 
 ```python
-class ModelValueContainer(StampedModel):
+class ModelValueContainer(BaseModel):
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 # Caller:
@@ -113,7 +112,7 @@ if container.metadata.get("allow_empty", False):
 **After (typed field):**
 
 ```python
-class ModelValueContainer(StampedModel):
+class ModelValueContainer(BaseModel):
     allow_empty: bool = Field(
         default=False,
         description="When True, the container accepts empty values without raising ValidationError",
@@ -128,7 +127,7 @@ The string-literal access is gone. Mypy catches typos. Autocomplete works.
 
 ### Strategy B: `ClaudeHookResultMetadataDict` on `ModelClaudeHookResult`
 
-**TypedDict definition:**
+**TypedDict definition** (abridged from `omniintelligence`, `node_claude_hook_event_effect/models/model_claude_hook_result.py`, where the real TypedDict has more keys):
 
 ```python
 from typing import TypedDict
@@ -142,7 +141,7 @@ class ClaudeHookResultMetadataDict(TypedDict, total=False):
 **Field replacement:**
 
 ```python
-class ModelClaudeHookResult(StampedModel):
+class ModelClaudeHookResult(BaseModel):
     # Was: metadata: dict[str, Any]
     metadata: ClaudeHookResultMetadataDict = Field(default_factory=dict)
 ```
@@ -152,7 +151,7 @@ All keys are enumerated. Any new key requires updating the TypedDict, which mypy
 ### Strategy C: `ModelHandlerContract.metadata` ONEX_EXCLUDE
 
 ```python
-class ModelHandlerContract(StampedModel):
+class ModelHandlerContract(BaseModel):
     # ONEX_EXCLUDE: dict_str_any - Handler contracts are extended by third-party node authors who register arbitrary config; the ONEX plugin protocol does not constrain the keyspace
     metadata: dict[str, object] = Field(default_factory=dict)
 ```
@@ -198,17 +197,6 @@ A bare `except Exception` (BLE001 violation) silently swallowed the error for mo
 
 Removing the BLE001 (`except Exception: pass`) suppression forces an audit of every bare exception catch in the codebase. Many of these catches exist specifically to paper over untyped metadata access. Fixing them surfaces the underlying issue: metadata fields that should be typed.
 
-### Guard script — centralized, not a future path
+### Guard script — centralized in omnibase_core
 
-> **2026-08-25 migration correction.** The source document described centralization as a
-> "future centralization path," pending downstream repos declaring `onex_change_control` as a
-> dev dependency. Verified live: `onex_change_control/pyproject.toml` already registers
-> `check-no-untyped-metadata = "onex_change_control.scripts.check_no_untyped_metadata:main"`
-> as an entry point, backed by `src/onex_change_control/scripts/check_no_untyped_metadata.py`
-> (its own docstring: "Centralized in onex_change_control ... so downstream repos consume a
-> single canonical copy"). `omniclaude` no longer carries a local
-> `scripts/check_no_untyped_metadata.py` implementation — it consumes the entry point via its
-> `onex_change_control` dependency (only a test file referencing the shared script remains in
-> that repo). The centralization already happened.
-
-The guard script `check-no-untyped-metadata` enforces this policy by scanning Pydantic model files for `dict[str, Any]` and `dict[str, object]`. Lines with `ONEX_EXCLUDE: dict_str_any` are exempt. Each downstream repo runs it as a pre-commit hook and/or CI check by declaring `onex_change_control` as a dependency and invoking the entry point directly — there is one canonical implementation, not a per-repo copy.
+The guard lives in omnibase_core as a COMPUTE node. Downstream repositories call it from their own pre-commit configuration through their locked `omnibase-core`, and do not depend on `onex_change_control`. (`omnibase_infra` also keeps a standalone `scripts/check_no_untyped_metadata.py` with the same pattern.)

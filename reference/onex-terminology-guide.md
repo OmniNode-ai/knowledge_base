@@ -116,7 +116,7 @@ config = ModelContainer.create(
 - ✅ "metadata wrapper"
 - ❌ "DI container" (wrong type!)
 
-**See**: `docs/architecture/CONTAINER_TYPES.md` for complete guide.
+**See**: [onex-container-types.md](../architecture/onex-container-types.md) for complete guide.
 
 ---
 
@@ -429,15 +429,15 @@ fi
 
 ## References
 
-- **Container Types Guide**: `docs/architecture/CONTAINER_TYPES.md`
-- **Node Building Guide**: `docs/guides/node-building/README.md`
-- **Protocol Architecture**: `docs/architecture/PROTOCOL_ARCHITECTURE.md`
+- **Container Types Guide**: [onex-container-types.md](../architecture/onex-container-types.md)
+- **Node Building Guide**: [onex-node-building-overview.md](../guides/onex-node-building-overview.md)
+- **Protocol Architecture**: [onex-protocol-architecture.md](../architecture/onex-protocol-architecture.md)
 
 ---
 
 ## Questions?
 
-**Container confusion?** → See `docs/architecture/CONTAINER_TYPES.md`
+**Container confusion?** → See [onex-container-types.md](../architecture/onex-container-types.md)
 **Version references?** → Use "ONEX v2.0" format
 **Node capitalization?** → ALL CAPS in code, lowercase in prose
 **Protocol naming?** → "protocol interface" (architecture) or "protocol name" (API docs)
