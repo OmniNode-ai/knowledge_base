@@ -9,8 +9,7 @@ refs: []
 
 # Context Enrichment Pipeline Architecture
 
-Context enrichment is a hook step, in the OmniNode Claude Code plugin, meant to add short
-project-specific notes to a prompt before the model sees it. Its runner lives in the public
+Context enrichment is a hook step in the OmniNode Claude Code plugin. Its runner lives in the public
 `omniclaude` repository.
 
 [How OmniNode works](../guides/how-omninode-works.md) calls enrichment a separate, optional hook

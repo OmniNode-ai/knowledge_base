@@ -45,10 +45,9 @@ input as JSON on stdin. The script:
    `OMNICLAUDE_HOOK_CAPTURE` set to `0`, `off`, `false` or `no` turns it off.
 5. Returns no `additionalContext`.
 
-The other bus mirrors follow the same pattern: `session_start_bus_mirror.sh` appends
-`session.started`, `post_tool_use_bus_mirror.sh` appends `tool.executed`,
-`session_end_bus_mirror.sh` appends `session.ended`, and `stop_content_capture.sh` journals the
-reply.
+`session_start_bus_mirror.sh` appends `session.started`, `post_tool_use_bus_mirror.sh` appends
+`tool.executed`, `session_end_bus_mirror.sh` appends `session.ended`, and `stop_content_capture.sh`
+journals the reply.
 
 A separate, long-running drainer process, `hooks/lib/hook_emit_drainer.py`, publishes the backlog
 through omnimarket's `HandlerEventEmitEffect` to the bus lane declared in

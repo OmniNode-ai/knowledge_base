@@ -17,9 +17,7 @@ For what the registered hooks do today, see [Hook Data Flow Architecture](../arc
 
 ## How a hook is put together
 
-Every registration must also be declared in the hook inventory (step 4), or CI fails. The worked example in this guide is the PostToolUse secret-redaction guard:
-`hooks/scripts/post_tool_use_secret_redact_guard.sh` runs `hooks/lib/post_tool_use_secret_redact_guard.py`
-after every Bash call and rewrites secret-shaped text in the output before it reaches the transcript.
+Every registration must also be declared in the hook inventory (step 4), or CI fails. The worked example in this guide is the PostToolUse secret-redaction guard.
 
 The hook input uses snake_case keys: `session_id`, `tool_name`, `tool_input`, `tool_response`,
 `tool_use_id`, `cwd`, `transcript_path` and so on, depending on the event.
@@ -96,7 +94,7 @@ What to keep in a new script:
   (from `common.sh`) exits when the hook's bit is cleared in `ONEX_HOOKS_MASK`, for example
   `onex_hook_gate POST_TOOL_USE_QUALITY || exit 0` in `post-tool-use-quality.sh`. Bit names come
   from `hooks/lib/hook_bits.sh`, which is generated from omnibase_core (its header names the
-  generator); do not edit it by hand. Security guards deliberately take no mask bit.
+  generator); do not edit it by hand.
 
 ## 3. Register it in hooks.json
 
