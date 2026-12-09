@@ -99,9 +99,6 @@ await handler.initialize({
 })
 ```
 
-For what `HandlerMCP` and the MCP server node do with a tool call, and their current
-limits, read [MCP Service Architecture](../architecture/mcp-service-architecture.md).
-
 ---
 
 ## See Also

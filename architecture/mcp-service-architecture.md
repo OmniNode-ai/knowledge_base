@@ -44,8 +44,8 @@ mcp:
 
 ## How an agent reaches a tool
 
-The MCP server node (omnimarket `node_mcp_server_effect`) serves the MCP protocol at `/mcp` on the runtime's HTTP port,
-lists tools from the node registry, authenticates each caller and admits each call.
+The MCP server node (omnimarket `node_mcp_server_effect`) serves the MCP protocol at `/mcp` on the runtime's HTTP port
+and authenticates each caller.
 The runtime serves the node's ASGI app because the node's contract declares:
 
 ```yaml
@@ -74,7 +74,6 @@ A request to `POST /mcp` then goes through these steps:
    optionally `tool_names` (the grant). The request must also carry the header
    `X-ONEX-Agent-Id` equal to the credential's `agent_id`. Otherwise the answer is
    HTTP 401. With `ONEX_MCP_CREDENTIALS` unset, every caller gets 401.
-3. **`tools/list`** returns the tools the caller may see, under the rule above.
 
 ## `HandlerMCP`
 
@@ -124,8 +123,7 @@ in any deployment the network can reach.
 - In omnimarket, `node_mcp_server_effect` is marked `lifecycle: experimental`.
 - In omnimarket, the MCP server node's bootstrap overlay allows only `delegate`.
 - For the omnimarket MCP server node, the runtime calls `create_mounted_app()` with
-  no arguments, so no dispatcher is passed and an admitted `tools/call` returns the error result
-  "MCP tool dispatcher is not configured".
+  no arguments, so no dispatcher is passed.
 - In omnibase_infra, `HandlerMCP` builds its lifecycle without a bus or projection
   reader, so only `dev_mode` contract scanning fills its registry, and tools found
   that way carry no `endpoint`.

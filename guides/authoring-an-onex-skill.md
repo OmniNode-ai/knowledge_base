@@ -15,8 +15,7 @@ This page is the reference behind [Adding a Skill](adding-a-skill.md).
 
 The rule behind the gate is that **a dispatch skill is one CLI call**. Building
 the payload, running the node and extracting the result all happen inside the
-`onex skill` command (or `onex delegate`), so the skill's markdown only names the
-command and says how to present what it prints.
+`onex skill` command (or `onex delegate`).
 
 The validator is `omnibase_core.validators.skill_dispatch_receipt_mode` in
 omnibase_core. Its command line:
@@ -27,8 +26,7 @@ python -m omnibase_core.validators.skill_dispatch_receipt_mode \
     --allowlist .onex_ratchets/skill_receipt_mode_allowlist.yaml
 ```
 
-`scripts/check_skill_dispatch_receipt_mode_wrapper.sh` runs the same command
-against a pinned omnibase_core. Directories whose names start with `_` (`_lib`,
+Directories whose names start with `_` (`_lib`,
 `_bin`, `_shared`) are shared infrastructure, not skills, and are skipped.
 
 It applies four checks to every skill:

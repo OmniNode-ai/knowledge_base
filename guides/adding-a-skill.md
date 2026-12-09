@@ -84,7 +84,7 @@ Use this path when the work is done by a node. The skill itself carries no logic
 ## Path 2: a methodology skill
 
 Use this path for a procedure Claude follows itself, with no backing node (for
-example `retro`, `handoff` or the `lean_*` skills).
+example `retro` or the `lean_*` skills).
 
 ```
 plugins/onex/skills/my_skill/
