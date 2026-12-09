@@ -14,7 +14,7 @@ refs: []
 
 # Common Pitfalls - What to Avoid When Building Nodes
 
-The mistakes below are the ones that most often make an ONEX node wrong, slow or hard to test. Each says what goes wrong and what to do instead. The fixes all come back to the same shape: a contract, a handler with one `handle(self, request: ModelX) -> ModelY` method, and frozen, `extra="forbid"` models, as built in the [node tutorials](onex-node-building-03-compute-node-tutorial.md) and the [Handler Authoring Guide](handler-authoring-guide.md).
+The mistakes below are the ones that most often make an ONEX node wrong, slow or hard to test. Each says what goes wrong and what to do instead. The fixes all come back to the same shape: a contract, a handler with one `handle(self, request: ModelX) -> ModelY` method, and `extra="forbid"` models, as built in the [node tutorials](onex-node-building-03-compute-node-tutorial.md) and the [Handler Authoring Guide](handler-authoring-guide.md).
 
 ## Architecture pitfalls
 
@@ -28,7 +28,7 @@ The node class is a stub the scaffold writes. Logic added to it is invisible to 
 
 A COMPUTE handler that writes a file, a REDUCER that calls an API, or an ORCHESTRATOR that copies data itself. `purity: pure` for compute and reducer means the same input always gives the same output and nothing outside changes.
 
-**Do instead**: split the work. I/O goes into an EFFECT node. A reducer that decides something should happen returns an intent (a `ModelIntent` with a typed payload from `omnibase_core.models.reducer.payloads`) for an EFFECT node to carry out. An orchestrator returns the work for other nodes and does none of it. See [Pattern 5](onex-node-building-07-patterns-catalog.md#pattern-5-order-state-machine) and [Pattern 6](onex-node-building-07-patterns-catalog.md#pattern-6-fan-out).
+**Do instead**: split the work. I/O goes into an EFFECT node. A reducer that decides something should happen returns an intent (a `ModelIntent` with a typed payload from `omnibase_core.models.reducer.payloads`) for an EFFECT node to carry out. An orchestrator returns the work for other nodes and does none of it. See [Pattern 6](onex-node-building-07-patterns-catalog.md#pattern-6-fan-out).
 
 ### 3. Calling other nodes directly
 
@@ -109,7 +109,7 @@ Let cancellation propagate. `except Exception` does not catch it; an explicit `e
 
 A cache or result list kept on a handler instance grows without bound and makes the handler's output depend on what it handled before. That breaks purity for compute and reducer handlers and makes every handler harder to test.
 
-**Do instead**: handlers hold only their injected dependencies. Reducer state travels in the request and response ([Pattern 5](onex-node-building-07-patterns-catalog.md#pattern-5-order-state-machine)). If a cache is worth having, it belongs behind a protocol in an EFFECT node or at the caller.
+**Do instead**: handlers hold only their injected dependencies. Reducer state travels in the request and response. If a cache is worth having, it belongs behind a protocol in an EFFECT node or at the caller.
 
 ## Threading pitfalls
 
@@ -150,7 +150,7 @@ A setting read as a bare string and used later fails far from its cause.
 - Logic lives in the handler; the node class stays a stub.
 - One node kind per node: I/O only in EFFECT nodes, intents from reducers, work lists from orchestrators.
 - `handle(self, request: ModelX) -> ModelY`, no envelope.
-- Frozen, `extra="forbid"` models, one per file, typed payloads instead of dicts.
+- `extra="forbid"` models, one per file, typed payloads instead of dicts.
 - `ModelOnexError` with a specific code and the original exception chained; cancellation propagates.
 - Topics in the contract.
 

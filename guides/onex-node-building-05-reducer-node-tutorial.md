@@ -33,7 +33,7 @@ As a node, a reducer has the same handler shape as every other kind: `handle(sel
 
 The caller owns the state. The handler receives it in each request and returns the next one; it keeps nothing between calls.
 
-To create a project, scaffold a node, test it and run it, follow [Build Your First Node](omnibase-core-first-node.md). [Pattern 5](onex-node-building-07-patterns-catalog.md#pattern-5-order-state-machine) in the patterns catalog shows a reducer handler that returns an intent.
+To create a project, scaffold a node, test it and run it, follow [Build Your First Node](omnibase-core-first-node.md).
 
 ## Next steps
 
