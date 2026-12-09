@@ -28,7 +28,7 @@ A mixin and a subcontract with matching names are not automatically connected. A
 
 | Mixin | Subcontract | How they connect | Contract field |
 |---|---|---|---|
-| `MixinFSMExecution` | `ModelFSMSubcontract` | `execute_fsm_transition(fsm_contract, trigger, context)`, `validate_fsm_contract(fsm_contract)`, `reset_fsm_state(fsm_contract)` and `is_terminal_state(fsm_contract)` take the subcontract. `NodeReducer` loads it from `contract.state_machine` when it is constructed. | `state_machine` (alias `state_transitions`) on `ModelContractReducer` |
+| `MixinFSMExecution` | `ModelFSMSubcontract` | `execute_fsm_transition(fsm_contract, trigger, context)`, `validate_fsm_contract(fsm_contract)`, `reset_fsm_state(fsm_contract)` and `is_terminal_state(fsm_contract)` take the subcontract. | `state_machine` (alias `state_transitions`) on `ModelContractReducer` |
 | `MixinHandlerRouting` | `ModelHandlerRoutingSubcontract` | `_init_handler_routing(handler_routing, ...)` builds the routing table that `route_to_handlers` uses | `handler_routing` on every contract (`ModelContractBase`) |
 | `MixinComputeExecution` | `ModelComputeSubcontract` | `execute_contract_pipeline(contract: ModelComputeSubcontract, ...)` and `validate_compute_contract(contract)` | none; passed as an argument |
 

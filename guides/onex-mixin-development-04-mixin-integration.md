@@ -48,17 +48,7 @@ The archetype contract models (`ModelContractEffect`, `ModelContractCompute`, `M
 | Reducer | `state_machine` (or its alias `state_transitions`), `event_type`, `aggregation`, `state_management`, `caching`, `workflow_coordination` |
 | Orchestrator | none (`workflow_coordination` here is a `ModelWorkflowConfig`, not a subcontract) |
 
-Contract identity uses `name`, `node_type` (an `EnumNodeType` member such as `REDUCER_GENERIC`) and a structured `contract_version` (`{major, minor, patch}`). This is the start of a real reducer contract from `omnibase_infra` (`src/omnibase_infra/nodes/node_chain_verify_reducer/contract.yaml`):
-
-```yaml
-name: "node_chain_verify_reducer"
-node_type: "REDUCER_GENERIC"
-contract_version:
-  major: 1
-  minor: 0
-  patch: 1
-node_version: "1.0.1"
-```
+Contract identity uses `name`, `node_type` (an `EnumNodeType` member such as `REDUCER_GENERIC`) and a structured `contract_version` (`{major, minor, patch}`).
 
 Most subcontract models set `extra="ignore"`, so a misspelled key inside a block is dropped without an error. Copy field names from the model file.
 
@@ -86,8 +76,6 @@ Each mixin adds its own methods.
 | `MixinFSMExecution` | `async execute_fsm_transition(fsm_contract: ModelFSMSubcontract, trigger: str, context)`, `async validate_fsm_contract(fsm_contract)`, `get_current_fsm_state()`, `get_fsm_state_history()`, `initialize_fsm_state(...)`, `reset_fsm_state(fsm_contract)`, `is_terminal_state(fsm_contract)` |
 | `MixinHandlerRouting` | `route_to_handlers(...)`, `validate_handler_routing()`, `get_routing_table()` |
 
-- **Reducer.** When `NodeReducer` is constructed, if the node has a `contract` with a `state_machine`, it keeps it as `self.fsm_contract` and initializes the FSM state. Otherwise FSM capability is inactive.
-
 For the effect archetype, see [Effect Subcontracts](onex-effect-subcontracts.md).
 
 ## Step 5: Test
@@ -96,7 +84,6 @@ Every base class needs a container, so construct the node with a `ModelONEXConta
 
 ## Current limits
 
-- In `omnibase_core`, no YAML mixin definition exists.
 - In `omnibase_core`, some subcontracts have no contract field at all, among them `ModelHealthCheckSubcontract`, `ModelMetricsSubcontract`, `ModelRetrySubcontract`, `ModelCircuitBreakerSubcontract`, `ModelDiscoverySubcontract` and `ModelEventHandlingSubcontract`; you can build them in code, but no node contract carries them and no mixin reads them for you.
 
 ## Next steps

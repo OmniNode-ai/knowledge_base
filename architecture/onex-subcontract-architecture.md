@@ -20,7 +20,6 @@ A **subcontract** is a Pydantic model that describes one piece of a node's confi
 1. **The contract model declares the fields.** `ModelContractBase` declares `event_bus` (a `ModelEventBusSubcontract`) and `handler_routing` (a `ModelHandlerRoutingSubcontract`), so every archetype contract has both. The compute, effect and reducer models declare more; for example, `ModelContractReducer` declares `state_machine`, a `ModelFSMSubcontract` that YAML may also write as `state_transitions`.
 2. **Every subcontract field is optional.** These fields default to `None`, so a contract carries only the subcontracts it needs.
 3. **Some subcontracts are passed in code instead.** A `ModelEffectSubcontract` is held in the `NodeEffect.effect_subcontract` attribute, and a `ModelComputeSubcontract` is the argument of `MixinComputeExecution.execute_contract_pipeline`.
-4. **The node reads its subcontract at run time.** `NodeReducer` inherits `MixinFSMExecution`. When it is constructed, if the node's contract has a `state_machine`, it keeps it as `fsm_contract` and initializes the FSM state; otherwise FSM capability is inactive. `execute_fsm_transition(fsm_contract, trigger, context)` runs one transition.
 
 [Pure FSM Reducer Pattern](onex-pure-fsm-reducer-pattern.md) describes how reducers use an FSM.
 
