@@ -31,8 +31,6 @@ and it is **pure**: no I/O, no clock. The same state and event always give the s
 
 As a node, a reducer has the same handler shape as every other kind: `handle(self, request: ModelX) -> ModelY`. The two arguments and two results of `delta` are composed into one request and one response. omnibase_core's own compliance report reducer (`omnibase_core/nodes/node_compliance_report_reducer/`) does exactly this: its request model holds `state` and `check_result`, and its response model holds the new `state` and the `intents`.
 
-The caller owns the state. The handler receives it in each request and returns the next one; it keeps nothing between calls.
-
 To create a project, scaffold a node, test it and run it, follow [Build Your First Node](omnibase-core-first-node.md).
 
 ## Next steps

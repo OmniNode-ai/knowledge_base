@@ -32,8 +32,6 @@ A COMPUTE handler that writes a file, a REDUCER that calls an API, or an ORCHEST
 
 ### 3. Calling other nodes directly
 
-A handler that imports another node's handler and calls it, or reaches into another node's state, ties the two together: neither can be deployed, replaced or tested alone.
-
 **Do instead**: nodes talk through the topics declared in their contracts. Where code resolves services from the DI container, `ModelONEXContainer.get_service` takes the protocol class, not a string:
 
 ```python
@@ -105,8 +103,6 @@ Let cancellation propagate. `except Exception` does not catch it; an explicit `e
 **Do instead**: use an async client, or move the blocking call off the loop with `await asyncio.to_thread(...)`. If the handler has nothing to await, make it a plain `def handle`.
 
 ### 2. State that grows on the handler
-
-A cache or result list kept on a handler instance grows without bound and makes the handler's output depend on what it handled before. That breaks purity for compute and reducer handlers and makes every handler harder to test.
 
 **Do instead**: handlers hold only their injected dependencies. Reducer state travels in the request and response. If a cache is worth having, it belongs behind a protocol in an EFFECT node or at the caller.
 
