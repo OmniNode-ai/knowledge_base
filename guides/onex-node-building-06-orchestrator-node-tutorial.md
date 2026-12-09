@@ -18,13 +18,13 @@ summary: "A tutorial for building a Data Processing Pipeline Orchestrator that c
 **Prerequisites**: the [COMPUTE](onex-node-building-03-compute-node-tutorial.md), [EFFECT](onex-node-building-04-effect-node-tutorial.md) and [REDUCER](onex-node-building-05-reducer-node-tutorial.md) node tutorials.
 **What you'll build**: an ORCHESTRATOR node that plans a directory backup: it finds the files to back up and hands one request per file to the file-backup EFFECT node from the EFFECT tutorial.
 
-Every file, command and output below was run: the tests pass, `onex validate` passes, and the outputs shown are what the commands printed.
+Every file, command and output below was run against the current `omnibase_core` source: the tests pass, `onex validate` passes, and the outputs shown are what the commands printed.
 
 ## What an ORCHESTRATOR node is
 
 An ORCHESTRATOR coordinates other nodes. It decides what work has to happen and in what order, and hands that work on; it does not do the work itself. Copying files belongs to an EFFECT node, arithmetic to a COMPUTE node, folding results into state to a REDUCER. An orchestrator that starts doing any of those has grown business logic it should not hold.
 
-Orchestrators do not compute results for their callers. What they produce is work for other nodes, expressed as events and requests. See [ONEX Four-Node Architecture](../architecture/onex-four-node-architecture.md) and [Canonical Execution Shapes](../architecture/onex-canonical-execution-shapes.md).
+What an orchestrator produces is work for other nodes, expressed as events and requests; at the dispatch-engine level its output may carry `events[]` and `intents[]` but no `result` (see [Output rules for dispatch-engine handlers](#output-rules-for-dispatch-engine-handlers)). See [ONEX Four-Node Architecture](../architecture/onex-four-node-architecture.md) and [Canonical Execution Shapes](../architecture/onex-canonical-execution-shapes.md).
 
 As a node, an orchestrator has the same handler shape as every other kind, `handle(self, request: ModelX) -> ModelY`. omnibase_core's own compliance orchestrator (`omnibase_core/nodes/node_compliance_orchestrator/`) is a small real example: its handler walks a directory for `contract.yaml` files and returns one check request per file for downstream COMPUTE nodes to process. This tutorial builds the same fan-out for backups.
 
@@ -254,15 +254,13 @@ uv pip install --python ../.venv/bin/python pytest
 ```text
 Validating ....
   [PASS] architecture
-       Files processed: 6
   [PASS] union-usage
-       Files processed: 12
   [PASS] contracts
-       Files processed: 1
   [PASS] patterns
-       Files processed: 12
 All validations passed!
 ```
+
+Each check also prints a `Files processed` count, left out here because it depends on what else is in your project directory.
 
 Install the project (`uv pip install --python ../.venv/bin/python -e .`), make a directory with two text files, and run the contract through `RuntimeLocal` with the `run_local.py` helper from the [first-node tutorial](omnibase-core-first-node.md#step-8-validate-and-run-the-node):
 
@@ -317,8 +315,8 @@ workflow_coordination:
 The block is read as a `ModelContractWorkflowDefinition` (`omnibase_core.models.contracts`):
 
 - `workflow_metadata` names the workflow; `workflow_name` is required.
-- `execution_graph.nodes` lists the steps. Each has a `node_id` and a `node_type` (an `EnumNodeType` member such as `COMPUTE_GENERIC`, `EFFECT_GENERIC`, `REDUCER_GENERIC` or `ORCHESTRATOR_GENERIC`), and optionally `depends_on` (a list of other `node_id`s), a `description` and a free-form `step_config` mapping.
-- A `depends_on` entry that names an undeclared `node_id` is rejected: `Execution graph node 'back_up_file' depends on undeclared node_id(s): ['nope']`.
+- `execution_graph.nodes` lists the steps. Each has a `node_id` and a `node_type`, and optionally `depends_on` (a list of other `node_id`s). Both are plain strings; the examples use the node-kind names `COMPUTE_GENERIC`, `EFFECT_GENERIC`, `REDUCER_GENERIC` and `ORCHESTRATOR_GENERIC`, but the model does not check that a `node_type` is one of them. Other keys on a step, such as `description` and `step_config`, are ignored by this model.
+- When the block is validated as a `ModelContractWorkflowDefinition`, a `depends_on` entry that names an undeclared `node_id` is rejected: `Execution graph node 'back_up_file' depends on undeclared node_id(s): ['nope']`. In the project above, `onex validate` and `RuntimeLocal` both accepted a contract with such an entry, so do not rely on them to catch it.
 - The graph's key is `nodes`. Unknown keys are ignored rather than rejected, so a graph written under `steps:` validates and is empty.
 - `coordination_rules` is an optional free-form mapping, not checked by this model.
 
@@ -330,9 +328,9 @@ Adding the block leaves `onex validate` passing and the local run above unchange
 
 - Without a loaded workflow definition, `process` raises `ModelOnexError` with `ORCHESTRATOR_STRUCT_WORKFLOW_NOT_LOADED`.
 - `ModelOrchestratorInput` requires a `workflow_id` and a list of `steps`, each a `ModelWorkflowStep` (`omnibase_core.models.contracts.model_workflow_step`). A step needs `step_name` and a `step_type` of `compute`, `effect`, `reducer`, `orchestrator`, `parallel` or `custom`; its `step_id` and `depends_on` entries are UUIDs.
-- `EnumExecutionMode` has `SEQUENTIAL`, `PARALLEL` and `BATCH`. `CONDITIONAL` and `STREAMING` are reserved and not implemented.
+- `EnumExecutionMode` has `SEQUENTIAL`, `PARALLEL` and `BATCH` for use. `CONDITIONAL` and `STREAMING` are reserved: the executor rejects them with `ModelOnexError`.
 - The work it hands on is a list of `ModelAction` (`omnibase_core.models.orchestrator.model_action`). An action requires `action_type` (`EnumActionType`: `COMPUTE`, `EFFECT`, `REDUCE`, `ORCHESTRATE`, `CUSTOM`), `target_node_type`, `payload`, `lease_id` and `epoch`. The payload must implement `ProtocolActionPayload`: use a class from `omnibase_core.models.orchestrator.payloads` such as `ModelDataActionPayload`, `ModelFilesystemActionPayload` or `ModelTransformationActionPayload`, never a plain `dict`.
-- `ModelOrchestratorOutput` reports `execution_status`, `execution_time_ms` (an integer), `start_time` and `end_time` (ISO-8601 strings), `completed_steps`, `failed_steps`, `skipped_steps`, `step_outputs`, `errors`, `metrics` (string keys, float values) and `actions_emitted`.
+- `ModelOrchestratorOutput` reports the execution status, the completed, failed and skipped steps, and the actions emitted (`actions_emitted`).
 
 For a new node, the handler shape above is the path `onex new node` scaffolds.
 
@@ -344,7 +342,8 @@ A message handler registered directly with the dispatch engine returns a `ModelH
 
 - **The workflow graph is empty after loading**: the graph is under a key other than `nodes`.
 - **`ModuleNotFoundError` when running the node**: install the project with `uv pip install --python ../.venv/bin/python -e .`.
-- **`patterns` check fails on a method name**: the entry point is `handle`; `process`, `run` and `execute` are rejected as too generic.
+- **`Sign in first: run onex login.`**: see the note under Project setup in the [EFFECT tutorial](onex-node-building-04-effect-node-tutorial.md#project-setup).
+- **`patterns` check lists a method name**: the entry point is `handle`; `onex validate` reports `process`, `run` and `execute` as too generic (the check passes with the issue listed; `onex validate --strict` fails it).
 
 ## Next steps
 

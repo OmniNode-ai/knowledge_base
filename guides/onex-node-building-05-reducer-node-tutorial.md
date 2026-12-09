@@ -18,7 +18,7 @@ summary: "A tutorial on building a Pure FSM Metrics Aggregator REDUCER node, pre
 **Prerequisites**: [What is a Node?](onex-node-building-01-what-is-a-node.md), [Node Types](onex-node-building-02-node-types.md), the [COMPUTE Node Tutorial](onex-node-building-03-compute-node-tutorial.md) and the [EFFECT Node Tutorial](onex-node-building-04-effect-node-tutorial.md).
 **What you'll build**: a REDUCER node that folds metric samples into a running aggregate and asks for a warning to be logged when a value crosses a threshold.
 
-Every file, command and output below was run: the tests pass, `onex validate` passes, and the outputs shown are what the commands printed.
+Every file, command and output below was run against the current `omnibase_core` source: the tests pass, `onex validate` passes, and the outputs shown are what the commands printed.
 
 ## What a REDUCER node is
 
@@ -334,15 +334,13 @@ uv pip install --python ../.venv/bin/python pytest
 ```text
 Validating ....
   [PASS] architecture
-       Files processed: 7
   [PASS] union-usage
-       Files processed: 13
   [PASS] contracts
-       Files processed: 1
   [PASS] patterns
-       Files processed: 13
 All validations passed!
 ```
+
+Each check also prints a `Files processed` count, left out here because it depends on what else is in your project directory.
 
 Install the project (`uv pip install --python ../.venv/bin/python -e .`) and run it through `RuntimeLocal` with the `run_local.py` helper from the [first-node tutorial](omnibase-core-first-node.md#step-8-validate-and-run-the-node). Save this as `input.json`:
 
@@ -453,8 +451,8 @@ and it does less than its input fields suggest:
 
 - It raises `ModelOnexError` with `VALIDATION_ERROR` (`FSM contract not loaded`) when the node has no state machine loaded.
 - Each call runs **one** FSM transition, for the trigger named in `input_data.metadata.trigger` (default `"process"`).
-- The output's `result` is the input `data`, passed through unchanged. Nothing is summed, windowed or de-duplicated; `conflicts_resolved` is always 0 and `batches_processed` 1. The `reduction_type`, `conflict_resolution` and `streaming_mode` inputs are not acted on; `reduction_type` and `streaming_mode` are copied into the output.
-- The output's `intents` are the FSM's intents followed by one projection intent per entry in `projection_intents`, and `fsm_metadata` records the old and new state, the transition name and whether it succeeded.
+- The output's `result` is the input `data`, passed through unchanged. Nothing is summed, windowed or de-duplicated; `conflicts_resolved` is always 0 and `batches_processed` 1. `process` does not read `conflict_resolution`; `reduction_type` is handed to the FSM context and, like `streaming_mode`, copied into the output.
+- The output's `intents` include the FSM's intents and one projection intent per entry in `projection_intents`, and `fsm_metadata` records the old and new state, the transition name and whether it succeeded.
 - It holds FSM state on the instance (`get_current_state`, `get_state_history`, `is_complete`, `snapshot_state`, `restore_state`), so an instance must not be shared between threads.
 
 Aggregation arithmetic is therefore always your code. Put it in a handler, as above.
@@ -464,6 +462,7 @@ Aggregation arithmetic is therefore always your code. Put it in a handler, as ab
 - **`ValidationError` on `payload`**: the payload is a `dict`. Use a class from `omnibase_core.models.reducer.payloads`.
 - **The state does not accumulate between runs**: by design. The reducer keeps nothing; pass the previous response's `state` in the next request.
 - **`ModuleNotFoundError` when running the node**: install the project with `uv pip install --python ../.venv/bin/python -e .`.
+- **`Sign in first: run onex login.`**: see the note under Project setup in the [EFFECT tutorial](onex-node-building-04-effect-node-tutorial.md#project-setup).
 
 ## Next steps
 

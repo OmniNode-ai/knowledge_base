@@ -32,18 +32,17 @@ A COMPUTE handler that writes a file, a REDUCER that calls an API, or an ORCHEST
 
 **Do instead**: split the work. I/O goes into an EFFECT node. A reducer that decides something should happen returns an intent (a `ModelIntent` with a typed payload from `omnibase_core.models.reducer.payloads`) for an EFFECT node to carry out. An orchestrator returns the work for other nodes and does none of it. See [Pattern 5](onex-node-building-07-patterns-catalog.md#pattern-5-order-state-machine) and [Pattern 8](onex-node-building-07-patterns-catalog.md#pattern-8-fan-out).
 
-### 3. Using the older handler shape
+### 3. Writing a node handler in the dispatch-engine shape
 
-Handlers that take an event envelope, read ids out of it, are named `execute` or `process`, or build a `ModelHandlerOutput` themselves. That is the interface of dispatch-engine message handlers, not of node handlers. `onex validate` reports the name:
+A handler that takes an event envelope, reads ids out of it, or builds a `ModelHandlerOutput` itself has the interface of a dispatch-engine message handler (`ProtocolMessageHandler`), not of a node handler. Naming the method `execute` or `process` is a related mistake: `onex validate` reports the name:
 
 ```text
   [PASS] patterns
-       Files processed: 10
        Issues: 1
          - src/pitfalls/nodes/price_check/handlers/handler_price_check.py: Line 28: Function name 'execute' is too generic - use specific domain terminology
 ```
 
-The check passes with an issue listed, so read the issues, not only the verdict.
+The check passes with an issue listed, and plain `onex validate` does not list the issues at all: run `onex --verbose validate .` and read them, not only the verdict. `onex validate --strict` makes the `patterns` check fail on them.
 
 **Do instead**: one method, `handle(self, request: ModelX) -> ModelY`, no envelope in the arguments, body or return value.
 
@@ -67,7 +66,6 @@ service = container.get_service(ProtocolUserRepository)
 
 ```text
   [FAIL] architecture
-       Files processed: 4
        Issues: 1
          - src/pitfalls/nodes/price_check/models/model_price_check_input.py: 2 models in one file: ModelPriceCheckInput, ModelExtra
 ```
@@ -151,7 +149,7 @@ A cache or result list kept on a handler instance grows without bound and makes 
 
 ### Sharing node instances across threads
 
-The node base classes are not thread-safe. `NodeReducer` and `NodeOrchestrator` keep FSM and workflow state on the instance, and concurrent use corrupts it. With `ONEX_DEBUG_THREAD_SAFETY=1` set, a `NodeEffect` used from a thread other than the one that created it raises `ModelOnexError` with `THREAD_SAFETY_VIOLATION`.
+The node base classes are not thread-safe. `NodeReducer` and `NodeOrchestrator` keep FSM and workflow state on the instance, and concurrent use corrupts it. With `ONEX_DEBUG_THREAD_SAFETY=1` in the environment when the process starts, a `NodeEffect` used from a thread other than the one that created it raises `ModelOnexError` with `THREAD_SAFETY_VIOLATION`.
 
 **Do instead**: one instance per thread or per request, or an external lock around a shared instance. Share data between threads through immutable snapshots, not live instances. See [Threading](onex-threading.md).
 

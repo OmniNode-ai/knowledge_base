@@ -18,13 +18,13 @@ summary: "A tutorial for building a File Backup Node that performs atomic file o
 **Prerequisites**: [What is a Node?](onex-node-building-01-what-is-a-node.md), [Node Types](onex-node-building-02-node-types.md), and the [COMPUTE Node Tutorial](onex-node-building-03-compute-node-tutorial.md), which this tutorial follows step for step.
 **What you'll build**: an EFFECT node that copies a file into a backup directory, atomically and without writing the same content twice.
 
-Every file, command and output below was run: the tests pass, `onex validate` passes, and the outputs shown are what the commands printed.
+Every file, command and output below was run against the current `omnibase_core` source: the tests pass, `onex validate` passes, and the outputs shown are what the commands printed.
 
 ## What an EFFECT node is
 
 An EFFECT node is the one place in an ONEX system where I/O happens: files, databases, HTTP calls, message brokers. COMPUTE and REDUCER nodes are pure and must not touch the outside world; when they need something written or fetched, an EFFECT node does it. See [Canonical Execution Shapes](../architecture/onex-canonical-execution-shapes.md) for how the four node kinds hand work to each other.
 
-Like every node, an EFFECT node is a directory holding a `contract.yaml`, a `handlers/` package and a `models/` package. The contract names the handler class and the two models; the runtime reads the contract, builds the typed request from the incoming message, calls the handler, and wraps the response. The node class holds no logic.
+Like every node, an EFFECT node is a directory holding a `contract.yaml`, a `handlers/` package and a `models/` package. The contract names the handler class and the two models; the runtime reads the contract, builds the typed request from the incoming message, calls the handler, and reports the response. The node class holds no logic.
 
 The handler has the canonical shape used by every node kind:
 
@@ -43,7 +43,7 @@ The handler never takes, reads or returns an event envelope. The [Handler Author
 
 ## Project setup
 
-`omninode-onex` installs the `onex` command and pins `omnibase-core`. Create a project and scaffold an effect node:
+`omninode-onex` installs the `onex` command and pins `omnibase-core`. If a command answers `Sign in first: run onex login.`, run `onex login` and repeat it: in the current source, the `onex` launcher that `omninode-onex` installs checks for a stored sign-in before every command except a short list (`login`, `logout`, `update`, `uninstall`, `doctor`, `settings` and a few others). Create a project and scaffold an effect node:
 
 ```bash
 uv venv --python 3.12 .venv
@@ -245,7 +245,7 @@ Points to note:
 - **The constructor takes `state_root`.** The local runtime passes its own disk-state root when a handler's constructor declares a parameter with that name; a test passes a temporary directory.
 - **Atomic write.** The bytes go to a `.partial` file first and `os.replace` renames it into place, so a reader sees either no backup or a complete one. If the write fails, the partial file is removed.
 - **Safe to repeat.** The backup is named after a prefix of its SHA-256, so backing up unchanged content a second time finds the existing copy and writes nothing. A caller or runtime that retries a request does not multiply files.
-- **Structured errors.** A missing source raises `FILE_NOT_FOUND`, an unreadable one `FILE_READ_ERROR`, a failed write `FILE_WRITE_ERROR`, each with the path in `context`. The message of such an error reads, for example, `[ONEX_CORE_021_FILE_NOT_FOUND] source file does not exist`.
+- **Structured errors.** A missing source raises `FILE_NOT_FOUND`, an unreadable one `FILE_READ_ERROR`, a failed write `FILE_WRITE_ERROR`, each with the path passed as `context`. The message of such an error reads, for example, `[ONEX_CORE_021_FILE_NOT_FOUND] source file does not exist`.
 - **I/O and nothing else.** The handler holds no bus client, publisher or cache, and returns a plain response model.
 
 The scaffolded `node_file_backup_effect.py` is a stub class whose `apply_effect()` raises `NotImplementedError`. Leave it as it is: the runtime resolves the handler from the contract.
@@ -329,15 +329,13 @@ uv pip install --python ../.venv/bin/python pytest
 ```text
 Validating ....
   [PASS] architecture
-       Files processed: 6
   [PASS] union-usage
-       Files processed: 12
   [PASS] contracts
-       Files processed: 1
   [PASS] patterns
-       Files processed: 12
 All validations passed!
 ```
+
+Each check also prints a `Files processed` count, left out here because it depends on what else is in your project directory.
 
 To run the node, install the project so its package is importable (`uv pip install --python ../.venv/bin/python -e .`) and hand the contract and a JSON request to `RuntimeLocal`, using the `run_local.py` helper from the [first-node tutorial](omnibase-core-first-node.md#step-8-validate-and-run-the-node):
 
@@ -369,9 +367,9 @@ Run it again and `already_present` is `true`.
 
 ## Retries, timeouts and failures
 
-The handler above does not retry. Keep it that way: a handler that is safe to call twice, as this one is, lets the caller or the runtime decide whether to retry, and a handler that retries internally hides failures and multiplies wall time. If an operation needs its own deadline, such as an HTTP call, set the timeout on the client the handler uses. The contract's `descriptor.timeout_ms` declares the node's time budget.
+The handler above does not retry. Keep it that way: a handler that is safe to call twice, as this one is, lets the caller or the runtime decide whether to retry, and a handler that retries internally hides failures and multiplies wall time. If an operation needs its own deadline, such as an HTTP call, set the timeout on the client the handler uses. The scaffold sets `descriptor.timeout_ms: 30000` in the contract as the node's declared time budget.
 
-`omnibase_core.nodes` also exports `NodeEffect`, a separate base class for effect nodes driven entirely by an `effect_subcontract` in YAML: a list of I/O operations plus subcontract-level defaults for retry, circuit breaker and transaction. Its entry point is `async def process(self, input_data: ModelEffectInput) -> ModelEffectOutput`. Know its limits before choosing it:
+`omnibase_core.nodes` also exports `NodeEffect`, a separate base class for effect nodes configured by an `effect_subcontract` in YAML: a list of I/O operations plus subcontract-level defaults for retry, circuit breaker and transaction. Its entry point is `async def process(self, input_data: ModelEffectInput) -> ModelEffectOutput`. Know its limits before choosing it:
 
 - With neither a `handler_routing.default_handler` nor an `effect_subcontract` loaded, `process` raises `ModelOnexError` with `CONFIGURATION_ERROR` and the message `Effect subcontract not loaded`.
 - Only the subcontract-level `default_retry_policy` and the input's `circuit_breaker_enabled` flag are applied. Per-operation `retry_policy`, `circuit_breaker` and `response_handling` settings are parsed but not honoured.
@@ -390,12 +388,13 @@ Below the node handlers sits a lower-level interface: a message handler register
 | REDUCER | `projections[]` | `events[]`, `intents[]`, `result` |
 | ORCHESTRATOR | `events[]`, `intents[]` | `projections[]`, `result` |
 
-The same split holds in spirit for node handlers: an EFFECT node reports what it did, it does not compute results for others. A node handler written as in this tutorial never builds a `ModelHandlerOutput` or touches an envelope.
+A node handler written as in this tutorial never builds a `ModelHandlerOutput` or touches an envelope.
 
 ## Troubleshooting
 
 - **`ModuleNotFoundError` when running the node**: install the project with `uv pip install --python ../.venv/bin/python -e .`; `RuntimeLocal` imports the handler by the dotted path in the contract.
-- **`patterns` check fails on a method name**: `onex validate` rejects generic names such as `process`, `run` and `execute`. The handler's entry point is `handle`.
+- **`patterns` check lists a method name**: `onex validate` reports generic names such as `process` and `execute` as an issue (the check still passes, and `onex validate --strict` makes it fail). The handler's entry point is `handle`.
+- **`Sign in first: run onex login.`**: see the note under Project setup.
 - **Tests cannot import the package**: run pytest from the project root, so `pythonpath = ["src"]` from `pyproject.toml` applies.
 
 ## Next steps

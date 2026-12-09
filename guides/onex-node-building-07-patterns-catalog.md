@@ -15,7 +15,7 @@ summary: "A catalog of handler-based patterns for building ONEX nodes, where eac
 
 # Patterns Catalog -- Common ONEX Node Patterns
 
-This catalog collects the patterns that come up again and again when building ONEX nodes, grouped by node kind. Each one is a contract, a handler and its models, in the shape `onex new node` scaffolds. The handlers and tests shown here were run: the tests pass and `onex validate` passes on the project that holds them.
+This catalog collects the patterns that come up again and again when building ONEX nodes, grouped by node kind. Each one is a contract, a handler and its models, in the shape `onex new node` scaffolds. The handlers and tests shown here were run against the current `omnibase_core` source: the tests pass and `onex validate` passes on the project that holds them (the models the page only describes were written from those descriptions).
 
 The node tutorials build complete examples step by step: [COMPUTE](onex-node-building-03-compute-node-tutorial.md), [EFFECT](onex-node-building-04-effect-node-tutorial.md), [REDUCER](onex-node-building-05-reducer-node-tutorial.md) and [ORCHESTRATOR](onex-node-building-06-orchestrator-node-tutorial.md). This page assumes you have read at least the COMPUTE one.
 
@@ -26,7 +26,7 @@ The node tutorials build complete examples step by step: [COMPUTE](onex-node-bui
 - **Models** that are frozen and `extra="forbid"`, one class per file.
 - **A node class** that holds no logic. The scaffold writes a stub; leave it.
 
-`onex new node <name> --type <kind>` lays these out under `src/<package>/nodes/<name>/` with `handlers/` and `models/` packages. Protocols your handlers depend on go in `src/<package>/protocols/`. In OmniNode's own repositories, new nodes live in omnimarket under `src/omnimarket/nodes/node_<name>/`; the [omnimarket node tree](https://github.com/OmniNode-ai/omnimarket/tree/v0.4.320/src/omnimarket/nodes) is the reference for the layout at scale.
+`onex new node <name> --type <kind>` lays these out under `src/<package>/nodes/<name>/` with `handlers/` and `models/` packages. The examples here put the protocols a handler depends on in `src/<package>/protocols/`; `onex validate` does not require that. The omnimarket repository keeps its nodes under `src/omnimarket/nodes/node_<name>/`, and its [node tree](https://github.com/OmniNode-ai/omnimarket/tree/v0.4.320/src/omnimarket/nodes) shows the layout at scale.
 
 What each kind may do:
 
@@ -401,7 +401,7 @@ workflow_coordination:
           depends_on: [apply_payment]
 ```
 
-A `depends_on` entry that names an undeclared step is rejected when the contract is read. The keys are explained in [Declaring the workflow in the contract](onex-node-building-06-orchestrator-node-tutorial.md#declaring-the-workflow-in-the-contract).
+A `depends_on` entry that names an undeclared step is rejected when the block is validated as a `ModelContractWorkflowDefinition`, but `onex validate` does not do that for you. The keys are explained in [Declaring the workflow in the contract](onex-node-building-06-orchestrator-node-tutorial.md#declaring-the-workflow-in-the-contract).
 
 ### Pattern 8: Fan-out
 
@@ -433,7 +433,7 @@ Topics are declared in the contract's `event_bus` block, never hard-coded. The c
 onex.<kind>.<service>.<event>[.<more>].v<N>
 ```
 
-where `<kind>` is `cmd`, `evt`, `dlq`, `snapshot` or `intent`, for example `onex.cmd.shop.order_state-requested.v1` and `onex.evt.shop.order_state-completed.v1` as the scaffold writes them. There is no environment prefix. The pattern is `_CANONICAL_TOPIC_PATTERN` in `omnibase_core/topics.py`.
+where `<kind>` is `cmd`, `evt`, `dlq`, `snapshot` or `intent`, for example `onex.cmd.shop.order_state-requested.v1` and `onex.evt.shop.order_state-completed.v1` as the scaffold writes them. There is no environment prefix. `build_topic` in `omnibase_core.topics` raises `ModelOnexError` for a name that does not match this form.
 
 ---
 
