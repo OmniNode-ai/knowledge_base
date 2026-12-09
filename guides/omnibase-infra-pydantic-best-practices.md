@@ -65,7 +65,7 @@ All three flags together (`frozen=True`, `extra="forbid"`, `from_attributes=True
 | Error context (`ModelInfraErrorContext`) | `True` | `"forbid"` | `True` |
 | Input/output (node I/O) | `True` | `"forbid"` | `True` |
 | Intent payload (`ModelPayload*`) | `True` | `"forbid"` | `True` |
-| Projection (`ModelRegistrationProjection`) | `True` | `"forbid"` | `True` |
+| Projection (`ModelRegistrationProjection`) | `False` (updated during persistence) | `"forbid"` | `True` |
 | Config/settings (mutable at startup) | `False` | `"forbid"` | `True` |
 | External contract parsed from YAML | `False` | `"ignore"` | optional |
 
@@ -142,13 +142,15 @@ Intent payload models use a `Literal` field as a discriminator so the orchestrat
 
 ```python
 from typing import Literal
+from uuid import UUID
 
-class ModelPayloadConsulRegister(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
+class ModelPayloadPostgresUpsertRegistration(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid", from_attributes=True)
 
-    intent_type: Literal["consul.register"] = Field(default="consul.register")
-    service_id: str = Field(..., description="Consul service ID")
-    service_name: str = Field(..., description="Consul service name")
+    intent_type: Literal["postgres.upsert_registration"] = Field(
+        default="postgres.upsert_registration"
+    )
+    correlation_id: UUID = Field(..., description="Correlation ID for distributed tracing")
 ```
 
 ---
@@ -229,7 +231,7 @@ The frozen/mutable default rule:
 
 ```python
 # frozen=True model — use tuple for sequences
-class ModelNodeCapabilities(BaseModel):
+class ModelExampleCapabilities(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid", from_attributes=True)
 
     supported_operations: tuple[str, ...] = Field(default_factory=tuple)
@@ -331,7 +333,6 @@ class ModelRetryConfig(BaseModel):
 
 ## Related Documentation
 
-- `CLAUDE.md` — ConfigDict and field patterns (Pydantic Model Standards section)
-- `docs/conventions/NAMING_CONVENTIONS.md` — File and class naming
-- `docs/patterns/container_dependency_injection.md` — Container and service model patterns
-- `omnibase_core/docs/conventions/PYDANTIC_BEST_PRACTICES.md` — Core-level Pydantic guide (ConfigDict decision matrix, from_attributes safety)
+- [Naming conventions](../reference/omnibase-infra-naming-conventions.md) — File and class naming
+- [Container dependency injection](../architecture/omnibase-infra-container-dependency-injection.md) — Container and service model patterns
+- [Pydantic best practices (core)](onex-pydantic-best-practices.md) — Core-level Pydantic guide (ConfigDict decision matrix, from_attributes safety)

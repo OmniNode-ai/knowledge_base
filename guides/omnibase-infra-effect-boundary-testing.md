@@ -28,7 +28,7 @@ from omnibase_infra.testing import EffectMockRegistry
 
 registry = EffectMockRegistry()
 registry.register("ProtocolPostgresAdapter", StubPostgresAdapter())
-registry.register("ProtocolConsulClient", StubConsulClient())
+registry.register("ProtocolEventBus", StubEventBus())
 
 adapter = registry.resolve("ProtocolPostgresAdapter")
 ```
@@ -44,8 +44,9 @@ adapter = registry.resolve("ProtocolPostgresAdapter")
 
 ## Thread-Local Usage (pytest-xdist)
 
-When running tests in parallel with `pytest -n auto`, each worker runs in its own
-thread. Use the thread-local utilities to get an isolated registry per thread:
+Under `pytest -n auto`, each pytest-xdist worker is its own process, so the plain
+registry is already isolated per worker. Use the thread-local utilities when tests run
+on threads or share a process, to get an isolated registry per thread:
 
 ```python
 from omnibase_infra.testing import get_thread_local_registry
@@ -104,7 +105,7 @@ def clean_thread_local():
 | Scenario | Approach |
 |----------|----------|
 | Single test, few mocks | Direct `EffectMockRegistry()` instance |
-| Parallel tests (pytest-xdist) | `get_thread_local_registry()` |
+| Tests on threads or sharing a process | `get_thread_local_registry()` |
 | Fixture with auto-cleanup | `scoped_effect_mock_registry()` context manager |
 | Full container wiring | `ModelONEXContainer` with `RegistryInfra*` classes |
 
@@ -134,5 +135,3 @@ def clean_thread_local():
 - Container Dependency Injection (`../architecture/omnibase-infra-container-dependency-injection.md`) - Full DI patterns
 - Testing Patterns (`../guides/omnibase-infra-testing-patterns.md`) - General testing conventions
 - Protocol Patterns (`../architecture/omnibase-infra-protocol-patterns.md`) - Protocol interface design
-- : Add thread-local utility for EffectMockRegistry
-- : Effect Classification System

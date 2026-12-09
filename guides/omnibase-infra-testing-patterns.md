@@ -87,8 +87,8 @@ assert hasattr(ProtocolEffect, "execute_intent"), (
     "ProtocolEffect must have execute_intent() method for I/O delegation.\n\n"
     "HOW TO FIX: Add execute_intent() to ProtocolEffect in protocols.py:\n"
     "  async def execute_intent(\n"
-    "      self, intent: ModelIntent, correlation_id: UUID\n"
-    "  ) -> ModelEffectResult: ..."
+    "      self, intent: ModelRegistrationIntent, correlation_id: UUID\n"
+    "  ) -> ModelIntentExecutionResult: ..."
 )
 ```
 
@@ -103,7 +103,7 @@ assert hasattr(ProtocolEffect, "execute_intent"), (
 assert "intent" in params, (
     "execute_intent must accept 'intent' parameter for I/O operation details.\n\n"
     "HOW TO FIX: Update signature to include intent parameter:\n"
-    "  async def execute_intent(self, intent: ModelIntent, ...) -> ModelEffectResult"
+    "  async def execute_intent(self, intent: ModelRegistrationIntent, ...) -> ModelIntentExecutionResult"
 )
 ```
 
@@ -306,7 +306,7 @@ class TestArchitecturalConstraints:
             f"Orchestrator should not import I/O libraries.\n"
             f"Found I/O imports: {sorted(io_imports_found)}\n\n"
             f"HOW TO FIX: Delegate I/O operations to effect nodes via ProtocolEffect.\n"
-            f"See: docs/patterns/testing_patterns.md for the delegation pattern."
+            f"See: the HOW TO FIX Pattern section above."
         )
 ```
 
@@ -333,11 +333,9 @@ When this test fails, pytest displays the full multi-line message, making it eas
 
 ## Related Patterns
 
-- **Error Handling Patterns (internal knowledge base)** - Error classification and context
 - **Correlation ID Tracking (`../architecture/omnibase-infra-correlation-id-tracking.md`)** - Request tracing in tests
 - **Container Dependency Injection (`../architecture/omnibase-infra-container-dependency-injection.md`)** - Testing with DI containers
 
 ## See Also
 
-- CLAUDE.md - Quick reference rules
-- tests/unit/nodes/test_orchestrator_no_io.py (`../../tests/unit/nodes/test_orchestrator_no_io.py`) - Example implementation
+- tests/unit/nodes/test_orchestrator_no_io.py (in the omnibase_infra repository) - Example implementation
