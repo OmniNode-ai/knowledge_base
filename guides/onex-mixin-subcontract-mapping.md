@@ -22,7 +22,7 @@ For where mixins sit in the architecture, see [Mixin Architecture](../architectu
 | Is | A Python class that adds methods and state to a node class | A Pydantic model that describes configuration |
 | Reaches a node by | Inheritance, usually through an archetype base class | A field on a contract model, an attribute, or a method argument |
 
-A mixin and a subcontract with matching names are not automatically connected. A mixin reads a subcontract only if its code takes one as an argument or reads it from the contract. In `omnibase_core`, only four mixins do that: `MixinFSMExecution`, `MixinHandlerRouting`, `MixinComputeExecution` and `MixinEffectExecution`.
+A mixin and a subcontract with matching names are not automatically connected. A mixin reads a subcontract only if its code takes one as an argument or reads it from the contract.
 
 ## Pairs connected in code
 

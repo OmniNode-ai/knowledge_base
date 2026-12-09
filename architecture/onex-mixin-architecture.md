@@ -17,7 +17,7 @@ This page explains what a mixin is in `omnibase_core`, how mixins reach a node, 
 
 ## What a mixin is
 
-The ONEX architecture has three building blocks: a **contract** (a YAML file that declares a node's identity, routing, topics and parameters), a **node** (a thin shell of one of four archetypes: EFFECT, COMPUTE, REDUCER or ORCHESTRATOR) and a **handler** (the class that holds the logic, with the shape `handle(self, request: ModelX) -> ModelY`).
+The ONEX architecture has three building blocks: a **contract** (a YAML file that declares a node's identity, routing, topics and parameters), a **node** (a thin shell of one of four archetypes: EFFECT, COMPUTE, REDUCER or ORCHESTRATOR) and a **handler** (the class that holds the logic).
 
 A mixin is not one of those building blocks. It is a Python class that adds methods and state to a node class, and the four archetype base classes are built from mixins. A subcontract is a different thing: a Pydantic model that describes one piece of configuration, such as a state machine. You need this page when you read or maintain code that subclasses the archetype base classes.
 
