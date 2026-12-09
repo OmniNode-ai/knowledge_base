@@ -76,9 +76,7 @@ contract reference, migrations, and runtime ownership rules.
 
 ### omnibase_infra decision records
 
-Decision records written inside `omnibase_infra` and kept here as reference pages. Any
-number in a title (ADR-001, ADR-010, ...) is that repository's own numbering, not an entry
-in this knowledge base's decision ledger in [`adrs/`](../adrs/README.md).
+Decision records written inside `omnibase_infra` and kept here as reference pages.
 
 - [`omnibase-infra-adr-any-type-pydantic-workaround.md`](omnibase-infra-adr-any-type-pydantic-workaround.md) — ADR: Use of Any Type as Pydantic 2.x JsonType Workaround
 - [`omnibase-infra-adr-authoritative-environment-topology-owner.md`](omnibase-infra-adr-authoritative-environment-topology-owner.md) — ADR-010: OmniBase Infra Owns Authoritative Environment Topology
