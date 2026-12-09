@@ -63,7 +63,7 @@ A reader that orders by `created_at` shows rows in the order they were written, 
 - "Every projection must declare its ordering contract" is not enforced. `ordering_contract_ref` on `ModelProjectionContract` is optional and defaults to `None`, and the projections registered in `projection_contract_registry.py` (`contract_registry`, `topic_registry` and `registration`) all set it to `None`. All use a `kafka_offset` cursor.
 - The registered ordering contract orders by a timestamp, `evaluated_at`, with `dispatch_id` as tie-breaker, not by an ingest-assigned sequence, and `ModelProjectionOrderingContract` has no field that names whose clock sets it. `ModelCursorContract` also admits a `timestamp` cursor.
 - In `registration_projector.yaml`, the `state_transition` partial update is described as "a simplified upsert WITHOUT sequence ordering checks" and carries `skip_ordering_check: true`; it relies on the event-processing pipeline for order.
-- In `src`, `ModelRegistrationProjection.is_stale` has no caller outside its own docstring examples, and `registration_projector.yaml` refers to a `projector_registration.py` that is not in the repository, so the code that applies the staleness check to a registration write is not shown.
+- In `omnibase_infra`'s `src`, `ModelRegistrationProjection.is_stale` has no caller outside its own docstring examples, and no code compares an incoming event's offset or sequence with the stored one before writing a registration row. `registration_projector.yaml` refers to a `projector_registration.py` that is not in the repository.
 
 ## Related records
 
