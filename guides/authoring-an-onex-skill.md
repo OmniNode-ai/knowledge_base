@@ -22,8 +22,9 @@ the payload, running the node and extracting the result all happen inside the
 command and says how to present what it prints.
 
 The validator is `omnibase_core.validators.skill_dispatch_receipt_mode` in
-omnibase_core. omniclaude runs it in the `skill-receipt-mode-gate` CI job over the
-whole skills tree:
+omnibase_core. omniclaude runs it over the whole skills tree in the
+`skill-receipt-mode-gate` CI job, which runs on changes to the skills tree, the
+allowlist, the wrapper script or the workflow file:
 
 ```bash
 python -m omnibase_core.validators.skill_dispatch_receipt_mode \
@@ -50,14 +51,25 @@ It applies four checks to every skill:
 
 Skills written before the gate existed and not yet converted are listed in
 `.onex_ratchets/skill_receipt_mode_allowlist.yaml` in omniclaude, and their
-findings are tolerated. The list only shrinks. The gate fails if:
+findings are tolerated. The file's header says the list is meant to shrink. The
+validator fails if:
 
-- a skill that is not listed has findings (so every new skill must pass);
+- a skill that is not listed has findings (so a new skill must pass);
 - a listed skill now passes (a stale entry that must be removed);
 - a listed skill no longer exists.
 
-A new skill can never be added to the allowlist. A skill that does not run a node
-declares `skill_kind: methodology` instead.
+The validator does not compare the list with an earlier version, so keeping it from
+growing is a review rule, not a check. A skill that does not run a node declares
+`skill_kind: methodology` instead of asking for an allowlist entry.
+
+### Other checks on skills
+
+The receipt-mode gate is not the only CI job that reads `plugins/onex/skills`. The
+Skill Hygiene job (`node_validate_skills_compute`, run with `--strict`) additionally
+requires that directory names use underscores, not dashes; that each skill directory
+has a `SKILL.md`; that a `name:` in the front matter, when present, equals the
+directory name; and that no `.py` file sits under a skill unless an ancestor
+directory starts with `_`.
 
 ## Dispatch skill shape
 
@@ -69,15 +81,16 @@ A compliant dispatch skill looks like `plugins/onex/skills/hostile_reviewer/`:
 - `prompt.md`: the single command and how to present its result.
 - `topics.yaml`: the skill's Kafka topics.
 
-The whole of the command section of `hostile_reviewer/prompt.md`:
+The command line in `hostile_reviewer/prompt.md`:
 
 ```bash
 uv run onex skill hostile_reviewer [--pr-number <n>] [--repo <v>] [--file-path <v>] [--models <a,b>] [--dry-run]
 ```
 
 The command prints exactly one JSON object, a `ModelSkillResult`, to stdout:
-`status` (`completed`, `failed` or `timeout`), `result` (the backing node's full
-result) and `artifact_refs` (handles to the captured runtime log and full result).
+`status` (a value of `EnumSkillResultStatus` in omnibase_core, such as `success`,
+`partial`, `failed` or `error`), `result` (the backing node's full result) and
+`artifact_refs` (handles to the captured runtime log and full result).
 Runtime logs go to a capture file, not to Claude's context. On a non-zero exit the
 error is inside `result`; the prompt tells Claude to report it rather than fall
 back to doing the work inline.
@@ -96,25 +109,27 @@ Each entry has these fields:
 | `event_bus` | backend override (default `inmemory`) |
 | `publish_terminal_to_lane` | optional lane on which to publish the result to the contract's terminal event |
 | `timeout` | dispatch timeout in seconds (default 300) |
-| `args` | CLI argument to payload field specs: `name`, `payload_field`, `arg_type`, optional `default` |
+| `args` | CLI argument to payload field specs: `name`, `payload_field`, `arg_type`, and optional `default`, `required` and `positional` |
 | `static_payload` | payload fields set regardless of arguments |
-| `classifiers` | keyword classification for unset fields (used by `delegate`) |
+| `task_class` | optional; names the payload fields (`target_field`, `prompt_field`) from which the task-class contract resolves a task class (used by `delegate`) |
 
-`arg_type` is `string`, `integer`, `boolean` (a presence flag) or `string_list`
-(comma-separated). Only fields the node's request model accepts can be arguments.
+`arg_type` is `string`, `integer`, `boolean` (a presence flag), `string_list`
+(comma-separated) or `json` (a JSON document). The mapping file's comments say only
+fields the node's request model accepts can be arguments.
 
 ## Methodology skills
 
 A methodology skill is a procedure Claude follows. It may hold `prompt.md` and
-other supporting files, and the gate checks only its `skill_kind`. When it does
-reference a file in its own directory, use the plugin root variable:
+other supporting files, and the receipt-mode gate checks only its `skill_kind`
+(Skill Hygiene still refuses `.py` files outside `_`-prefixed directories). When it
+does reference a file in its own directory, use the plugin root variable:
 `${CLAUDE_PLUGIN_ROOT}/skills/<skill_name>/<file>`.
 
-A skill that coordinates other agents should state its own dispatch rules in its
-`SKILL.md`; there is no shared rule set. For an example, see the "Dispatch
-Contracts" section of `plugins/onex/skills/multi_agent/SKILL.md`, which forbids
-the orchestrator from editing files itself and keeps git operations out of the
-agents it spawns.
+A skill that coordinates other agents should state its dispatch rules in its own
+`SKILL.md`. For an example, see the "Dispatch Contracts" section of
+`plugins/onex/skills/multi_agent/SKILL.md` (a skill still on the allowlist), which
+forbids the orchestrator from editing files itself and keeps git operations out of
+the agents it spawns.
 
 Good practice for any skill:
 
@@ -125,8 +140,8 @@ Good practice for any skill:
 
 ## Output suppression
 
-Every line a skill's shell command prints enters Claude's context. The output
-suppression contract, written at the top of
+What a skill's shell command prints reaches Claude's context, so skill prompts keep
+it small. The output suppression contract, written at the top of
 `tests/unit/skills/test_output_suppression.py` in omniclaude, is:
 
 - `grep` calls in bash blocks are followed by `| head`, `| wc`, or use `-l`/`-c`;
@@ -141,5 +156,6 @@ In practice that means one of three patterns: discard output Claude does not nee
 stdout, as `onex skill` does.
 
 That test file checks the `prompt.md` of three named skills (`aislop_sweep`,
-`merge_sweep`, `local_review`). A new skill is not scanned automatically, so follow
-the contract by hand. Dispatch skills meet it by construction.
+`merge_sweep`, `local_review`), and only for the `grep`, `gh pr list`, `pre-commit`
+and `pytest` rules. A new skill is not scanned automatically, so follow the contract
+by hand. Dispatch skills meet it by construction.

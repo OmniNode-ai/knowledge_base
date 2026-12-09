@@ -12,7 +12,7 @@ refs: []
 The Model Context Protocol (MCP) is the protocol AI agents such as Claude use to
 list the tools a server offers and call them. OmniNode exposes selected ONEX nodes
 as MCP tools, so an agent can call a node without knowing about ONEX envelopes,
-contracts or the event bus. This page describes the two pieces of code that do it,
+contracts or the event bus. This page describes the main pieces of code that do it,
 how a tool gets listed, how a call is authenticated and dispatched, and what the
 current limits are. For a hands-on walk through the handler API, see the
 [MCP Integration Guide](../guides/mcp-integration-guide.md).
@@ -24,10 +24,10 @@ current limits are. For a hands-on walk through the handler API, see the
 | Layer | Where it lives | What it does |
 |---|---|---|
 | The MCP server node | omnimarket `src/omnimarket/nodes/node_mcp_server_effect/` | Serves the MCP protocol at `/mcp` on the runtime's HTTP port, lists tools from the node registry, authenticates each caller and admits each call |
-| Transport and handler | omnibase_infra `src/omnibase_infra/handlers/mcp/`, `handlers/handler_mcp.py`, `services/mcp/` | The streamable HTTP transport the node mounts, plus the older `HandlerMCP` effect handler with its own tool registry and server |
+| Transport and handler | omnibase_infra `src/omnibase_infra/handlers/mcp/`, `handlers/handler_mcp.py`, `services/mcp/` | The streamable HTTP transport the node mounts, plus the `HandlerMCP` effect handler with its own tool registry and server |
 
 The node's contract describes itself as "the one MCP server node" and carries
-`lifecycle: experimental`. Treat both layers as experimental.
+`lifecycle: experimental`; `HandlerMCP` reports its version as `0.1.0-mvp`.
 
 ### Key components
 
@@ -36,7 +36,7 @@ The node's contract describes itself as "the one MCP server node" and carries
 | `node_mcp_server_effect` | omnimarket `nodes/node_mcp_server_effect/` | Contract, `http_mount` factory and the three handlers below |
 | `HandlerMcpToolsList` | `.../handlers/handler_mcp_tools_list.py` | Lists the tools a caller may see |
 | `HandlerMcpToolCallAdmission` | `.../handlers/handler_mcp_tool_call_admission.py` | Admits a call under the same rule as the listing |
-| `HandlerMcpRegistryProjectionRows` | `.../handlers/handler_mcp_registry_projection_rows.py` | Reads registration rows and each contract's `mcp` block |
+| `HandlerMcpRegistryProjectionRows` | `.../handlers/handler_mcp_registry_projection_rows.py` | Maps each registration projection's `capabilities.mcp` block to a registry row |
 | `TransportMCPStreamableHttp` | omnibase_infra `handlers/mcp/transport_streamable_http.py` | Builds the ASGI app on the MCP Python SDK; holds `MCPAuthMiddleware` and `create_mounted_app` |
 | `McpToolBusRoute` | `handlers/mcp/mcp_tool_bus_route.py` | Binds an admitted tool to its request and reply topics |
 | `ModelMcpPrincipal` | `models/mcp/model_mcp_principal.py` | The caller's identity: `credential_id`, `tenant_id`, `agent_id` |
@@ -80,14 +80,15 @@ The MCP server node lists a tool only when all of these hold:
 
 1. the node's contract says `mcp.expose: true` and names the tool;
 2. the node's registration in the registry is ACTIVE;
-3. the overlay allow-list names the tool. The default is deny. Until a settings
-   store carries the list, the contract's bootstrap overlay allows one tool,
-   `delegate`;
+3. the overlay allow-list names the tool. The default is deny. The node
+   contract's bootstrap overlay (`config.overlay.allowed_tools`) names one tool,
+   `delegate`, and a request that carries its own overlay replaces it;
 4. when the caller's credential carries a grant, the grant names the tool.
 
 The code names no tool itself. A registry that cannot be read and a duplicate
 tool name are refused by name (`registry_unreadable`, `duplicate_tool_name`)
-rather than answered with an empty list.
+rather than answered with an empty list. Over `/mcp` the caller sees these as an
+MCP error, "MCP registry unavailable".
 
 ---
 
@@ -115,10 +116,11 @@ A request to `POST /mcp` then goes through these steps:
    `X-ONEX-Agent-Id` equal to the credential's `agent_id`. Otherwise the answer is
    HTTP 401. With `ONEX_MCP_CREDENTIALS` unset, every caller gets 401.
 3. **`tools/list`** returns the tools the caller may see, under the rule above.
-4. **`tools/call`** reauthorizes the call with `HandlerMcpToolCallAdmission`. A
-   tool the caller cannot see is refused as `tool_not_listed`; an admitted call
-   goes to the mount's dispatcher, and a timeout returns the error text
-   `deadline_exceeded`.
+4. **`tools/call`** first looks the tool up in the caller's list; a tool outside it
+   gets the error result "MCP tool unavailable". The node then reauthorizes the
+   call with `HandlerMcpToolCallAdmission`, which refuses a tool the caller cannot
+   see as `tool_not_listed`. An admitted call goes to the mount's dispatcher, and
+   a timeout returns the error text `deadline_exceeded`.
 
 ---
 
@@ -162,30 +164,29 @@ returns a placeholder result naming the tool and the argument keys it received.
 `MCPServerLifecycle.start()` fills its registry in one of three ways:
 
 - `dev_mode` true: scan `contracts_dir` for `contract.yaml` files whose `mcp`
-  block has `expose: true` and whose `node_type` is an orchestrator;
+  block has `expose: true` and whose `node_type` contains `ORCHESTRATOR`;
 - a projection reader passed in: `ServiceMCPToolDiscovery` queries the node
   registration projection (PostgreSQL) for ACTIVE nodes tagged `mcp-enabled`,
   keeps orchestrators with `mcp.expose` true, and stops at `registry_query_limit`
   (default 100);
 - neither: discovery is skipped.
 
-When a Kafka bus is passed in and `kafka_enabled` is true, `ServiceMCPToolSync`
-listens on `onex.evt.platform.node-registration.v1` and upserts or removes tools on
+When a Kafka bus is passed in, `kafka_enabled` is true and `dev_mode` is false,
+`ServiceMCPToolSync` listens on `onex.evt.platform.node-registration.v1` and upserts or removes tools on
 `registered`, `updated`, `deregistered` and `expired` events. `HandlerMCP` builds
 the lifecycle with no bus and no reader, so on that path the registry is filled
 only in `dev_mode`.
 
 ### Shutdown and health
 
-Shutdown asks uvicorn to exit, waits `shutdown_seconds` (default 5.0), then cancels
-and waits `cancel_seconds` (default 1.0), then shuts the lifecycle down. Startup
-waits up to `startup_seconds` (default 2.0). The three values are declared in the
-handler contract under `metadata.transport.server_timeouts`.
-
-`health_check()` reports `not_initialized`, `server_task_missing`,
-`server_cancelled`, `server_crashed` or `server_exited` when unhealthy. When healthy
-it returns `tool_count`, `lifecycle_running` and `uptime_seconds`; with
-`skip_server=True` it returns `healthy: true` and `skip_server: true`.
+`shutdown()` asks uvicorn to exit and waits `shutdown_seconds`; if the server task
+has not finished it cancels it and waits `cancel_seconds`. It then shuts the
+lifecycle down. Startup waits up to
+`startup_seconds` for the port to accept connections. The three values come from the
+handler contract's `metadata.transport.server_timeouts` (defaults 5.0, 1.0 and 2.0
+seconds). `health_check()` returns `healthy: false` with a `reason` when the handler
+is not initialized or its server task has stopped, and with `skip_server=True` it
+returns `healthy: true`.
 
 ---
 

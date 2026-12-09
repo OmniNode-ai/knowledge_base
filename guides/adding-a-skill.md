@@ -19,24 +19,26 @@ invokes it with the plugin's namespace: `/onex:hostile_reviewer`.
 
 This guide is for contributors to that full plugin. The public plugin a user
 installs from the `omninode-tools` marketplace is built from
-`plugins/onex-delegate` and ships one skill, `/onex:delegate`; the skills you add
-here load only from the developer marketplace (see [Deploy](#deploy)).
+`plugins/onex-delegate` and ships one skill, `/onex:delegate`; the repository
+publishes the skills you add here only through the developer marketplace (see
+[Deploy](#deploy)).
 
 Every skill declares one of two kinds in its front matter:
 
 | `skill_kind` | What the skill is | What its directory may hold |
 |---|---|---|
-| `dispatch` | One `onex skill <name>` command that runs a backing node and prints one typed result | Markdown only |
+| `dispatch` | One `onex skill <name>` command that runs a backing node and prints one typed result | Markdown, plus `topics.yaml`; no Python or shell files and no `_lib/` directory |
 | `methodology` | A written procedure that Claude follows step by step | `SKILL.md`, and supporting files such as `prompt.md` |
 
 A missing or invalid `skill_kind` fails the repository's `skill-receipt-mode-gate`
-check. [Authoring an ONEX Skill](authoring-an-onex-skill.md) lists every rule that
-check enforces.
+check, unless the skill is on that check's allowlist of older skills.
+[Authoring an ONEX Skill](authoring-an-onex-skill.md) lists the rules the check
+enforces.
 
 **Before creating a skill**, decide where the logic belongs. A skill in omniclaude
 is the invocation surface; multi-step workflows, state kept across steps, retries
-and anything that must run outside Claude Code belong in a node in omnimarket,
-which a dispatch skill then calls. See
+and long-running background processes belong in a node in omnimarket, which a
+dispatch skill then calls. See
 [Skill Lifecycle](../architecture/omniclaude-skill-lifecycle.md) for the full
 decision rule and examples.
 
@@ -67,8 +69,9 @@ Use this path when the work is done by a node. The skill itself carries no logic
    ```
 
    Each arg becomes a field of the node's input payload. `arg_type` is one of
-   `string`, `integer`, `boolean` (a presence flag such as `--dry-run`) or
-   `string_list` (split on commas).
+   `string`, `integer`, `boolean` (a presence flag such as `--dry-run`),
+   `string_list` (split on commas) or `json` (the value is parsed as a JSON
+   document).
 
 3. **Write the skill directory** in omniclaude:
 
@@ -102,8 +105,8 @@ Use this path when the work is done by a node. The skill itself carries no logic
    and a `topics.yaml` whose header calls it the source of truth for the skill's
    Kafka topics.
 
-A dispatch skill directory may not contain Python files, shell scripts or a
-`_lib/` directory, and its markdown may not call `onex run`, `onex node` or
+A dispatch skill directory may not contain `.py`, `.sh`, `.bash` or `.zsh` files or
+a `_lib/` directory, and its markdown may not call `onex run`, `onex node` or
 `onex run-node` directly.
 
 ---
@@ -134,22 +137,25 @@ skill_kind: methodology
 What the skill does, when to use it, and the steps Claude follows.
 ```
 
-No section headings are required by any check. Write the body so Claude can
-follow it during execution: short sections, numbered steps, and explicit exit
-criteria.
+The receipt-mode check sets no heading requirements for a methodology skill. Write
+the body so Claude can follow it during execution: short sections, numbered steps,
+and explicit exit criteria.
 
 ---
 
 ## Deploy
 
-Skills live in the full plugin `plugins/onex`, which loads only from the developer
-marketplace `omninode-tools-dev`. From the root of an omniclaude checkout:
+Skills live in the full plugin `plugins/onex`, which the repository publishes only
+through the developer marketplace `omninode-tools-dev`. From the root of an
+omniclaude checkout:
 
 ```bash
 claude plugin marketplace add plugins/onex-dev-marketplace   # first time only
 claude plugin marketplace update omninode-tools-dev
 claude plugin uninstall onex@omninode-tools-dev && claude plugin install onex@omninode-tools-dev
 ```
+
+The first time, run only the `install` command.
 
 Start a new Claude Code session and invoke the skill:
 

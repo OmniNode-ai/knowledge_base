@@ -17,7 +17,7 @@ protocol AI agents such as Claude use to list a server's tools and call them.
 For how the pieces fit together (the MCP server node in omnimarket, the transport
 and handler in omnibase_infra, discovery, authentication and the current limits),
 read [MCP Service Architecture](../architecture/mcp-service-architecture.md) first.
-Both layers are experimental.
+The MCP server node is marked experimental.
 
 ---
 
@@ -52,8 +52,9 @@ field of an entry is required:
 
 See the architecture page for a full block copied from a real contract. The MCP
 server node then lists the tool when the node's registration is ACTIVE and the
-overlay allow-list names it. The bootstrap overlay in the node's contract allows
-only `delegate`, so a new tool also needs an overlay entry.
+overlay allow-list names it. The runtime builds the mount without an overlay, so
+the allow-list is the bootstrap overlay in the MCP server node's contract, which
+names only `delegate`; a new tool is not listed until that list names it.
 
 ---
 
@@ -158,7 +159,7 @@ tools = listed.result["payload"]["tools"]   # each: name, description, inputSche
 
 called = await handler.execute({
     "operation": EnumMcpOperationType.CALL_TOOL.value,
-    "payload": {"tool_name": "my_tool", "arguments": {...}},
+    "payload": {"tool_name": "my_tool", "arguments": {"name": "value"}},
     "correlation_id": str(uuid4()),
 })
 print(called.result["status"])              # "success" or "error"
@@ -231,15 +232,16 @@ takes one tool object. Check its return value: `False` means `max_tools` (defaul
 
 **Leaving authentication on with no key.** `initialize` raises
 `ProtocolConfigurationError` ("auth_enabled=True but api_keys is empty"). Pass a
-key, or `auth_enabled: False` for local tests only (it logs
-"MCP auth disabled — do not use in production").
+key, or `auth_enabled: False` for local tests only (when the handler starts its
+server it then logs "MCP auth disabled — do not use in production").
 
 **Using `mcp_enabled` in a contract.** The key is `mcp:` with `expose: true` and a
-`tools` list; a block in any other shape fails `ModelContractMcpConfig` and is
-skipped with a warning.
+`tools` list. A contract with no `mcp:` block, or with `expose` absent or false, is
+skipped silently; an `expose: true` block in any other shape fails
+`ModelContractMcpConfig` and is skipped with a warning.
 
-**Putting argument values in error messages.** Arguments can carry secrets. Report
-tool names, operation names and correlation IDs only.
+**Putting argument values in your own error messages.** Arguments can carry
+secrets. Report tool names, operation names and correlation IDs only.
 
 ---
 
