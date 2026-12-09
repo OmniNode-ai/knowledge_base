@@ -52,7 +52,7 @@ The renumbering to `004` makes it explicit that this is a standalone migration t
 
 For **new databases** or databases where **no ONEX migrations have been applied yet** (empty `registration_projections` table or table does not exist).
 
-**Key point**: Fresh deployments only need migrations 001-003. Migration 004 is NOT required because standard indexes on empty tables complete instantly.
+**Key point**: For this feature, fresh deployments only need migrations 001-003. Migration 004 is NOT required because standard indexes on empty tables complete instantly. The full forward migration set is much larger and ships in the migrate image (`docker/Dockerfile.migrate`); for a complete database, run that set rather than only these files.
 
 ```bash
 # Apply all migrations in sequence
@@ -85,7 +85,7 @@ WHERE table_name = 'registration_projections'
 
 -- Expected: 5 rows
 
--- Verify GIN indexes exist
+-- Verify capability indexes exist (three GIN indexes plus one B-tree on contract_type, current_state)
 SELECT indexname, indexdef
 FROM pg_indexes
 WHERE tablename = 'registration_projections'
@@ -182,9 +182,9 @@ WITH expected_state AS (
     SELECT * FROM (VALUES
         -- (migration_id, description, validation_type, validation_target)
         ('001', 'registration_projections table', 'table', 'registration_projections'),
-        ('002', 'updated_at audit index', 'index', 'idx_registration_projections_updated_at'),
+        ('002', 'updated_at audit index', 'index', 'idx_registration_updated_at'),
         ('003', 'capability columns', 'columns', 'contract_type,intent_types,protocols,capability_tags,contract_version'),
-        ('004', 'concurrent GIN indexes', 'indexes', 'idx_registration_capability_tags,idx_registration_intent_types,idx_registration_protocols,idx_registration_contract_type_state')
+        ('004', 'concurrent capability indexes', 'indexes', 'idx_registration_capability_tags,idx_registration_intent_types,idx_registration_protocols,idx_registration_contract_type_state')
     ) AS t(migration_id, description, validation_type, validation_target)
 ),
 table_check AS (
@@ -207,7 +207,7 @@ index_check AS (
     JOIN pg_index idx ON idx.indexrelid = c.oid
     WHERE tablename = 'registration_projections'
       AND indexname IN (
-        'idx_registration_projections_updated_at',
+        'idx_registration_updated_at',
         'idx_registration_capability_tags',
         'idx_registration_intent_types',
         'idx_registration_protocols',
@@ -221,7 +221,7 @@ SELECT
 UNION ALL
 SELECT
     '002' AS migration,
-    CASE WHEN EXISTS (SELECT 1 FROM index_check WHERE indexname = 'idx_registration_projections_updated_at')
+    CASE WHEN EXISTS (SELECT 1 FROM index_check WHERE indexname = 'idx_registration_updated_at')
          THEN 'APPLIED' ELSE 'MISSING' END AS status,
     'updated_at audit index' AS description
 UNION ALL
@@ -248,7 +248,7 @@ SELECT
                                   'idx_registration_protocols', 'idx_registration_contract_type_state')) > 0 THEN 'PARTIAL'
         ELSE 'MISSING'
     END AS status,
-    'capability GIN indexes (concurrent)' AS description
+    'capability indexes (concurrent)' AS description
 ORDER BY migration;
 ```
 
@@ -260,7 +260,7 @@ ORDER BY migration;
  001       | APPLIED  | registration_projections table
  002       | APPLIED  | updated_at audit index
  003       | APPLIED  | capability columns (contract_type, ...)
- 004       | APPLIED  | capability GIN indexes (concurrent)
+ 004       | APPLIED  | capability indexes (concurrent)
 ```
 
 ### Interpreting Validation Results
@@ -280,9 +280,9 @@ If your deployment history shows "003a" was applied, verify the actual database 
 -- Check if 003a/004 content is present (they are functionally identical)
 SELECT
     CASE
-        WHEN COUNT(*) = 4 THEN 'GIN indexes present (003a or 004 content applied)'
-        WHEN COUNT(*) > 0 THEN 'Partial GIN indexes (' || COUNT(*) || ' of 4)'
-        ELSE 'No GIN indexes - neither 003a nor 004 applied'
+        WHEN COUNT(*) = 4 THEN 'Capability indexes present (003a or 004 content applied)'
+        WHEN COUNT(*) > 0 THEN 'Partial capability indexes (' || COUNT(*) || ' of 4)'
+        ELSE 'No capability indexes - neither 003a nor 004 applied'
     END AS status
 FROM pg_indexes
 WHERE tablename = 'registration_projections'
@@ -295,9 +295,9 @@ WHERE tablename = 'registration_projections'
 ```
 
 **Result Interpretation:**
-- "GIN indexes present" → Database is current; update your tracking records to show "004"
-- "Partial GIN indexes" → Interrupted migration; drop invalid indexes and re-run
-- "No GIN indexes" → Apply 003 (columns) then 004 (indexes)
+- "Capability indexes present" → Database is current; update your tracking records to show "004"
+- "Partial capability indexes" → Interrupted migration; drop invalid indexes and re-run
+- "No capability indexes" → Apply 003 (columns) then 004 (indexes)
 
 ### Automated Validation Script
 
@@ -311,7 +311,7 @@ result=$(psql "$OMNIBASE_INFRA_DB_URL" -t -c "
 SELECT COUNT(*) FROM (
     SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'registration_projections')
     UNION ALL
-    SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_registration_projections_updated_at')
+    SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_registration_updated_at')
     UNION ALL
     SELECT 1 WHERE (SELECT COUNT(*) FROM information_schema.columns
                     WHERE table_name = 'registration_projections'
@@ -378,11 +378,11 @@ You need to apply `forward/003_capability_fields.sql` first to create the column
 
 ## Related Documentation
 
-- `README.md` - Migration versioning conventions
-- `validate_migration_state.sql` - **Run this to validate current migration state**
+- [Migration versioning convention](../reference/omnibase-infra-migration-versioning-convention.md) - Migration versioning conventions
+- `docker/migrations/validate_migration_state.sql` (in the omnibase_infra repository) - **Run this to validate current migration state**
 - `forward/003_capability_fields.sql` - Column and standard index creation
 - `forward/004_capability_fields_concurrent.sql` - Concurrent index creation
-- `ADR-005-denormalize-capability-fields-in-registration-projections.md` - Design rationale
+- [ADR: denormalize capability fields in registration projections](../reference/omnibase-infra-adr-denormalize-capability-fields-in-registration-projections.md) - Design rationale
 
 ## Changelog
 

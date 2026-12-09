@@ -30,7 +30,7 @@ Test organization, pytest markers, coverage requirements, and common test comman
 
 ## Overview
 
-All tests live under `tests/`. The test suite runs with `pytest` via `uv run pytest`. Parallel execution uses `pytest-xdist` (`-n auto`). Coverage is enforced at 60% minimum (`fail_under = 60`).
+Tests live under `tests/`; pytest's `testpaths` (`pyproject.toml`) also collects four collocated roots, and CI runs the full suite without a positional path. The test suite runs with `pytest` via `uv run pytest`. Parallel execution uses `pytest-xdist` (`-n auto`). Coverage is enforced at 60% minimum (`fail_under = 60`).
 
 The framework: **pytest** with **pytest-asyncio** in `auto` mode (all async test functions are automatically treated as coroutines).
 
@@ -40,7 +40,7 @@ The framework: **pytest** with **pytest-asyncio** in `auto` mode (all async test
 
 ```text
 tests/
-├── conftest.py              # Root conftest: shared fixtures, marker auto-application
+├── conftest.py              # Root conftest: shared test configuration
 ├── infrastructure_config.py # Shared infrastructure constants (DEFAULT_CONSUL_PORT, etc.)
 ├── helpers/                 # Test helper utilities
 │   ├── deterministic.py     # DeterministicClock for time-controlled tests
@@ -49,7 +49,7 @@ tests/
 ├── unit/                    # Unit tests — auto-marked with `unit`
 ├── integration/             # Integration tests — auto-marked with `integration`
 │   ├── registration/
-│   │   └── e2e/             # End-to-end registration tests (53 tests, 3 files)
+│   │   └── e2e/             # End-to-end registration tests (registration e2e suite, 4 test files)
 │   └── runtime/
 │       └── db/              # PostgreSQL integration tests
 ├── chaos/                   # Chaos engineering tests — auto-marked with `chaos`
@@ -62,18 +62,17 @@ tests/
 
 ## Pytest Markers
 
-All markers are declared in `pyproject.toml` under `[tool.pytest.ini_options]`. Tests are run with `--strict-markers`, so using an undeclared marker fails the test collection.
+All markers are declared in `pyproject.toml` under `[tool.pytest.ini_options]`; the tables below list the commonly used ones, and `pyproject.toml` carries the full declared list. Tests are run with `--strict-markers`, so using an undeclared marker fails the test collection.
 
 ### Infrastructure Requirement Markers
 
-These markers indicate tests that require real external services. Tests decorated with these markers skip gracefully when the corresponding service is unavailable.
+These markers indicate tests that require real external services. Locally, tests decorated with these markers skip when the corresponding service is unavailable. In CI, a selected service-backed suite that finds its service missing fails instead of skipping.
 
 | Marker | Requirement | Skip Condition |
 |--------|-------------|----------------|
-| `@pytest.mark.consul` | Real Consul instance | `CONSUL_HTTP_ADDR` not set or unreachable |
 | `@pytest.mark.postgres` | Real PostgreSQL instance | `POSTGRES_DSN` or `OMNIBASE_INFRA_DB_URL` not set |
 | `@pytest.mark.kafka` | Real Kafka instance | `KAFKA_BOOTSTRAP_SERVERS` not set |
-| `@pytest.mark.e2e` | Full infrastructure (Kafka + Consul + PostgreSQL + ServiceRegistry) | `ALL_INFRA_AVAILABLE` is False |
+| `@pytest.mark.e2e` | Full infrastructure (Kafka + PostgreSQL) | Opt-in `KAFKA_INTEGRATION_TESTS` not set (skips locally, fails in CI) |
 | `@pytest.mark.runtime` | ONEX runtime container running | Runtime health check fails |
 | `@pytest.mark.llm` | Real LLM inference endpoints | Endpoints not reachable |
 
@@ -111,7 +110,7 @@ These markers indicate tests that require real external services. Tests decorate
 
 ## Auto-Applied Markers
 
-The root `conftest.py` applies markers automatically based on test file location. You do not need to add these markers manually to tests in the correct directories.
+Per-directory `conftest.py` files apply markers automatically based on test file location. You do not need to add these markers manually to tests in the correct directories.
 
 | Directory | Auto-Applied Marker |
 |-----------|---------------------|
@@ -174,7 +173,7 @@ uv run pytest -m e2e
 uv run pytest -m "not slow"
 
 # Exclude infrastructure-requiring tests (fast local development)
-uv run pytest -m "not (consul or postgres or kafka or e2e or runtime)"
+uv run pytest -m "not (postgres or kafka or e2e or runtime)"
 
 # Type checking
 uv run mypy src/omnibase_infra/
@@ -203,7 +202,7 @@ uv run pytest tests/ -n 4
 uv run pytest tests/ -n 0 -xvs
 ```
 
-**Serial tests**: Tests decorated with `@pytest.mark.serial` must not run in parallel. These are typically resource-intensive tests that share external state (e.g., Consul services, PostgreSQL sequences).
+**Serial tests**: Tests decorated with `@pytest.mark.serial` must not run in parallel. These are typically resource-intensive tests that share external state (e.g., shared services, PostgreSQL sequences).
 
 **E2E topic isolation**: E2E tests that create Kafka topics use UUID-suffixed topic names (via the `ensure_test_topic` fixture) to prevent cross-test pollution when running in parallel.
 
@@ -217,7 +216,7 @@ pytestmark = [pytest.mark.asyncio(loop_scope="session")]
 
 ## CI Gate Inventory
 
-The following CI workflows ship as merge gates in addition to the standard `ci.yml` test suite. All are wired to the `pull_request` and `merge_group` triggers unless noted.
+The following CI workflows ship as merge gates in addition to the standard `ci.yml` test suite. All are wired to the `pull_request` and `merge_group` triggers unless noted; `stale-todo-gate` runs on `pull_request` only.
 
 ### dispatcher-route-coverage
 
@@ -231,9 +230,9 @@ Asserts that every `contract.yaml` in omnibase_infra and omnimarket that subscri
 
 **File**: `.pre-commit-config.yaml` (hook `transport-mock-lint` from `omnibase_core`) + `.github/workflows/ci.yml`
 
-Detects test code that directly imports or instantiates live Kafka/EventBus/transport surfaces instead of mock substitutes. The existing violation count is frozen in `config/validation/transport_mock_baseline.yaml` (218 violations across 63 files as of introduction). New violations are blocked; existing ones are drained per-site.
+Detects bare `AsyncMock`/`MagicMock` without `spec=`/`spec_set=` on EventBus/transport/Kafka surfaces in tests. There is no baseline; every violation blocks.
 
-**Failure**: A new test file directly uses a real transport surface. Fix: replace with the appropriate mock or in-memory bus fixture.
+**Failure**: A test uses a bare `AsyncMock`/`MagicMock` on a transport surface. Fix: add `spec=`/`spec_set=`, or use the appropriate in-memory bus fixture.
 
 ### node-migration-sync
 
@@ -255,7 +254,7 @@ Checks that `TODO`/`FIXME`/`HACK` comments in changed Python files do not refere
 
 **File**: `.github/workflows/seed-provenance-check.yml`
 
-**Advisory only** (`continue-on-error: true`). Warns when seed or demo scripts publish Kafka events without setting `data_provenance` in the payload. This gate never blocks a merge.
+**Blocking.** Fails the CI summary when seed or demo scripts publish Kafka events without setting `data_provenance` in the payload.
 
 ---
 
@@ -264,7 +263,6 @@ Checks that `TODO`/`FIXME`/`HACK` comments in changed Python files do not refere
 | Topic | Document |
 |-------|----------|
 | E2E integration testing | INTEGRATION_TESTING.md (`../guides/omnibase-infra-integration-testing.md`) |
-| Infrastructure topology | `~/.claude/CLAUDE.md` (Shared Standards) |
 | Pytest configuration | `pyproject.toml` (`[tool.pytest.ini_options]`) |
 | Coverage configuration | `pyproject.toml` (`[tool.coverage.*]`) |
 | Vendored node migrations runbook | ../runbooks/vendored-node-migrations.md |

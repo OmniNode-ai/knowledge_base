@@ -13,7 +13,7 @@ refs: []
 
 **Location**: `tests/integration/registration/workflow/`
 
-This test suite provides comprehensive mocked end-to-end (E2E) tests for the ONEX node registration workflow. All tests run with ZERO real infrastructure, using test doubles for Consul, PostgreSQL, and Kafka.
+This test suite provides comprehensive mocked end-to-end (E2E) tests for the ONEX node registration workflow. All tests run with ZERO real infrastructure, using test doubles for Consul, PostgreSQL, and Kafka. The Consul double is test-double vocabulary only: the Consul backend was removed from the runtime registry effect.
 
 ## Purpose
 
@@ -116,6 +116,8 @@ Validates logging, correlation tracking, and secret sanitization.
 | `test_a6_observability_error_messages_sanitized` | Error messages and result state are sanitized |
 | `test_a6_observability_comprehensive_secret_pattern_coverage` | Pattern detection coverage validation |
 
+The suite also includes a mocked end-to-end workflow test, failure-then-retry and correlation-propagation tests, and three performance-baseline tests.
+
 ## Running the Tests
 
 ### Run All Workflow Tests
@@ -161,7 +163,7 @@ pytest tests/integration/registration/workflow/test_workflow_a5_a6.py::TestA6Obs
 | `registry_effect` | `NodeRegistryEffect` with test double backends |
 | `consul_client` | `StubConsulClient` test double |
 | `postgres_adapter` | `StubPostgresAdapter` test double |
-| `event_bus` | `InMemoryEventBus` for introspection events |
+| `event_bus` | `EventBusInmemory` (`omnibase_infra.event_bus.event_bus_inmemory`) for introspection events |
 | `call_tracker` | `CallOrderTracker` for orchestration verification |
 
 ### Tracking Fixtures
@@ -201,7 +203,7 @@ def test_observability_logs(caplog: pytest.LogCaptureFixture):
 
 ## Test Design Principles
 
-1. **Zero Real Infrastructure**: All tests use test doubles (`StubConsulClient`, `StubPostgresAdapter`, `InMemoryEventBus`)
+1. **Zero Real Infrastructure**: All tests use test doubles (`StubConsulClient`, `StubPostgresAdapter`, `EventBusInmemory`)
 
 2. **Deterministic Inputs**: Fixed UUIDs, timestamps, and correlation IDs for reproducibility
 
@@ -227,6 +229,8 @@ The test suite validates that none of these patterns appear in logs or outputs:
 - `jwt`, `oauth_token`
 - `ssh_key`, `ssl_cert`
 - `conn_string`, `connection_string`
+- `session_id`, `dsn`, `webhook_url`
+- `signing_key`, `encryption`, `certificate`
 
 ### Value Patterns (SENSITIVE_VALUE_PATTERNS)
 - `password=`, `secret=`, `api_key=`
@@ -241,14 +245,15 @@ The test suite validates that none of these patterns appear in logs or outputs:
 - `has_password: True` (boolean indicator)
 - `password_present: True` (presence check)
 - `api_key_length: 32` (length check)
+- `password_provided: True` (provided check)
 - `secret: [redacted]` (redacted value)
 - `password: ***` (masked value)
 
 ## Related Documentation
 
-- **Architecture**: `docs/design/DESIGN_TWO_WAY_REGISTRATION_ARCHITECTURE.md`
-- **Reducer**: `src/omnibase_infra/nodes/reducers/registration_reducer.py`
-- **Effect**: `src/omnibase_infra/nodes/effects/node_registry_effect.py`
+- **Architecture**: [Registration workflow](../architecture/registration-workflow.md)
+- **Reducer**: `src/omnibase_infra/nodes/node_registration_reducer/registration_reducer.py`
+- **Effect**: `src/omnibase_infra/nodes/node_registry_effect/registry_effect.py`
 - **Test Doubles**: `tests/integration/registration/effect/test_doubles.py`
 
 ## Contributing

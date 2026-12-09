@@ -56,7 +56,7 @@ uv run pytest --testmon
 uv run pytest --testmon-noselect
 ```
 
-**Speedup**: 10x-100x faster for small changes (12,198 tests → often <100 tests)
+**Speedup**: 10x-100x faster for small changes (a suite of tens of thousands of tests → often <100 tests)
 
 ### Pre-Commit Validation
 
@@ -74,7 +74,7 @@ uv run pytest tests/
 
 ## CI/CD Integration Strategy
 
-Use the active CI workflow and CI Monitoring Guide for current CI test behavior.
+CI does not use testmon. See the repository's CI workflow (`.github/workflows/ci.yml`) for what CI runs.
 
 ## When Testmon May Miss Tests
 
@@ -121,22 +121,15 @@ uv run pytest --testmon-noselect
 
 ## Performance Comparison
 
-| Scenario | Full Suite | Testmon | Speedup |
-|----------|-----------|---------|---------|
-| 1 file changed | 12,198 tests | ~50 tests | ~244x |
-| 5 files changed | 12,198 tests | ~200 tests | ~61x |
-| 20 files changed | 12,198 tests | ~800 tests | ~15x |
-| Major refactor | 12,198 tests | ~5,000 tests | ~2x |
-
-**Note**: Speedups vary based on code coupling and test dependencies.
+Speedups vary with code coupling and test dependencies; a one-file change typically selects a small fraction of the suite.
 
 ## Related Documentation
 
-- Testing Guide - Overall testing philosophy
+- [Testing Guide](omnibase-core-testing.md) - Overall testing philosophy
 - [pytest Documentation](https://docs.pytest.org/) - pytest reference
 
 ## Configuration
 
-pytest-testmon configuration is minimal. See `pyproject.toml` [tool.pytest.ini_options] for usage examples.
+pytest-testmon configuration is minimal. The `[tool.pytest.ini_options]` section of `pyproject.toml` carries a comment block with the testmon commands.
 
 **No additional configuration required** - testmon works out of the box with existing pytest configuration.
