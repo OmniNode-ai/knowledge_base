@@ -224,7 +224,7 @@ Tutorial file: [`docs/tutorials/model-routing-delegation.exhibit.html`](../docs/
 ```mermaid
 flowchart LR
   subgraph z0["Caller / Entry"]
-    n0["node_delegate_skill_orchestrator<br/>Entry-point. /delegate skill dispatches this, publishes..."]
+    n0["node_delegate_skill_orchestrator<br/>Entry-point. The /onex:delegate skill dispatches this, it..."]
   end
   subgraph z1["Kafka / Redpanda Bus"]
     n1(("Kafka / Redpanda Bus"))
@@ -232,17 +232,17 @@ flowchart LR
   subgraph z2["Delegation Node Mesh"]
     n2["HandlerDelegationWorkflow<br/>Orchestrator FSM. Drives correlation_id-keyed state machine..."]
     n3["node_delegation_routing_reducer<br/>Pure REDUCER. delta picks cheapest capable tier, emits..."]
-    n4["HandlerInferenceIntent<br/>EFFECT. Only node that performs outbound HTTP. Resolves..."]
+    n4["HandlerInferenceIntent<br/>EFFECT. Only node on this inference path that performs..."]
     n5["node_delegation_quality_gate_reducer<br/>Pure REDUCER. Scores inference output, returns passed..."]
   end
   subgraph z3["Routing Config + Secrets"]
-    n6["routing_tiers.yaml<br/>Tier ladder: local → cheap_cloud → cheap_frontier → claude."]
+    n6["routing_tiers.yaml<br/>Tier ladder: local → cheap_cloud → cheap_frontier → claude..."]
     n7["bifrost_delegation.yaml + overlay<br/>Backend endpoint map. Repo sets endpoint_url: null for..."]
     n8["secret_store_resolver<br/>Resolves api_key_ref → SecretStr at effect boundary..."]
   end
   subgraph z4["LLM Endpoints"]
-    n9["Local vLLM<br/>Qwen3.6-35B-A3B and DS-V4-Flash served locally. Zero..."]
-    n10["Cloud LLM Providers<br/>OpenRouter GLM, z.ai, Gemini/Vertex, Anthropic Claude. Used..."]
+    n9["Local vLLM<br/>The Qwen3.8-27B coding and reasoning rungs, served locally..."]
+    n10["Cloud LLM Providers<br/>Cloud providers named by the ladder and your own overlay..."]
   end
   n0 -->|"1"| n1
   n1 -->|"2"| n2
@@ -305,7 +305,7 @@ flowchart LR
   end
   subgraph z3["CI Gate Layer (GitHub Actions)"]
     n6["deploy-gate.yml<br/>Requires deploy evidence for runtime-change PRs, skips on..."]
-    n7["reject-deploy-gate-skip.yml<br/>Scans 5 surfaces for bypass tokens, validates escape hatch..."]
+    n7["reject-deploy-gate-skip.yml<br/>Scans 5 surfaces for bypass tokens, no escape hatch"]
     n8["receipt-gate.yml<br/>Checks out onex_change_control at pinned Evidence-Source..."]
   end
   subgraph z4["Receipt and DoD Proof"]
@@ -359,7 +359,7 @@ flowchart LR
   end
   subgraph z1["Auto-Discovery"]
     n2["discover_contracts<br/>discovery — pure YAML scan, no Kafka"]
-    n3["_resolve_contract_path<br/>discovery — 4-strategy resolver"]
+    n3["resolve_contract_path<br/>package announcer — 4-strategy resolver"]
   end
   subgraph z2["Handler Wiring"]
     n4["wire_from_manifest<br/>handler wiring — DI resolve, DispatcherFunc build"]
@@ -434,7 +434,7 @@ flowchart LR
   subgraph z3["Secret-Resolution Zone"]
     n8(("the Event Bus"))
     n9["secret_store_resolver.py<br/>Probe (required=False) at routing time, resolve..."]
-    n10["secrets-manager store / AdapterEnvSecretStore<br/>ProtocolSecretStore implementation: secrets manager in..."]
+    n10["secrets-manager store / AdapterEnvSecretStore<br/>ProtocolSecretStore implementation: the secrets manager in..."]
   end
   subgraph z4["Gateway / Execution Zone"]
     n11["HandlerBifrostGateway<br/>Evaluates routing rules, attempts backends with circuit..."]
@@ -481,7 +481,7 @@ Tutorial file: [`docs/tutorials/event-envelope-correlation.exhibit.html`](../doc
 flowchart LR
   subgraph z0["Envelope Layer"]
     n0["ModelEventEnvelope(T)<br/>envelope_id · correlation_id · event_type · payload_type"]
-    n1["causation_id<br/>links an event to the event that caused it"]
+    n1["parent_envelope_id<br/>links an event to the event that caused it"]
   end
   subgraph z1["Kafka Bus"]
     n2(("Kafka Bus"))
@@ -551,10 +551,10 @@ flowchart LR
     n1(("Kafka Event Bus"))
     n2["Bifrost Routing Authority<br/>resolve_generation_endpoint → ModelResolvedEndpoint"]
     n3["HandlerGenerationConsumer<br/>ORCHESTRATOR — LLM loop, retry, escalation"]
-    n4["LLM Endpoint<br/>Qwen3.6-35B-A3B · POST /v1/chat/completions"]
+    n4["LLM Endpoint<br/>Qwen3.8-27B · POST /v1/chat/completions"]
   end
   subgraph z2["Validation Gate"]
-    n5["_validate_generation<br/>5 deterministic checks — no LLM involved"]
+    n5["_validate_generation<br/>4 deterministic checks — no LLM involved"]
   end
   subgraph z3["Sandbox Deploy and Execute"]
     n6["HandlerGeneratedExecutor<br/>EFFECT — write files, importlib load, execute"]
@@ -621,7 +621,7 @@ flowchart LR
     n5["delegate/SKILL.md<br/>skill_kind: dispatch — exempts from delegation enforcer"]
   end
   subgraph z4["Enforcement Gates"]
-    n8["reject-deploy-gate-skip-token.sh<br/>Pre-commit gate — blocks (skip-*) tokens without receipt..."]
+    n8["reject-deploy-gate-skip-token.sh<br/>Pre-commit gate — blocks every (skip-*) token, with no..."]
     n9["pre_tool_use_dispatch_guard_ticket_evidence.sh<br/>PreToolUse/Agent+Task gate — requires a ticket reference +..."]
     n10["pre_tool_use_convention_injector.sh<br/>PreToolUse/Edit+Write — injects domain conventions before..."]
   end
@@ -676,7 +676,7 @@ flowchart LR
   end
   subgraph z2["Golden Chain Layer"]
     n4(("Kafka Event Bus"))
-    n5["golden_chains.yaml<br/>Registry: 5 primary + 8 regression-guard chains ·..."]
+    n5["golden_chains.yaml<br/>Registry: 5 primary + 9 further chains · head_topic +..."]
     n6["node_golden_chain_generator<br/>COMPUTE · contract.yaml + AST → chain_hash (deterministic)"]
     n7["node_golden_chain_sweep<br/>COMPUTE · pure · validates pre-collected projected_rows →..."]
   end
@@ -686,7 +686,7 @@ flowchart LR
     n10["docs/evidence/<br/>Durable artifact store · chain-evidence.md ·..."]
   end
   subgraph z4["Skill Dispatch Shims"]
-    n11["CI Gate Scripts<br/>check_golden_chain_coverage.py + run_runtime_sweep.py ·..."]
+    n11["CI Gate Scripts<br/>check_golden_chain_coverage.py + node_runtime_sweep..."]
     n12["compliance_sweep skill<br/>Thin shim · omniclaude · onex skill compliance_sweep"]
     n13["golden_chain_sweep skill<br/>Thin shim · omniclaude · onex node node_golden_chain_sweep"]
   end
@@ -881,15 +881,15 @@ The tour, step by step:
 
 ### Delegation as a Product
 
-How a developer buys and uses delegation — two entry surfaces, one evidence trail.
+Two ways to hand off one task: onex delegate on your own machine, and onex cloud delegate through an invited gateway. What each one records, and the receipt it leaves.
 
 Tutorial file: [`docs/tutorials/delegation-as-a-product.exhibit.html`](../docs/tutorials/delegation-as-a-product.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
   subgraph z0["Developer Terminal"]
-    n0["onex delegate<br/>the internal path — no credential, a bus or in-process..."]
-    n1["onex cloud delegate<br/>the tenant path — one dashboard key, one gateway origin, no..."]
+    n0["onex delegate<br/>the internal path — no account and no credential, runs the..."]
+    n1["onex cloud delegate<br/>the tenant path — one dashboard key, one gateway origin..."]
     n2["Credential Store<br/>config keeps the origin and a reference, an owner-only file..."]
   end
   subgraph z1["Tenant Gateway"]
@@ -1341,7 +1341,7 @@ flowchart LR
   end
   subgraph z4["Landing"]
     n13["required contexts<br/>The first enforcement surface. Read required as can block..."]
-    n14["the bulk throttle<br/>Waves many pull requests in batches against a queue-depth..."]
+    n14["the bulk throttle<br/>Waves many pull requests in batches, waits for idle runner..."]
   end
   n0 -->|"1"| n1
   n1 -->|"2"| n2
@@ -1452,7 +1452,7 @@ What the tutorial says is not built:
 
 ### Evals & the Context Service
 
-How the platform judges a cheaper model's work — and the context layer that isn't wired yet.
+How the platform judges a cheaper model's work, and where the context layer stands.
 
 Tutorial file: [`docs/tutorials/evals-and-context-service.exhibit.html`](../docs/tutorials/evals-and-context-service.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
@@ -1473,12 +1473,12 @@ flowchart LR
     n7["the inference call<br/>The one node touching a provider. Health cache..."]
   end
   subgraph z3["Judgement"]
-    n8["the quality gate<br/>Four fields, not a verdict: passed, a score, the reasons..."]
+    n8["the quality gate<br/>Not a verdict: passed, a score, the reasons, and whether to..."]
     n9["the grounding check<br/>Were the identifiers the model cited actually in the prompt..."]
     n10["the escalation decision<br/>Escalate or stop, as its own node with typed inputs and its..."]
   end
   subgraph z4["Measurement"]
-    n11["the task bundles<br/>Twenty-eight committed tasks across seven rungs. Fixed..."]
+    n11["the task bundles<br/>Over two hundred committed task bundles across seven rungs..."]
     n12["the ladder runner<br/>TWO ARMS, NEITHER IS CONTEXT. No arm, variant or condition..."]
     n13["the context experiment<br/>BUILT, NEVER RUN. Three nodes, zero recorded results.<br/>NOT BUILT OR NOT WIRED"]
     n14["the two plan documents<br/>PROPOSED. Each labels its own status in its own header...<br/>NOT BUILT OR NOT WIRED"]
@@ -1605,14 +1605,14 @@ Each repository tour is a guided walk through what one repository contains. The 
 
 ### OmniNode Knowledge Base
 
-Public, validation-gated architectural provenance repo: doctrine, ADRs, TDDs, pivots, deep-dives, experiments, evidence and plans, with a Pydantic frontmatter schema and a sanitization gate keeping the public record clean.
+Public, validation-gated documentation and architectural-provenance repository: guides, reference and runbooks for people using OmniNode, plus doctrine, ADRs, technical designs, pivots, experiments and plans recording why it is shaped this way, with a Pydantic frontmatter schema and a sanitization gate keeping the public record clean.
 
 Tour file: [`docs/tutorials/knowledge-base.html`](../docs/tutorials/knowledge-base.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart TB
   root["OmniNode Knowledge Base"]
-  n0["1 Validator CLI<br/>runs the five artifact checks"]
+  n0["1 Validator CLI<br/>runs the eight artifact checks"]
   root --> n0
   n1["2 Forbidden-pattern source<br/>shared private-content regex list"]
   root --> n1
@@ -1620,7 +1620,7 @@ flowchart TB
   root --> n2
   n3["4 Index generator<br/>regenerates the artifact indexes"]
   root --> n3
-  n4["5 Architecture TDD<br/>the accepted platform design"]
+  n4["5 Architecture TDD<br/>an accepted platform design"]
   root --> n4
   n5["6 CI workflow<br/>validate + sanitize-text jobs"]
   root --> n5
@@ -1712,7 +1712,7 @@ flowchart TB
   root --> n5
   n6["7 Config discovery + secrets manager prefetch<br/>resolves secrets and config at startup"]
   root --> n6
-  n7["8 Service catalog + onex CLI<br/>declares services and the operator command line"]
+  n7["8 Service catalog + catalog CLI<br/>declares services and the operator command line"]
   root --> n7
   n8["9 Error hierarchy<br/>typed, sanitized errors for every transport"]
   root --> n8
@@ -1734,7 +1734,7 @@ The tour, step by step:
 
 ### omnibase_spi — the protocol boundary layer
 
-Service Provider Interface package: 231 runtime-checkable Python Protocol contracts across 39 domains plus narrow data-only wire contracts that implementation repos (omnibase_infra, product repos) satisfy, while importing shared models from omnibase_core.
+Service Provider Interface package: 249 runtime-checkable Python Protocol files across 40 domains plus narrow data-only wire contracts that implementation repos (omnibase_infra, product repos) satisfy, while importing shared models from omnibase_core.
 
 Tour file: [`docs/tutorials/omnibase_spi.html`](../docs/tutorials/omnibase_spi.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
@@ -1869,14 +1869,14 @@ The tour, step by step:
 
 ### OmniIntelligence: the Intelligence Platform
 
-Pattern learning, code-quality scoring, intent classification, evaluation, and Claude Code hook processing delivered as 59 first-class Nodes (thin-shell node.py + handler modules) wired onto Kafka by a contract-driven dispatch engine.
+Pattern learning, code-quality scoring, intent classification, evaluation, and Claude Code hook processing delivered as 57 registered Nodes (thin-shell node.py + handler modules) wired onto Kafka by a contract-driven dispatch engine.
 
 Tour file: [`docs/tutorials/omniintelligence.html`](../docs/tutorials/omniintelligence.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart TB
   root["OmniIntelligence: the Intelligence Platform"]
-  n0["1 Node registry (59 entry points)<br/>package entry-point manifest"]
+  n0["1 Node registry (57 entry points)<br/>package entry-point manifest"]
   root --> n0
   n1["2 PluginIntelligence<br/>domain plugin bootstrap sequence"]
   root --> n1
@@ -1906,7 +1906,7 @@ The tour, step by step:
 
 ### OmniMemory: Memory Persistence and Retrieval Domain
 
-The domain repo owning memory persistence, semantic recall, and intent-graph retrieval via four-archetype nodes (EFFECT/COMPUTE/REDUCER/ORCHESTRATOR) over Qdrant, Memgraph, Valkey, and Kreuzberg.
+The domain repo owning memory persistence, semantic recall, and intent-graph retrieval via four-archetype nodes (EFFECT/COMPUTE/REDUCER/ORCHESTRATOR) over Qdrant, Memgraph, PostgreSQL, Valkey, and Kreuzberg.
 
 Tour file: [`docs/tutorials/omnimemory.html`](../docs/tutorials/omnimemory.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
@@ -1925,7 +1925,7 @@ flowchart TB
   root --> n4
   n5["6 Memory-data services<br/>the storage substrate this domain owns"]
   root --> n5
-  n6["7 Memory topic registry<br/>canonical command and event topic enums"]
+  n6["7 Contract-declared memory topics<br/>command and event topics from node contracts"]
   root --> n6
   n7["8 Archetype base classes<br/>shared base each node subclasses"]
   root --> n7
@@ -1946,7 +1946,7 @@ The tour, step by step:
 
 ### onex_change_control: Governance and Drift-Control Hub
 
-The canonical governance library for the platform: versioned Pydantic contract/day-close schemas, 22 CLI enforcement validators, 4 contract-drift Nodes, and doc-freshness/promotion tooling that downstream repos run as CI gates to prove contract compliance and...
+The canonical governance library for the platform: versioned Pydantic contract/day-close schemas, CLI enforcement validators, contract-drift Nodes, and doc-freshness/promotion tooling that downstream repos run as CI gates to prove contract compliance and...
 
 Tour file: [`docs/tutorials/onex_change_control.html`](../docs/tutorials/onex_change_control.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
@@ -2001,34 +2001,34 @@ The tour, step by step:
 
 ### omnimarket — the node corpus
 
-The repository that owns the runtime node corpus every other tutorial in this gallery walks through: ~392 node directories (contract.yaml + handler), model routing and LLM delegation, contract-assembly codegen, and the def-B canon-shape ratchet that tracks...
+The repository that owns the runtime node corpus every other tutorial in this gallery walks through: over a thousand node directories (contract.yaml + handler), model routing and LLM delegation, contract-assembly codegen, and the def-B canon-shape ratchet that tracks...
 
 Tour file: [`docs/tutorials/omnimarket.html`](../docs/tutorials/omnimarket.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart TB
   root["omnimarket — the node corpus"]
-  n0["1 node corpus<br/>~392 node directories"]
+  n0["1 node corpus<br/>1378 node directories"]
   root --> n0
-  n1["2 COMPUTE archetype<br/>86 node directories"]
+  n1["2 COMPUTE archetype<br/>460 node directories"]
   root --> n1
-  n2["3 EFFECT archetype<br/>85 node directories"]
+  n2["3 EFFECT archetype<br/>566 node directories"]
   root --> n2
-  n3["4 REDUCER archetype<br/>21 node directories"]
+  n3["4 REDUCER archetype<br/>43 node directories"]
   root --> n3
-  n4["5 ORCHESTRATOR archetype<br/>59 node directories"]
+  n4["5 ORCHESTRATOR archetype<br/>99 node directories"]
   root --> n4
-  n5["6 canon-shape ratchet<br/>95 nodes non-canonical (2026-08-28)"]
+  n5["6 canon-shape ratchet<br/>85 nodes non-canonical"]
   root --> n5
   n6["7 contract_assembly<br/>SEA node-generation codegen"]
   root --> n6
   n7["8 delegation + routing<br/>LLM routing and escalation"]
   root --> n7
-  n8["9 registry<br/>node/package index"]
+  n8["9 registry<br/>capability catalogue"]
   root --> n8
-  n9["10 runtime + seams<br/>in-process wiring, seam boundaries"]
+  n9["10 runtime + seams<br/>seam-graph extraction, version handshake"]
   root --> n9
-  n10["11 layering position<br/>depends on core → spi"]
+  n10["11 layering position<br/>depends on core, spi, infra"]
   root --> n10
 ```
 
@@ -2042,6 +2042,6 @@ The tour, step by step:
 6. The shrinking to-do list
 7. The contract-writing machine
 8. Picking which brain answers
-9. The table of contents
+9. A short menu
 10. The local wiring closet
 11. Built on the shared shelf, not part of it
