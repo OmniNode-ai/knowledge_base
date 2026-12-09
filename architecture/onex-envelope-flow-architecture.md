@@ -15,7 +15,6 @@ refs: []
 
 # Envelope Flow Architecture
 
-> **Version**: 0.4.0
 > **Status**: Production
 
 ## Overview
@@ -663,5 +662,4 @@ process(envelope.payload)
 
 ---
 
-**Document Version**: 0.4.0
 **Primary Maintainer**: ONEX Framework Team

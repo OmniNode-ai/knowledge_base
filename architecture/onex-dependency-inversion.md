@@ -14,7 +14,6 @@ refs: []
 
 # Dependency Inversion in ONEX Architecture
 
-> **Version**: 0.4.0
 > **Status**: Production
 
 
@@ -26,8 +25,7 @@ The ONEX framework enforces strict **dependency inversion** to maintain clean ar
 
 ### Layer Separation
 
-> **Note (v0.3.6+)**: The dependency direction has been inverted. `omnibase_core` is now
-> the source of truth for protocol definitions, and `omnibase_spi` depends on Core.
+> **Note**: `omnibase_core` is the source of truth for protocol definitions, and `omnibase_spi` depends on Core.
 
 ```
 +--------------------------------------------------+
@@ -101,15 +99,15 @@ The following transport and infrastructure libraries are **FORBIDDEN** in `omnib
 
 | Library | Use Instead |
 |---------|-------------|
-| `asyncpg` | `ProtocolRepository` |
-| `psycopg` | `ProtocolRepository` |
-| `psycopg2` | `ProtocolRepository` |
+| `asyncpg` | `ProtocolDatabaseConnection` |
+| `psycopg` | `ProtocolDatabaseConnection` |
+| `psycopg2` | `ProtocolDatabaseConnection` |
 
 ### Secret Store Clients
 
 | Library | Use Instead |
 |---------|-------------|
-| `hvac` | `ProtocolSecretStore` |
+| `hvac` | `ProtocolSecretStore` (in `omnibase_spi`) |
 
 ### Service Discovery Clients
 
@@ -121,8 +119,10 @@ The following transport and infrastructure libraries are **FORBIDDEN** in `omnib
 
 | Library | Use Instead |
 |---------|-------------|
-| `redis` | `ProtocolCache` |
-| `valkey` | `ProtocolCache` |
+| `redis` | `ProtocolCacheBackend` |
+| `valkey` | `ProtocolCacheBackend` |
+
+The replacement names the checker script prints for the database (`ProtocolRepository`), secret store (`ProtocolSecretStore`) and cache (`ProtocolCache`) rows are out of date; use the protocols in the tables above.
 
 ## Why This Matters
 
@@ -136,12 +136,20 @@ class MockEventBus:
     def __init__(self):
         self.published_events = []
 
-    async def publish(self, event: ModelEventEnvelope) -> None:
-        self.published_events.append(event)
+    async def publish(
+        self,
+        topic: str,
+        key: bytes | None,
+        value: bytes,
+        headers: ProtocolEventBusHeaders | None = None,
+    ) -> None:
+        self.published_events.append((topic, key, value))
 
 # Test node without Kafka dependency
 container = ModelONEXContainer()
-container.register_service("ProtocolEventBus", MockEventBus())
+await container.service_registry.register_instance(
+    interface=ProtocolEventBus, instance=MockEventBus()
+)
 
 node = MyComputeNode(container)
 result = await node.process(input_data)
@@ -152,11 +160,15 @@ result = await node.process(input_data)
 Transport libraries can be swapped without modifying business logic:
 
 ```python
-# Development: Use in-memory implementation
-container.register_service("ProtocolEventBus", InMemoryEventBus())
+# Development: Use in-memory implementation (from omnibase_infra)
+await container.service_registry.register_instance(
+    interface=ProtocolEventBus, instance=EventBusInmemory()
+)
 
 # Production: Use Kafka implementation (from omnibase_infra)
-container.register_service("ProtocolEventBus", KafkaEventBus(config))
+await container.service_registry.register_instance(
+    interface=ProtocolEventBus, instance=EventBusKafka(config)
+)
 
 # Same node code works with both
 node = MyComputeNode(container)
@@ -168,18 +180,21 @@ Clear boundaries between abstraction and implementation:
 
 ```python
 # omnibase_core - Pure protocol definition
-class ProtocolEventBus(Protocol):
-    async def publish(self, event: ModelEventEnvelope) -> None: ...
-    async def subscribe(self, topic: str, handler: Callable) -> None: ...
+class ProtocolEventBus(
+    ProtocolEventBusPublisher,   # publish(topic, key, value, headers=None), publish_envelope(envelope, topic)
+    ProtocolEventBusSubscriber,  # subscribe(topic, node_identity, on_message, *, purpose=...)
+    ProtocolEventBusLifecycle,   # start(), shutdown(), close(), health_check()
+    Protocol,
+): ...
 
 # omnibase_infra - Concrete implementation (transport libraries)
-class KafkaEventBus:
+class EventBusKafka:
     """Kafka implementation of ProtocolEventBus."""
 
-    def __init__(self, bootstrap_servers: list[str]):
+    def __init__(self, config):
         self._producer = AIOKafkaProducer(...)  # Kafka dependency here
 
-    async def publish(self, event: ModelEventEnvelope) -> None:
+    async def publish(self, topic, key, value, headers=None) -> None:
         await self._producer.send(...)
 ```
 
@@ -251,6 +266,8 @@ uv run python scripts/check_transport_imports.py --json
 uv run python scripts/check_transport_imports.py --changed-files
 ```
 
+A second, AST-based validator, `scripts/validate_no_transport_imports.py`, runs as a pre-commit hook and likewise allows imports inside `TYPE_CHECKING` blocks.
+
 ### CI Integration
 
 Transport import validation runs automatically in CI:
@@ -296,33 +313,21 @@ class MyService:
 # In omnibase_core/my_service.py
 class MyService:
     def __init__(self, container: ModelONEXContainer):
-        self.event_bus = container.get_service("ProtocolEventBus")
+        self.event_bus = container.get_service(ProtocolEventBus)
 
 # Implementation lives in omnibase_infra (uses transport libraries)
 ```
 
-### Temporary Allowlist
+### Exemptions
 
-Pre-existing violations may be temporarily allowlisted while being addressed:
-
-```python
-# In scripts/check_transport_imports.py
-TEMPORARY_ALLOWLIST: frozenset[str] = frozenset({
-    "mixins/mixin_health_check.py",  # Tracked cleanup: refactor to use ProtocolHttpClient
-})
-```
-
-Allowlisted files:
-- Are tracked for future remediation
-- Have expiration dates for review
-- Should be addressed systematically
+The checker has no allowlist of files. Imports of transport libraries inside `TYPE_CHECKING` blocks are the only exemption, because they create no runtime dependency.
 
 ## Related Documentation
 
-- Protocol Architecture - Complete protocol inventory and patterns
-- Dependency Injection - Container-based DI patterns
-- ONEX Four-Node Architecture - Node type responsibilities
-- Container Types - ModelONEXContainer vs ModelContainer
+- [Protocol Architecture](./onex-protocol-architecture.md) - Complete protocol inventory and patterns
+- [Dependency Injection](./onex-dependency-injection.md) - Container-based DI patterns
+- [ONEX Four-Node Architecture](./onex-four-node-architecture.md) - Node type responsibilities
+- [Container Types](./onex-container-types.md) - ModelONEXContainer vs ModelContainer
 
 ## References
 
@@ -332,6 +337,5 @@ Allowlisted files:
 
 ---
 
-**Document Version**: 1.0
 **Created**: 2025-12-10
 **Maintainer**: ONEX Core Team

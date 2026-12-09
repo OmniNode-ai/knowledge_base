@@ -14,14 +14,12 @@ refs: []
 
 <!-- Migrated from omnibase_core:docs/architecture/HANDLER_CLASSIFICATION_FILE_IO_SERVICES_3_4.md on 2026-09-02 -->
 
-# Handler Classification: omnibase_core File I/O Services (Epic 3 — Ticket 3.4)
+# Handler Classification: omnibase_core File I/O Services
 
 **Status**: Classification completed
-**Epic**: Epic 3: Mixin/Service -> Handler Refactoring
 **Status**: Final — KEEP AS SERVICE (abort conditions apply)
-**Classification Rules**: `HANDLER_CLASSIFICATION_RULES.md` in omnibase_infra `docs/architecture/`
-**Decision Matrix**: Section 3 of the handler classification rules
-**3.1 POC Finding**: postgres mixins KEEP AS MIXIN (utility-function pattern); evaluated independently per PR #706 guidance
+**Classification Rules**: criteria C1-C5, ambiguity signals S1-S5 and abort conditions, as applied in the sections below
+**3.1 POC Finding**: postgres mixins KEEP AS MIXIN (utility-function pattern); evaluated independently
 
 ---
 
@@ -108,14 +106,14 @@ Same abort condition as `ServiceDiffFileStore`: **fewer than 2 ambiguity signals
 
 **Criteria Met**: 3/5 → AMBIGUOUS (proof-of-concept required before committing)
 
-**Additional Abort Condition** (beyond AMBIGUOUS score): `OncpBuilder` is instantiated **inline within handler logic** (`node_contract_verify_replay_compute/handler.py`). The reader and builder are used as in-process utilities scoped to a single handler invocation — converting them to injected handlers would require either:
+**Additional Abort Condition** (beyond AMBIGUOUS score): `OncpReader` is instantiated **inline within handler logic** (`node_contract_verify_replay_compute/handler.py`); `OncpBuilder` is used only to construct bundles, in tests and callers outside that handler. The reader is used as an in-process utility scoped to a single handler invocation — converting it to an injected handler would require either:
 
 1. Making them per-call dependencies (requiring factory injection), or
 2. Restructuring the handler's internal private methods to pass an injected instance through every check method (`_check_schema_validation`, `_check_capability_linting`, etc.)
 
 This is abort condition #1 (**dispatch integration is more complex than expected**) and abort condition #3 (**extracting the handler causes callers to expose their internal operation logic**).
 
-**Conclusion**: AMBIGUOUS score + two abort conditions. Do not convert.
+**Conclusion**: AMBIGUOUS score and a one-shot lifecycle (C2 = NO). Do not convert.
 
 **Decision: KEEP AS SERVICE**
 
@@ -176,9 +174,8 @@ exist precisely to prevent refactoring that increases complexity without yieldin
 
 ## Relation to the 3.1 POC
 
-The 3.1 POC (PR #706) concluded KEEP AS MIXIN for the postgres utility-function
-mixins. That finding does not gate this classification (the PR explicitly states: "this ticket should be
-evaluated independently — this finding is specific to utility-function mixins").
+The 3.1 POC concluded KEEP AS MIXIN for the postgres utility-function
+mixins. That finding does not gate this classification; it is specific to utility-function mixins.
 
 This classification was evaluated independently. The outcome is KEEP AS SERVICE for all four targets,
 reached via the abort conditions in Section 7 and Section 8, not the 3.1 POC finding.
@@ -195,11 +192,8 @@ locations unchanged.
 
 ## References
 
-- Handler classification rules: `HANDLER_CLASSIFICATION_RULES.md` in omnibase_infra
-- POC 3.1 classification assessment: `HANDLER_CLASSIFICATION_POC_3_1.md` in omnibase_infra (PR #706)
 - `src/omnibase_core/services/diff/service_diff_file_store.py`
 - `src/omnibase_core/services/sinks/service_sink_file.py`
 - `src/omnibase_core/package/service_oncp_builder.py`
 - `src/omnibase_core/package/service_oncp_reader.py`
 - `src/omnibase_core/nodes/node_contract_verify_replay_compute/handler.py` (OncpReader usage)
-- Parent epic: Epic 3 — Mixin/Service -> Handler Refactoring

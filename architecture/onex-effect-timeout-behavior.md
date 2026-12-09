@@ -15,10 +15,8 @@ refs: []
 
 # Effect Timeout Behavior
 
-> **Version**: 1.0.0
 > **Status**: Documentation
 > **Scope**: omnibase_core
-> **Related**: THREADING.md
 
 ---
 
@@ -226,7 +224,7 @@ This is **by design** - the timeout guards against retry stacking, not operation
 
 ### Circuit Breaker Integration
 
-Failed operations (even those exceeding timeout expectations) update circuit breaker state:
+When `circuit_breaker_enabled` is set (default `False`), failed operations (even those exceeding timeout expectations) update circuit breaker state:
 
 ```python
 # Record failure in circuit breaker
@@ -274,17 +272,17 @@ Result: SUCCESS (retry_count=1)
 ```text
 Time 0ms:       Check timeout (OK, elapsed=0ms)
                 -> Start HTTP call
-Time 25000ms:   HTTP call fails
+Time 29500ms:   HTTP call fails
                 -> Record failure in circuit breaker
                 -> Wait 1000ms backoff
-Time 26000ms:   Calculate backoff delay (2000ms base + jitter)
-Time 28000ms:   Check timeout (FAIL, elapsed=28000ms)
+Time 30500ms:   Check timeout (FAIL, elapsed=30500ms >= 30000ms)
                 -> Raise TIMEOUT_EXCEEDED
 
-Total time: 28000ms
+Total time: 30500ms
 Result: TIMEOUT_EXCEEDED (after 1 attempt)
 
-Note: Timeout was 30000ms but check happened after backoff wait
+Note: The first attempt failed before the 30000ms timeout, but the check
+happened after the backoff wait
 ```
 
 ### Example 4: Operation Exceeds Timeout But Succeeds
@@ -328,13 +326,13 @@ Result: TIMEOUT_EXCEEDED (after 2 attempts, retry_count=2)
 
 Timeout is resolved from multiple sources in priority order:
 
-1. **Operation-specific**: `operation_config["operation_timeout_ms"]`
+1. **Operation-specific**: the operation's `operation_timeout_ms` field
 2. **System constant**: `DEFAULT_OPERATION_TIMEOUT_MS` (30000ms fallback)
 
 ```python
 # Resolution logic in MixinEffectExecution.execute_effect()
 operation_timeout_ms = (
-    operation_config.get("operation_timeout_ms")
+    operation_config.operation_timeout_ms
     or DEFAULT_OPERATION_TIMEOUT_MS  # 30000ms
 )
 ```
@@ -348,7 +346,13 @@ operation_timeout_ms = (
 | Constant | Value | Description |
 |----------|-------|-------------|
 | `DEFAULT_OPERATION_TIMEOUT_MS` | 30000 | Default timeout if not configured (30 seconds) |
-| `DEFAULT_RETRY_JITTER_FACTOR` | 0.1 | 10% random jitter added to backoff |
+| `DEFAULT_RETRY_JITTER_FACTOR` | 0.1 | Backoff is randomized by plus or minus 10% |
+| `DEFAULT_MAX_RETRY_ATTEMPTS` | 3 | Default number of retries |
+| `DEFAULT_RETRY_BASE_DELAY_MS` | 1000 | Default base backoff delay |
+| `DEFAULT_CIRCUIT_BREAKER_FAILURE_THRESHOLD` | 5 | Failures before the circuit opens |
+| `DEFAULT_CIRCUIT_BREAKER_TIMEOUT_MS` | 60000 | Circuit breaker timeout |
+
+The base delay the retry loop uses is `ModelEffectInput.retry_delay_ms` (default 1000), not the constant. Retry settings come from the input model (`retry_enabled`, `max_retries`, `retry_delay_ms`, `circuit_breaker_enabled`); per-operation `retry_policy` and `circuit_breaker` settings are serialized but not yet wired to the retry loop, and only the first operation (`operations[0]`) is executed.
 
 ### Handler-Level Timeouts
 
@@ -378,8 +382,9 @@ effect_subcontract:
       io_config:
         handler_type: http
         timeout_ms: 10000  # 10s per individual HTTP call
-      max_retries: 3  # Up to 4 attempts (initial + 3 retries)
 ```
+
+Retries are set on the effect input rather than on the operation: `ModelEffectInput.max_retries=3` allows up to 4 attempts (initial + 3 retries).
 
 ### 2. Account for Backoff in Timeout
 
@@ -395,7 +400,7 @@ Backoff:    4000ms
 Attempt 4:  7000ms
 
 Total backoff time: 7000ms (before 4th attempt)
-Plus ~10% jitter: ~7700ms
+Plus or minus 10% jitter: ~6300ms to ~7700ms
 Plus operation time: varies
 ```
 
@@ -429,16 +434,10 @@ except ModelOnexError as e:
 
 Timeout behavior is the same in single-threaded and multi-threaded contexts. However, the underlying `MixinEffectExecution` is **NOT thread-safe** due to circuit breaker state.
 
-See THREADING.md for:
-- Thread-local instance patterns
-- Synchronized wrapper patterns
-- Production checklist
-
 ---
 
 ## See Also
 
-- THREADING.md - Thread safety guidelines
 - MixinEffectExecution - Implementation source
 - constants_effect.py - Timeout constants
 
