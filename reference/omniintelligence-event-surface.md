@@ -1,6 +1,6 @@
 ---
 type: reference
-status: current
+status: stale
 date: "2026-08-25"
 title: "OmniIntelligence Event Surface"
 topics:
@@ -11,6 +11,8 @@ refs: []
 ---
 
 # OmniIntelligence Event Surface
+
+> **Stale: this page describes the `omniintelligence` event topics as they were, and is kept for reference.** It is not generated from the contracts as it says, it names topics that no longer exist and omits many that do, and the read-model path now runs through `omnimarket`; the current topics are declared in the `event_bus` blocks of the `contract.yaml` files under `src/omniintelligence/nodes/` in the `omniintelligence` repository.
 
 **Owner:** omniintelligence
 **Last verified:** 2026-08-25 — migrated from `omniintelligence` to the knowledge base. During migration, one row was corrected and one produced topic was added: the Consumed Topics table listed `onex.cmd.omniintelligence.quality-assessment.v1` as consumed "(planned — Gap 4 in wiring-gaps plan)"; live source (`node_pattern_feedback_effect`'s `contract.yaml` and its `handler_session_outcome.py`) shows this command is actively published, so the "planned" language was removed and the corresponding Produced Topics row was added. Two downstream sections (Projected/Read-Model Events, Dashboard-Visible Events) describe an omnidash-side consumer file that could not be located in the current omnidash tree — see the flag on those sections below.

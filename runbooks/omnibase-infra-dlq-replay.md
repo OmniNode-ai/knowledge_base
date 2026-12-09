@@ -1,6 +1,6 @@
 ---
 type: runbook
-status: current
+status: stale
 date: "2026-09-02"
 title: "Dead Letter Queue (DLQ) Replay Guide"
 topics: [omnibase-infra, dlq, replay]
@@ -10,6 +10,8 @@ refs: []
 <!-- Migrated from omnibase_infra:docs/operations/DLQ_REPLAY_RUNBOOK.md on 2026-09-02. -->
 
 # Dead Letter Queue (DLQ) Replay Guide
+
+> **Stale: this page describes the dead letter queue replay script as it was, and is kept for reference.** Its example commands are rejected by the current script, and messages that cannot be replayed are now quarantined instead of skipped; the current tool is `scripts/dlq_replay.py` in the `omnibase_infra` repository, and the quarantine rules are in [DLQ Quarantine Ownership Semantics](../reference/omnibase-infra-dlq-quarantine-ownership.md).
 
 ## Overview
 
