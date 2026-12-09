@@ -42,10 +42,11 @@ uv --version
 In a clone of `omnibase_infra`:
 
 ```bash
-uv sync && pre-commit install
+uv sync && uv run pre-commit install
 ```
 
-`omnibase_infra` lists `omnibase-core` as a dependency, so `uv sync` installs it; you do not
+`pre-commit` is a development dependency, so `uv sync` puts it in the project's virtual
+environment, not on your `PATH`; `uv run` finds it there. `omnibase_infra` lists `omnibase-core` as a dependency, so `uv sync` installs it; you do not
 install it separately. Check that it imports:
 
 ```bash
@@ -56,13 +57,15 @@ uv run python -c "import omnibase_core; print('ok')"
 
 The core bundle is Postgres, Redpanda, Valkey, Keycloak and a secrets-store service
 (`docker/catalog/bundles.yaml`, bundle `core`). Docker must be installed and running; the
-Makefile's `_check-docker` step stops with an install hint if it is not.
+Makefile's `_check-docker` step stops with an install hint if Docker is missing and a start
+hint if the daemon is not running.
 
 1. Create the environment file. `scripts/generate-local-env.sh` writes one with generated
    secrets to `~/.omnibase/.env`. To do it by hand, copy `.env.example` at the repository
    root to `.env` and replace every placeholder: `POSTGRES_PASSWORD`, `VALKEY_PASSWORD`, and
    the secrets store's encryption key, auth secret and Redis URL (the URL repeats the Valkey
-   password). The comments in the file give the `openssl rand` command for each. The core
+   password). The comments in the file give the `openssl rand` command for each password and
+   secret. The core
    bundle lists the encryption key and auth secret in its `inject_required_env`; the service
    manifests under `docker/catalog/services/` require the others.
 2. List anything still missing:
