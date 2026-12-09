@@ -59,7 +59,6 @@ Migrated out of the `omnibase_core` repository.
 - [`onex-execution-corpus.md`](onex-execution-corpus.md) — Execution Corpus Guide
 - [`onex-golden-chain-harness.md`](onex-golden-chain-harness.md) — Golden-Chain Harness — Authoring Guide
 - [`onex-mixin-subcontract-mapping.md`](onex-mixin-subcontract-mapping.md) — Mixin-Subcontract Mapping Guide
-- [`omnibase-core-performance-benchmarks.md`](omnibase-core-performance-benchmarks.md) — ONEX Performance Testing Suite
 - [`onex-pipeline-hook-registry.md`](onex-pipeline-hook-registry.md) — Pipeline Runner and Hook Registry Guide
 - [`onex-production-cache-tuning.md`](onex-production-cache-tuning.md) — Cache Tuning for Production Deployment
 - [`onex-protocol-discovery.md`](onex-protocol-discovery.md) — Protocol Discovery Guide
@@ -80,7 +79,6 @@ Migrated out of the `omnibase_core` repository.
 - [`onex-node-building-06-orchestrator-node-tutorial.md`](onex-node-building-06-orchestrator-node-tutorial.md) — ORCHESTRATOR Node Tutorial: Build a Data Processing Pipeline
 - [`onex-node-building-07-patterns-catalog.md`](onex-node-building-07-patterns-catalog.md) — Patterns Catalog -- Common ONEX Node Patterns
 - [`onex-node-building-08-common-pitfalls.md`](onex-node-building-08-common-pitfalls.md) — Common Pitfalls - What to Avoid When Building Nodes
-- [`onex-node-building-10-agent-templates.md`](onex-node-building-10-agent-templates.md) — Agent Templates for ONEX Node Development
 - [`onex-node-building-overview.md`](onex-node-building-overview.md) — Node Building Guide
 - [`onex-replay-safety-integration.md`](onex-replay-safety-integration.md) — Replay Safety Integration Guide
 - [`onex-compute-node-template.md`](onex-compute-node-template.md) — COMPUTE Node Template
