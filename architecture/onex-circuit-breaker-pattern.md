@@ -21,14 +21,8 @@ A circuit breaker stops a component from calling a dependency that keeps failing
 |---|---|
 | `closed` | Normal operation; calls pass and failures are counted. |
 | `open` | Tripped; calls are rejected until the reset timeout has passed. |
-| `half_open` | Testing recovery; a limited number of trial calls pass. Any failure reopens the circuit; enough successes close it. |
 
 In ONEX a circuit breaker belongs where I/O happens: in effect handlers and in the infrastructure clients (event bus, database, HTTP) they use. Compute and reducer logic does no I/O and has nothing to protect.
-
-There are two implementations, one in each base package, and they are not interchangeable:
-
-- **`omnibase_core`**: `ModelCircuitBreaker`, a synchronous model that holds the state and counters. The core effect execution path uses it.
-- **`omnibase_infra`**: `MixinAsyncCircuitBreaker`, an asyncio mixin used by infrastructure clients such as the Kafka event bus.
 
 ## How it works
 
@@ -41,7 +35,7 @@ from omnibase_core.models.configuration.model_circuit_breaker import ModelCircui
 The methods are synchronous; none of them is a coroutine:
 
 - `should_allow_request()` returns whether a call may go ahead, and moves an `open` circuit to `half_open` once `timeout_seconds` has passed.
-- `record_success()`, `record_failure(correlation_id=None)` and `record_slow_call(duration_ms)` update the counters and the state.
+- `record_success()` and `record_failure(correlation_id=None)` update the counters and the state.
 
 A minimal use:
 
@@ -84,21 +78,6 @@ self._init_circuit_breaker(
 self._init_circuit_breaker_from_config(config)  # a ModelCircuitBreakerConfig
 ```
 
-A guarded call looks like this:
-
-```python
-async with self._circuit_breaker_lock:
-    await self._check_circuit_breaker(operation="publish", correlation_id=correlation_id)
-try:
-    await self._kafka_producer.send(topic, key, value)
-    async with self._circuit_breaker_lock:
-        await self._reset_circuit_breaker()
-except Exception:
-    async with self._circuit_breaker_lock:
-        await self._record_circuit_failure(operation="publish", correlation_id=correlation_id)
-    raise
-```
-
 - `_check_circuit_breaker` raises `InfraUnavailableError` while the circuit is open, carrying the transport type, operation, service name, correlation id, `circuit_state="open"` and `retry_after_seconds`. Once the reset timeout has passed it moves the circuit to half-open and lets the call through.
 - `_record_circuit_failure` opens the circuit when the failure count reaches `threshold`. A failure while half-open reopens it. Failures while already open do not extend the open period.
 - `_reset_circuit_breaker` records a success. While half-open, the circuit closes after `half_open_successes` successes.
@@ -132,5 +111,4 @@ A value that cannot be parsed as a number raises `ProtocolConfigurationError`. A
 
 ## Current limits
 
-- **omnibase_core.** The circuit opens from `closed` only when `total_requests` has reached `minimum_request_threshold` and either `failure_count` has reached `failure_threshold` or the failure rate has reached `failure_rate_threshold`, which with the defaults means at least 10 calls in the window.
 - **omnibase_infra.** The lock is an `asyncio.Lock`: it makes the mixin safe between coroutines on one event loop, not between threads.

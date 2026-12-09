@@ -20,7 +20,7 @@ Some nodes must have exactly one writer at a time. An orchestrator that drives a
 ## How it works
 
 1. **`lease_id` and `epoch` on actions and intents.** [ModelAction](onex-model-action-architecture.md) has two required fields, `lease_id: UUID` and `epoch: int` (0 or more). [ModelIntent](onex-model-intent-architecture.md) has the same two fields as optional, and only warns when `epoch` is set without `lease_id`. The workflow executor (`omnibase_core/utils/util_workflow_executor.py`) creates every action with a fresh `lease_id=uuid4()` and `epoch=0`, so actions of one workflow do not share a lease and the epoch never advances.
-2. **Runtime placement.** The real single-writer design is runtime placement, split between a contract declaration in `omnibase_core` and an etcd-backed implementation in `omnibase_infra`. Declare `placement` (or rely on the default) for any node that needs a single writer; that is where single-writer intent is recorded.
+2. **Runtime placement.** The real single-writer design is runtime placement, split between a contract declaration in `omnibase_core` and an etcd-backed implementation in `omnibase_infra`.
 
 This page does not cover whether a given deployment runs the placement implementation.
 
