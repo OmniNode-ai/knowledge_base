@@ -9,225 +9,169 @@ refs: []
 
 # Hook Data Flow Architecture
 
----
+This page follows the data that a Claude Code hook event produces in the OmniNode plugin, from the
+moment Claude Code runs a hook script to the moment the event reaches the event bus. It describes
+the plugin in the public `omniclaude` repository as its hooks configuration registers it, and ends
+with the prompt pipeline that is in the repository but not registered.
 
-## Overview
+## Two plugins, two sets of hooks
 
-The `UserPromptSubmit` hook is the most complex of the four Claude Code hooks (SessionStart, UserPromptSubmit, PostToolUse, SessionEnd). When a user submits a prompt, the hook runs a pipeline that selects an agent, enriches context, and returns a JSON payload telling Claude which agent to use and what additional context to include. The entire sync path has a 500ms typical budget, with a worst-case of ~15s when all timeouts fire and local delegation is enabled.
+The `omniclaude` repository holds two Claude Code plugins:
 
-This document describes every module in that pipeline, its role, timing classification, and failure behavior.
+- **The delegation plugin** (`plugins/onex-delegate`) is what `onex@omninode-tools` installs from
+  the public marketplace. Its only hook is a `UserPromptSubmit` command that runs
+  `onex delegation-hook` with a 300-second timeout and sends the prompt to `onex` when delegation is
+  on. That path is described in
+  [Delegation Dispatch Architecture](delegation-dispatch.md) and the
+  [Delegation quickstart](../guides/onex-plugin-quickstart.md); it is not part of the flow below.
+- **The full plugin** (`plugins/onex`) carries the guards, recorders and bus mirrors described on
+  this page. It is published only through the repository's development marketplace
+  (`plugins/onex-dev-marketplace`, marketplace name `omninode-tools-dev`), for contributors.
 
----
+The rest of this page is about the full plugin.
 
-## Complete Flow Diagram
+## What is registered
 
-```
-Claude Code (stdin JSON)
-    {"sessionId": "uuid", "prompt": "user text"}
-         │
-         ├─────────────────────────────────────────────────────────────┐
-         │ [ASYNC, backgrounded immediately — does not count toward budget] │
-         │                                                              │
-         │  emit_client_wrapper.py → Unix Socket → Emit Daemon         │
-         │      │                                                       │
-         │      ├─► onex.evt.omniclaude.prompt-submitted.v1            │
-         │      │       (100-char redacted preview only)               │
-         │      │                                                       │
-         │      └─► onex.cmd.omniintelligence.claude-hook-event.v1    │
-         │               (full prompt — restricted topic)              │
-         └─────────────────────────────────────────────────────────────┘
-         │
-         ▼ [SYNC — counts toward 500ms budget]
-         │
-    ┌────┴──────────────────────────────────────────┐
-    │  agent_detector.py                            │
-    │  Detect automated workflow keywords           │
-    │  (parallel, orchestrate, workflow, etc.)      │
-    │  Regex matching, <5ms                         │
-    └────┬──────────────────────────────────────────┘
-         │
-         ▼
-    ┌────┴──────────────────────────────────────────┐
-    │  context_enrichment_runner.py                 │
-    │  [if ENABLE_LOCAL_INFERENCE_PIPELINE=true      │
-    │   AND ENABLE_LOCAL_ENRICHMENT=true]            │
-    │                                               │
-    │  Runs in parallel (asyncio.gather):           │
-    │    - HandlerSummarizationEnrichment (150ms)   │
-    │    - HandlerCodeAnalysisEnrichment (150ms)    │
-    │    - HandlerSimilarityEnrichment (150ms)      │
-    │  200ms outer timeout, 150ms per-enrichment    │
-    │  Token cap: 2000 tokens, priority-based drop  │
-    └────┬──────────────────────────────────────────┘
-         │
-         ▼
-    ┌────┴──────────────────────────────────────────┐
-    │  route_via_events_wrapper.py                  │
-    │  3-tier agent routing (5s timeout)            │
-    │                                               │
-    │  Tier A: ONEX nodes (USE_ONEX_ROUTING_NODES)  │
-    │  Tier B: LLM routing (USE_LLM_ROUTING)        │
-    │  Tier C: Fuzzy trigger matching (AgentRouter) │
-    │                                               │
-    │  Returns: selected_agent + candidates list    │
-    │  No-fallback: empty string when no match      │
-    └────┬──────────────────────────────────────────┘
-         │
-         │ [NOTE: Agent YAML loading was removed from the sync path in an earlier pass.]
-         │ Claude loads the selected agent's YAML on-demand after
-         │ seeing the candidates list in additionalContext.
-         │
-         ▼
-    ┌────┴──────────────────────────────────────────┐
-    │  context_injection_wrapper.py                 │
-    │  Load learned patterns from PostgreSQL        │
-    │  1s timeout, fails silently                   │
-    └────┬──────────────────────────────────────────┘
-         │
-         ▼
-    ┌────┴──────────────────────────────────────────┐
-    │  pattern_advisory_formatter.py                │
-    │  Load pending PatternAdvisory objects         │
-    │  (written by PostToolUse compliance path)     │
-    │  Reads /tmp/omniclaude-advisory-{uid}/{hash}  │
-    │  1s timeout, fails silently                   │
-    └────┬──────────────────────────────────────────┘
-         │
-         ▼
-    Output to Claude Code (stdout JSON):
-    {
-      "hookSpecificOutput": {
-        "additionalContext": "<assembled markdown>"
-      }
-    }
-```
+`plugins/onex/hooks/hooks.json` is the single registration surface. It registers scripts on 30
+Claude Code hook events. The registrations that do work of their own are:
 
----
+| Event | Scripts | Kind |
+|-------|---------|------|
+| `PreToolUse` | `pre_tool_use_done_flip_guard.sh`, `pre_tool_use_ticket_creation_gate.sh`, `pre_tool_use_bash_guards.sh`, `pre_tool_use_agent_model_guard.sh`, `pre_tool_use_lane_liveness_guard.sh`, `pre_tool_use_overseer_foreground_block.sh`, `pre_tool_use_actor_line_guard.sh` | Guards, each with `"onFailure": "block"` and a tool-name matcher |
+| `PreToolUse` | `pre_tool_use_lane_open.sh`, `pre_tool_use_skill_started.sh` | Recorders |
+| `PostToolUse` | `post_tool_use_secret_redact_guard.sh` (matcher `Bash`), `post_tool_use_bus_mirror.sh`, `post-tool-use-quality.sh` (matcher `Skill`) and five other hooks | Redaction and recording |
+| `SubagentStop` | `subagent_stop_secret_leak_guard.sh`, `subagent_stop_report_contract_guard.sh`, `subagent_stop_lane_termination_guard.sh` | Guards that run when a subagent ends |
+| `Stop` | `stop_content_capture.sh` | Records the assistant reply |
+| `SessionStart` / `SessionEnd` | `session_start_bus_mirror.sh` and three other start scripts; `session_end_bus_mirror.sh` | Session records |
+| `UserPromptSubmit` | `user_prompt_submit_bus_mirror.sh` | Prompt record (below) |
 
-## Module Roles
+`claude_hook_capture.sh` is registered on almost every event as well, including all the events not
+listed above (`Notification`, `PreCompact`, `PostCompact`, `PermissionRequest`, `TaskCompleted` and
+so on). It writes one lineage record per hook call.
 
-### `agent_detector.py`
+Every registration must also be declared in the typed inventory
+`plugins/onex/hooks/contracts/hook_inventory.yaml`, with an owner, a purpose, its failure posture and,
+for a hook that can refuse, a canary. The `hook-inventory-gate` CI job
+(`scripts/validation/validate_hook_inventory.py`) fails on any difference between the inventory,
+`hooks.json` and the scripts on disk. The inventory also lists the scripts that are deliberately
+disabled or unregistered, with the reason for each. [Adding a Hook Handler](../guides/adding-a-hook-handler.md)
+walks through the steps.
 
-Scans the prompt with pre-compiled regular expressions for automated-workflow keywords (`parallel`, `orchestrate`, `workflow`, `multi-agent`, etc.). Returns a boolean flag that the shell script uses to adjust behavior for automated vs. interactive sessions. Runs in <5ms.
+## One prompt, step by step
 
-### `context_enrichment_runner.py`
+When the user submits a prompt, Claude Code runs `user_prompt_submit_bus_mirror.sh` with the hook
+input as JSON on stdin. The script:
 
-Runs three enrichment handlers in parallel using `asyncio.gather`. Each handler has a 150ms per-enrichment timeout; all three share a 200ms outer timeout. Any handler that times out or errors produces an empty result. Results are then passed through a token-cap with priority-based drop policy (priority order: summarization > code_analysis > similarity, cap: 2000 tokens). Only active when both `ENABLE_LOCAL_INFERENCE_PIPELINE` and `ENABLE_LOCAL_ENRICHMENT` are true. Failures always exit 0.
+1. Exits 0 at once, reading and discarding stdin, when the plugin runs in lite mode, when the working
+   directory is not an OmniNode repository (unless `ONEX_LANE` is set), or when the
+   `USER_PROMPT_SUBMIT` bit of `ONEX_HOOKS_MASK` is cleared.
+2. Reads `session_id` (or `sessionId`), `agent_id`, `transcript_path`, `cwd` and `turn_id` from the
+   input with `jq`, and builds a metadata payload that carries the prompt's length but never its text:
 
-Enrichment channels:
-- **HandlerSummarizationEnrichment**: Summarizes recent project context.
-- **HandlerCodeAnalysisEnrichment**: Analyzes code structure relevant to the prompt.
-- **HandlerSimilarityEnrichment**: Retrieves semantically similar past patterns via embeddings.
+   ```json
+   {"session_id": "...", "working_directory": "<basename of cwd>", "prompt_length": 42, "hook_source": "user_prompt_submit"}
+   ```
 
-After applying the token cap, per-enrichment observability events are emitted to `onex.evt.omniclaude.context-enrichment.v1` via `enrichment_observability_emitter.py` (fire-and-forget).
+3. Appends that payload as a `prompt.submitted` event to the local hook journal by running
+   `hooks/lib/hook_emit_append.py` through `onex_emit_bounded` (see below).
+4. Pipes the hook input to `hooks/lib/hook_content_capture.py --kind prompt`, which journals the
+   prompt text as a `content.captured` record. The text is captured raw. Setting
+   `OMNICLAUDE_CONTENT_CAPTURE` to `0`, `off`, `false` or `no` turns this capture off, and it also
+   journals nothing when the local drainer does not list the event type or when its contract
+   resolver cannot be loaded.
+5. Pipes the hook input to `hooks/lib/hook_claude_capture.py`, which journals the `hook.event`
+   lineage record (session, agent, turn and tool-use ids, plus the content fields of the input).
+   For this one event the lineage capture runs here rather than from `claude_hook_capture.sh`, so
+   that it reads the turn id the metadata append has just opened. `OMNICLAUDE_HOOK_CAPTURE` set to
+   `0`, `off`, `false` or `no` turns it off.
+6. Prints nothing on stdout except a notice the emit step may have written. It never returns
+   `additionalContext`, so the registered prompt hook does not change what the model sees.
 
-### `route_via_events_wrapper.py`
+Each append runs in the foreground through `onex_emit_bounded` (`hooks/lib/emit_bounded.sh`), which
+starts `hooks/lib/hook_emit_bounded.py` with its own process group and a time budget
+(`ONEX_HOOK_EMIT_BUDGET_S`, default 30 seconds). If an append misses the budget or fails, the
+script calls `onex_emit_fail_exit`, which exits 2. For `UserPromptSubmit` that blocks the prompt and
+shows the cause; a Stop hook that is already re-running because of an earlier block exits 1 instead.
 
-The routing engine. Runs up to three tiers in sequence, returning the first successful result:
+The other bus mirrors follow the same pattern: `session_start_bus_mirror.sh` appends
+`session.started`, `post_tool_use_bus_mirror.sh` appends `tool.executed` (and, through
+`hook_content_capture.py --kind tool`, the tool input and result), `session_end_bus_mirror.sh`
+appends `session.ended`, and `stop_content_capture.sh` journals the reply with `--kind stop`.
 
-1. **ONEX nodes** (`USE_ONEX_ROUTING_NODES=true`): delegates to `HandlerRoutingDefault` + `HandlerRoutingEmitter` + `HandlerHistoryPostgres`. Emits a structured routing decision event via the emission handler.
-2. **LLM routing** (`USE_LLM_ROUTING=true` + `ENABLE_LOCAL_INFERENCE_PIPELINE=true`): calls `HandlerRoutingLlm` with a 100ms budget (LLM_ROUTING_TIMEOUT_S). Health-checks the endpoint first. LatencyGuard enforces P95 SLO of 80ms; opens circuit for 5 minutes on breach.
-3. **Fuzzy trigger matching**: `AgentRouter.route()` using compiled regex triggers from agent YAML configs. CONFIDENCE_THRESHOLD=0.5. Returns up to 5 candidates sorted by score.
+## From the journal to the bus
 
-When no tier succeeds or confidence is below threshold, returns `selected_agent=""` with no fallback.
+The hook process never talks to Kafka. `hook_emit_append.py` imports only the standard library and
+writes one record to `$ONEX_STATE_DIR/hook_emit_journal` (or `~/.onex_state/hook_emit_journal`).
+A separate, long-running drainer process, `hooks/lib/hook_emit_drainer.py`, publishes the backlog
+through omnimarket's `HandlerEventEmitEffect` to the bus lane declared in
+`plugins/onex/hooks/contracts/hook_edge_lane.yaml`. The journal, the drainer and the older socket
+client are described in [Emit Daemon Architecture](emit-daemon-architecture.md).
 
-Emits `routing.decision` to `onex.evt.omniclaude.routing-decision.v1` after every routing attempt (non-blocking, via daemon).
+The event registry in omnimarket (`src/omnimarket/nodes/node_emit_daemon/registries/topics.yaml`)
+maps each event type to its topics. For a prompt:
 
-### `context_injection_wrapper.py`
+| Event type | Topic | Transform |
+|------------|-------|-----------|
+| `prompt.submitted` | `onex.evt.omniclaude.prompt-submitted.v1` | `redact_capture` |
+| `prompt.submitted` | `onex.cmd.omniintelligence.claude-hook-event.v1` | none named |
+| `content.captured` | `onex.cmd.omniintelligence.content-captured.v1` | `passthrough` |
+| `hook.event` | `onex.evt.omniclaude.hook-event.v1` | `passthrough` |
 
-Queries PostgreSQL for learned patterns associated with the current session and project. Patterns are returned as markdown sections that Claude uses to apply coding standards without being told explicitly. 1-second timeout. When PostgreSQL is unavailable or the query times out, returns empty string and proceeds.
+The `prompt.submitted` record carries no prompt text, and its `onex.evt.*` half passes through the
+`redact_capture` transform, which applies the capture-redaction contract
+`src/omnimarket/nodes/node_event_emit_effect/contracts/capture_redaction.yaml` (any field the
+contract does not name is replaced by a hash). The prompt text itself travels in the other two
+records, as the harness sent it: `content.captured` on the command topic, and `hook.event`, which
+carries every content field of the hook input, on `onex.evt.omniclaude.hook-event.v1`. Neither
+record is scrubbed or hashed. The capture contract
+`src/omniclaude/hooks/contracts/contract_hook_claude_capture.yaml` has a `payload_encryption`
+setting, off by default, that seals both payloads when a key is configured.
 
-### `pattern_advisory_formatter.py`
+## Failure behaviour
 
-Reads and clears the advisory temp file at `/tmp/omniclaude-advisory-{uid}/{session_hash}.json`. Advisories are PatternAdvisory objects written by the PostToolUse compliance path. Formats them as a markdown "## Pattern Advisory" block (max 5 advisories, stale threshold 1 hour). Returns empty string if no advisories.
+| Failure | What happens |
+|---------|--------------|
+| Lite mode, a non-OmniNode directory or a cleared mask bit | The script exits 0 and records nothing |
+| `jq` missing | The script exits 0 and records nothing |
+| A journal append misses its budget or fails | The script exits 2 and the prompt is blocked with the cause on stderr |
+| Content or lineage capture turned off or not possible | No `content.captured` or `hook.event` record; the metadata record is still written |
+| Broker unreachable | Records stay in the journal; the drainer backs off and retries (see the emit page) |
+| Drainer not running | Records accumulate in the journal up to its bound |
 
-### `compliance_result_subscriber.py`
+## The unregistered prompt pipeline
 
-Not in the UserPromptSubmit sync path. Runs as a background Kafka subscriber thread (started by SessionStart) that consumes `onex.evt.omniintelligence.compliance-evaluated.v1` and writes PatternAdvisory objects to the temp file. These are picked up by `pattern_advisory_formatter.py` on the next UserPromptSubmit call.
+`plugins/onex/hooks/scripts/user-prompt-submit.sh` is still in the repository, but the inventory
+lists it as dormant: nothing registers it and no script runs it. The same is true of
+`session-start.sh` and `session-end.sh`. In a standard install none of the steps below run.
 
-### `local_delegation_handler.py` / `delegation_orchestrator.py` (removed — historical)
+Read as code, the script runs these steps in order, each through `run_with_timeout`:
 
-This UserPromptSubmit-embedded delegation path no longer exists: neither file is present in
-the current tree; the auto-firing bridge was deleted (see [Delegation Bridge Architecture](delegation-architecture.md)), and its description below (5-gate pipeline: feature-flag
-check, task classification, endpoint selection, LLM call, heuristic quality gate) is retained
-here only as historical record of the design that ran before the removal. Delegation runs
-through the `onex delegate` command, which `/onex:delegate` calls, and through the customer
-plugin's prompt hook (`onex delegation-hook`) while delegation is on; see
-[Delegation Dispatch Architecture](delegation-dispatch.md). Neither is part of the
-UserPromptSubmit sync path described in this document.
+1. Agent detection with `hooks/lib/agent_detector.py`.
+2. Agent routing with `hooks/lib/route_via_events_wrapper.py` (5-second limit).
+3. Pattern injection with `hooks/lib/context_injection_wrapper.py` (1 second).
+4. Pending pattern advisories with `hooks/lib/pattern_advisory_formatter.py load` (1 second).
+5. Intent classification with `hooks/lib/intent_classifier.py` (1 second).
+6. A poll for finished agentic work.
+7. Context enrichment with `hooks/lib/context_enrichment_runner.py` (1 second); see
+   [Context Enrichment Pipeline Architecture](context-enrichment-pipeline.md).
+8. On the first prompt of a session, ticket context with `hooks/lib/ticket_context_injector.py`.
 
----
+Its output is a `hookSpecificOutput.additionalContext` block assembled from those steps. All of
+these modules remain on disk, so registering the script again would be a configuration change plus
+an inventory declaration.
 
-## Timing Budget
+## Key files
 
-| Component | Sync Budget | Note |
-|-----------|-------------|------|
-| `agent_detector` | <5ms | Regex, always fast |
-| `context_enrichment_runner` | 200ms max | 200ms outer timeout, 150ms per-enrichment |
-| `route_via_events_wrapper` | 5000ms max | LLM routing: ~200ms; fuzzy: <100ms typical |
-| `context_injection_wrapper` | 1000ms max | PostgreSQL query with timeout |
-| `pattern_advisory_formatter` | <10ms | File read only |
-| `delegation_orchestrator` | 8000ms max | 7s LLM call + overhead |
-| **Total typical** | **<500ms** | No delegation, services available |
-| **Total worst-case** | **~15s** | All timeouts fire + delegation enabled |
-| **Total worst-case (no delegation)** | **~7s** | Routing 5s + injection 1s + advisory 1s |
-
-The Kafka emit (dual-emission) is backgrounded and does not count toward any budget.
-
----
-
-## Output JSON
-
-The hook writes to stdout. Claude Code reads this and injects the `additionalContext` into the prompt context before the model sees it.
-
-```json
-{
-  "hookSpecificOutput": {
-    "additionalContext": "## Agent Selection\n\nSelected: agent-debug (confidence: 0.85)\n\n## Candidates\n- agent-debug (0.85): ...\n- agent-testing (0.60): ...\n\n## Context Patterns\n...\n\n## Pattern Advisory\n..."
-  }
-}
-```
-
-When delegation succeeds, the format changes:
-
-```json
-{
-  "hookSpecificOutput": {
-    "additionalContext": "[Local Model Response - Qwen3-Coder-30B-A3B]\n\n<response text>\n\n---\nDelegated via local model: ..."
-  }
-}
-```
-
----
-
-## Failure Modes
-
-| Failure | Behavior | Budget Impact |
-|---------|----------|---------------|
-| Emit daemon down | Events dropped silently, hook continues | None (backgrounded) |
-| Kafka unavailable | Daemon drops events after brief buffer | None (backgrounded) |
-| Enrichment timeout (200ms) | Empty enrichment context, hook continues | +200ms max |
-| Routing timeout (5s) | Returns `selected_agent=""`, hook continues | +5s max |
-| Routing confidence below 0.5 | Returns `selected_agent=""`, no agent selected | Typical routing time |
-| Context injection timeout (1s) | Empty pattern context, hook continues | +1s max |
-| Pattern advisory file missing | Empty advisory block, hook continues | <1ms |
-| Delegation LLM timeout (7s) | Returns `delegated=False`, Claude handles prompt | +7s max |
-| Delegation quality gate fails | Returns `delegated=False`, Claude handles prompt | <5ms after LLM call |
-| PostgreSQL down | Context injection skipped | +1s (timeout) |
-
----
-
-## Key Files
+All paths are in the `omniclaude` repository unless another repository is named.
 
 | File | Role |
 |------|------|
-| `plugins/onex/hooks/lib/agent_detector.py` | Workflow keyword detection |
-| `plugins/onex/hooks/lib/context_enrichment_runner.py` | Parallel enrichment pipeline |
-| `plugins/onex/hooks/lib/route_via_events_wrapper.py` | 3-tier agent routing |
-| `plugins/onex/hooks/lib/context_injection_wrapper.py` | PostgreSQL pattern injection |
-| `plugins/onex/hooks/lib/pattern_advisory_formatter.py` | Advisory file read + format |
-| `src/omniclaude/hooks/lib/compliance_result_subscriber.py` | Background Kafka subscriber (moved from `plugins/onex/hooks/lib/`) |
-| `local_delegation_handler.py` / `delegation_orchestrator.py` | Removed — see the note above; delegation now runs via the `/onex:delegate` skill, outside this sync path |
-| `plugins/onex/hooks/scripts/user-prompt-submit.sh` | Shell entry point |
-| `src/omniclaude/hooks/schemas.py` | Event schemas |
-| `src/omniclaude/hooks/topics.py` | Kafka topic definitions |
+| `plugins/onex/hooks/hooks.json` | Registrations for the full plugin |
+| `plugins/onex/hooks/contracts/hook_inventory.yaml` | Typed inventory checked by `hook-inventory-gate` |
+| `plugins/onex/hooks/scripts/user_prompt_submit_bus_mirror.sh` | The registered prompt hook |
+| `plugins/onex/hooks/scripts/claude_hook_capture.sh` | Lineage capture on every other event |
+| `plugins/onex/hooks/lib/emit_bounded.sh`, `hook_emit_bounded.py` | Foreground, time-bounded emit |
+| `plugins/onex/hooks/lib/hook_emit_append.py` | Journal append |
+| `plugins/onex/hooks/lib/hook_content_capture.py` | Prompt, tool and reply content records |
+| `plugins/onex-delegate/hooks/hooks.json` | The delegation plugin's single prompt hook |
+| omnimarket `src/omnimarket/nodes/node_emit_daemon/registries/topics.yaml` | Event type to topic mapping |

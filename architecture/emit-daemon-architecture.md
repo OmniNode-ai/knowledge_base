@@ -9,241 +9,207 @@ refs: []
 
 # Emit Daemon Architecture
 
----
+Hooks in the OmniNode Claude Code plugin (`plugins/onex` in the public `omniclaude` repository)
+record what happens in a session as events on the event bus. A hook must not wait on a broker, so
+events leave a hook process through one of two local hand-offs:
 
-## Overview
+- **The hook journal and its drainer.** Every registered bus-mirror and capture hook uses this
+  path. The hook appends a record to a directory on local disk; one long-running drainer process
+  publishes the backlog.
+- **The emit socket client and the emit daemon.** Library code in `plugins/onex/hooks/lib/`
+  calls `emit_event()`, which sends the event over a Unix domain socket to the emit daemon, an
+  omnimarket node (`node_emit_daemon`) that queues and publishes it.
 
-The emit daemon decouples event emission from hook execution. Hooks call `emit_event()` and return immediately — they never block on Kafka. The daemon runs as a background process, receives events via a Unix domain socket, fans them out to multiple Kafka topics, and handles Kafka unavailability by buffering briefly before dropping. This architecture ensures that a Kafka outage never freezes the Claude Code UI.
+Both paths resolve event types to topics through the same registry,
+`src/omnimarket/nodes/node_emit_daemon/registries/topics.yaml` in omnimarket. For where hook events
+come from, see [Hook Data Flow Architecture](hook-data-flow.md).
 
----
-
-## Architecture Diagram
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                   Claude Code Hook (Python)                      │
-│                                                                  │
-│   emit_client_wrapper.emit_event("prompt.submitted", payload)    │
-│         │                                                        │
-│         │  _SocketEmitClient._request()                         │
-│         │  JSON newline-delimited protocol                       │
-│         ▼                                                        │
-│   Unix Domain Socket                                             │
-│   Path: tempfile.gettempdir() / "omniclaude-emit.sock"          │
-│   (macOS: /var/folders/.../omniclaude-emit.sock)                 │
-│   (Linux: /tmp/omniclaude-emit.sock)                             │
-└────────────────────────┬────────────────────────────────────────┘
-                         │  Request:  {"event_type": "...", "payload": {...}}\n
-                         │  Response: {"status": "queued", "event_id": "..."}\n
-                         ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                       Emit Daemon                                │
-│   (started by SessionStart, persists across hook invocations)   │
-│                                                                  │
-│   EventRegistry.dispatch(event_type, payload)                   │
-│         │                                                        │
-│         ├── event_type = "prompt.submitted"                     │
-│         │     ├─► onex.evt.omniclaude.prompt-submitted.v1       │
-│         │     │       payload: {prompt_preview: "<100 chars>"}   │
-│         │     │       (redacted, preview-safe)                  │
-│         │     │                                                  │
-│         │     └─► onex.cmd.omniintelligence.claude-hook-event.v1│
-│         │               payload: {prompt: "<full text>"}         │
-│         │               (full prompt, restricted topic)          │
-│         │                                                        │
-│         ├── event_type = "session.started"                      │
-│         │     └─► onex.evt.omniclaude.session-started.v1        │
-│         │                                                        │
-│         ├── event_type = "routing.decision"                     │
-│         │     └─► onex.evt.omniclaude.routing-decision.v1       │
-│         │                                                        │
-│         └── (other event types — see SUPPORTED_EVENT_TYPES)     │
-│                                                                  │
-│   KafkaProducer → KAFKA_BOOTSTRAP_SERVERS                       │
-└─────────────────────────────────────────────────────────────────┘
-                         │
-                         ▼
-              Kafka/Redpanda (<kafka-bootstrap-servers>:9092)
-```
-
----
-
-## Socket Protocol
-
-The daemon speaks a simple newline-delimited JSON protocol over a Unix SOCK_STREAM socket. Each request is a single JSON object followed by `\n`. The daemon responds with a single JSON object followed by `\n`.
-
-**Emit request:**
-```json
-{"event_type": "prompt.submitted", "payload": {"session_id": "uuid", "prompt_preview": "..."}}
-```
-
-**Emit response (success):**
-```json
-{"status": "queued", "event_id": "abc-123"}
-```
-
-**Ping request:**
-```json
-{"command": "ping"}
-```
-
-**Ping response:**
-```json
-{"status": "ok", "queue_size": 0, "spool_size": 0}
-```
-
-The client (`_SocketEmitClient`) uses a connection-per-request pattern — a fresh socket connection is opened for each emit. This avoids persistent connection state but adds slight overhead per call. The overhead is acceptable because emits are backgrounded and not on the critical path.
-
----
-
-## Daemon Startup
-
-The daemon is started by the `SessionStart` hook shell script (`session-start.sh`). Startup is guarded so the daemon launches only once, even if SessionStart fires multiple times on reconnect (idempotency invariant).
+## Path 1: the hook journal and the drainer
 
 ```
-SessionStart fires
-    │
-    ▼
-session-start.sh
-    │
-    ├─ daemon_available() → ping socket
-    │     │
-    │     ├─ OK: daemon already running, skip launch
-    │     │
-    │     └─ FAIL: start daemon process in background
-    │           nohup python emit_daemon.py &
-    │
-    └─ Emit session.started event
+hook script
+  └─ onex_emit_bounded <label> "$PYTHON_CMD" hooks/lib/hook_emit_append.py --event-type ... --payload ...
+        │  foreground, own process group, budget ONEX_HOOK_EMIT_BUDGET_S (default 30 s)
+        ▼
+  $ONEX_STATE_DIR/hook_emit_journal/        (default ~/.onex_state/hook_emit_journal)
+        │  one file per record, bounded at 50,000 records
+        ▼
+  hooks/lib/hook_emit_drainer.py            (one resident process, supervised by launchd or systemd)
+        │  omnimarket HandlerEventEmitEffect: topic fan-out, enrichment, partition keys
+        ▼
+  the bus lane declared in plugins/onex/hooks/contracts/hook_edge_lane.yaml
 ```
 
-Once started, the daemon persists across all subsequent hook invocations for the session. It runs as a child process of the shell, not attached to Claude Code itself.
+**Append.** `hook_emit_append.py` and `hook_emit_journal.py` import only the Python standard
+library, so an append costs no package imports and makes no network call. The reason is cost: the
+publishing handler pulls in a large dependency chain on import, and paying that once per tool call
+is what the split avoids. A test (`test_append_imports_nothing_heavy`) keeps the append module free
+of heavy imports.
 
----
+**Bounded, foreground emits.** Hook scripts run the append through `onex_emit_bounded`
+(`hooks/lib/emit_bounded.sh`, which calls `hooks/lib/hook_emit_bounded.py`). It gives the append
+its own process group and a time budget, kills the whole group on a miss, prints the cause on
+stderr, raises one operator alarm per failure episode and returns 2. The script then calls
+`onex_emit_fail_exit`, which exits 2, so the tool call or prompt is blocked and the cause is shown.
+There is no spool and no fail-open branch on this step. `SessionEnd` is the one detached emit,
+because Claude Code ignores that hook's exit code.
 
-## Fan-Out: One Hook Event, Multiple Kafka Messages
+**The journal bound.** `hook_emit_journal.DEFAULT_MAX_RECORDS` is 50,000. When the journal is full
+the oldest records are dropped, and each drop is written to `hook_emit_journal_losses.jsonl` in the
+journal directory.
 
-A single `emit_event()` call in a hook can produce multiple Kafka messages. The daemon's `EventRegistry` maps each semantic `event_type` string to one or more Kafka topic writes. This fan-out is the key architectural abstraction — hooks specify what happened, the daemon decides which topics need to know.
+**The drainer.** `hook_emit_drainer.py` is a plain script whose lifecycle belongs to the operating
+system: `scripts/launchd/ai.omninode.hook-emit-drainer.plist` (KeepAlive) on macOS and
+`scripts/systemd/ai.omninode.hook-emit-drainer.service` on Linux, installed by
+`scripts/install-hook-emit-drainer.sh`. A lock keeps it a singleton. It:
 
-The most significant fan-out is `prompt.submitted`, which writes to two topics with different payloads:
+- polls the journal (every 2 seconds, 10 seconds when idle) and publishes up to 200 records per
+  cycle through omnimarket's `HandlerEventEmitEffect` (`node_event_emit_effect`);
+- reuses one bus connection across records (`hooks/lib/hook_emit_bus.py`, `PersistentBus`), and
+  discards it after any failure;
+- deletes a record only after a confirmed publish, so delivery is at least once: a drainer killed
+  mid-publish replays the record on restart;
+- backs off 30 seconds after a failed cycle and moves a record that fails 5 times in a row to a
+  `quarantine` directory, so one bad record cannot hold up the rest;
+- exits with code 75 to be restarted when the capture-redaction contract, the event registry or
+  the omnimarket version changes;
+- takes the broker address and transport settings from `hook_edge_lane.yaml` before its first
+  publish. `scripts/validation/validate_hook_edge_lane.py` is a merge gate that checks the drainer
+  and the bus-mirror scripts against that contract.
 
-| event_type | Kafka Topic | Payload | Access |
-|-----------|-------------|---------|--------|
-| `prompt.submitted` | `onex.evt.omniclaude.prompt-submitted.v1` | 100-char redacted preview | Broad (any consumer) |
-| `prompt.submitted` | `onex.cmd.omniintelligence.claude-hook-event.v1` | Full prompt text | Restricted (OmniIntelligence only) |
+**Health.** `hooks/lib/hook_emit_health.py` reads two facts off this path: the backlog depth of the
+journal and the drainer's status file, which records its last cycle and its last confirmed
+publish. A running drainer that cannot publish shows a rising backlog with a frozen last-publish
+time; a dead drainer shows a frozen last-cycle time. The check reports an alert only while records
+are queued, so a machine with an empty journal and no drainer is not reported.
 
-This dual-emission enforces the privacy boundary: observability consumers get only the preview, while the intelligence service gets the full prompt for analysis.
+## Path 2: the socket client and `node_emit_daemon`
 
----
+`plugins/onex/hooks/lib/emit_client_wrapper.py` is the client. Its public functions are
+`emit_event(event_type, payload)`, `daemon_available()`, `get_status()` and `reset_client()`.
+Callers include `route_via_events_wrapper.py`, `pattern_enforcement.py`,
+`enrichment_observability_emitter.py` and `metrics_emitter.py`.
 
-## Dual-Emission: Privacy Boundary
+`emit_event()`:
 
-The omniclaude CLAUDE.md invariant "Only preview-safe data goes to `onex.evt.*` topics" is enforced in the daemon's fan-out logic, not in the hook itself. The hook calls `emit_event("prompt.submitted", {...})` once. The daemon is responsible for writing the sanitized payload to the `evt.*` topic and the full payload to the `cmd.omniintelligence.*` topic.
+1. Rejects an event type that is not in `SUPPORTED_EVENT_TYPES` (a frozenset in the same file),
+   logging a warning and returning `False`.
+2. Adds `task_id` from `ONEX_TASK_ID` and `session_id` from `CLAUDE_CODE_SESSION_ID` when the
+   payload lacks them.
+3. Opens a fresh connection to the socket for each event (`_SocketEmitClient`). Inside a running
+   asyncio loop the blocking call runs on a one-thread executor.
+4. Returns `True` when the daemon answers `queued`. That means the daemon accepted the event, not
+   that the broker did.
 
-Secret redaction in `prompt_preview`:
-- OpenAI keys (`sk-*`)
-- AWS keys (`AKIA*`)
-- GitHub tokens (`ghp_*`)
-- Slack tokens (`xox*`)
-- PEM keys
-- Bearer tokens
-- Passwords in URLs
+It never raises for an infrastructure failure and has no journal fallback: when no daemon listens,
+the event is dropped and `emit_event()` returns `False`.
 
-The `secret_redactor.py` module performs this redaction. The routing wrapper also calls it independently before emitting `routing.decision` events that include a prompt preview.
+The client's socket path is `~/.claude/emit.sock`, overridden by `OMNICLAUDE_EMIT_SOCKET`; its
+timeout is 5.0 seconds, overridden by `OMNICLAUDE_EMIT_TIMEOUT`. The full plugin does not start a
+daemon: `hooks/scripts/common.sh` records that nothing in the plugin opens `~/.claude/emit.sock`.
+An `emit_event()` caller therefore reaches a daemon only on a machine where one has been started on
+that path.
 
----
+### The protocol
 
-## Supported Event Types
+Newline-delimited JSON over a Unix `SOCK_STREAM` socket, one request and one response per
+connection. The client refuses a response larger than 1 MB.
 
-As of 2026-02-19, the client (`SUPPORTED_EVENT_TYPES` in `emit_client_wrapper.py`) recognizes these event type strings:
-
+```text
+Request:  {"event_type": "...", "payload": {...}}\n
+Response: {"status": "queued", "event_id": "..."}\n
+Ping:     {"command": "ping"}\n
+Pong:     {"status": "ok", "queue_size": N, "spool_size": N}\n
 ```
-session.started          → onex.evt.omniclaude.session-started.v1
-session.ended            → onex.evt.omniclaude.session-ended.v1
-session.outcome          → onex.evt.omniclaude.session-outcome.v1 + cmd variant
-prompt.submitted         → onex.evt.omniclaude.prompt-submitted.v1 (fan-out: 2 topics)
-tool.executed            → onex.evt.omniclaude.tool-executed.v1
-injection.recorded       → onex.evt.omniclaude.injection-recorded.v1
-context.utilization      → onex.evt.omniclaude.context-utilization.v1
-agent.match              → onex.evt.omniclaude.agent-match.v1
-latency.breakdown        → onex.evt.omniclaude.latency-breakdown.v1
-routing.decision         → onex.evt.omniclaude.routing-decision.v1
-routing.feedback         → onex.evt.omniclaude.routing-feedback.v1
-routing.skipped          → onex.evt.omniclaude.routing-feedback-skipped.v1
-notification.blocked     → onex.evt.omniclaude.notification-blocked.v1
-notification.completed   → onex.evt.omniclaude.notification-completed.v1
-phase.metrics            → onex.evt.omniclaude.phase-metrics.v1
-agent.status             → onex.evt.agent.status.v1
-compliance.evaluate      → onex.cmd.omniintelligence.compliance-evaluate.v1
-static.context.edit.detected → onex.evt.omniclaude.static-context-edit-detected.v1
-llm.routing.decision     → onex.evt.omniclaude.llm-routing-decision.v1
-llm.routing.fallback     → onex.evt.omniclaude.llm-routing-fallback.v1
-context.enrichment       → onex.evt.omniclaude.context-enrichment.v1
-```
 
-The client validates the `event_type` against this frozenset before connecting to the daemon. Unknown event types are rejected with a WARNING log and `emit_event()` returns `False`.
+### The daemon
 
----
-
-## Client Initialization
-
-The `_SocketEmitClient` is initialized lazily on the first call to `emit_event()`. It is cached as a module-level singleton (`_emit_client`). The socket path defaults to `tempfile.gettempdir() / "omniclaude-emit.sock"` (computed per-call to handle `$TMPDIR` changes), but can be overridden via `OMNICLAUDE_EMIT_SOCKET`. The connection timeout defaults to 5.0 seconds and can be overridden via `OMNICLAUDE_EMIT_TIMEOUT`.
-
-`reset_client()` is provided for tests and for forcing re-reading of environment variables after the first call.
-
-When called from an async context (detected via `asyncio.get_running_loop()`), the synchronous socket call is offloaded to a `ThreadPoolExecutor` to avoid blocking the event loop.
-
----
-
-## Buffer and Drop Behavior
-
-When Kafka is unavailable:
-1. The daemon's internal queue holds events briefly (exact buffer size and TTL depend on the daemon's own configuration, separate from this repo).
-2. If Kafka remains unavailable after the buffer window, events are dropped with a log entry.
-3. The client receives `{"status": "queued", "event_id": "..."}` as long as the daemon accepted the event — the daemon does not wait for Kafka acknowledgment before responding.
-
-This means `emit_event()` returning `True` indicates the daemon received the event, not that Kafka received it.
-
----
-
-## Failure Modes
-
-| Failure | Client Behavior | Exit Code | Data Loss |
-|---------|----------------|-----------|-----------|
-| Daemon socket not found (daemon not started) | `FileNotFoundError` → WARNING log → returns `False` | 0 | Yes (event dropped) |
-| Daemon not accepting connections | `ConnectionRefusedError` → WARNING log → returns `False` | 0 | Yes (event dropped) |
-| Socket timeout | `TimeoutError` → WARNING log → returns `False` | 0 | Yes (event dropped) |
-| Broken pipe (daemon died mid-request) | `BrokenPipeError` → WARNING log → returns `False` | 0 | Yes (event dropped) |
-| Kafka unavailable (daemon knows) | Daemon buffers, then drops. Client sees `queued`. | 0 | Yes (eventual drop) |
-| Malformed payload (bad types) | `TypeError/ValueError` → ERROR log → returns `False` | 0 | Yes (event dropped) |
-| Unknown event type | WARNING log → returns `False` before connecting | 0 | Yes (event dropped) |
-| Daemon response exceeds 1MB | `ConnectionError` → WARNING log → returns `False` | 0 | Uncertain |
-
-The design principle is: data loss is acceptable, UI freeze is not. Hooks call `emit_event()` in background threads (or fire-and-forget) and never wait for the return value to decide whether to proceed.
-
----
-
-## Diagnostic Commands
+The daemon is `src/omnimarket/nodes/node_emit_daemon` in omnimarket ("Portable event publishing
+daemon with pluggable registry and Kafka publisher"). It runs as a module:
 
 ```bash
-# Check daemon status
-python plugins/onex/hooks/lib/emit_client_wrapper.py status --json
-
-# Ping daemon
-python plugins/onex/hooks/lib/emit_client_wrapper.py ping
-
-# Emit a test event
-python plugins/onex/hooks/lib/emit_client_wrapper.py emit \
-    --event-type session.started \
-    --payload '{"session_id": "test-123"}'
+python -m omnimarket.nodes.node_emit_daemon start --kafka-bootstrap-servers <host:port>
+python -m omnimarket.nodes.node_emit_daemon health
+python -m omnimarket.nodes.node_emit_daemon stop
 ```
 
----
+`start` also takes `--socket-path`, `--pid-path`, `--spool-dir`, `--event-registry` and log
+options. Without `--socket-path` the socket is `ONEX_EMIT_SOCKET_PATH`, else
+`$XDG_RUNTIME_DIR/onex/emit.sock`, else a path from omnimarket's runtime-path settings. This
+default differs from the client's `~/.claude/emit.sock`, so point the two at the same path
+(`--socket-path` or `ONEX_EMIT_SOCKET_PATH` on the daemon, `OMNICLAUDE_EMIT_SOCKET` on the client).
 
-## Key Files
+Its settings are `ModelEmitDaemonConfig` (`models/model_emit_daemon_config.py`). The defaults:
+
+| Setting | Default |
+|---------|---------|
+| `max_memory_queue` | 100 events |
+| `max_spool_messages` / `max_spool_bytes` | 1,000 events / 10 MiB on disk (`spool_dir`, `ONEX_EMIT_SPOOL_DIR`) |
+| `max_payload_bytes` | 1 MiB |
+| `max_retry_attempts` | 3, with backoff from 1 s up to 60 s |
+| `circuit_breaker_failure_threshold` / `circuit_breaker_recovery_timeout` | 5 failures / 30 s |
+| `socket_permissions` | `0o660` |
+| `kafka_timeout_seconds` | 30 s |
+
+So when the broker is down the daemon keeps a short memory queue, then spools to disk up to the
+spool limits, and opens its circuit breaker after repeated failures.
+
+## The event registry and redaction
+
+`registries/topics.yaml` in `node_emit_daemon` is the one registry. For each event type it lists
+the topics to write (its fan-out), the payload transform for each topic, the partition key field
+and the required fields. One event can fan out to several topics; `prompt.submitted`, for example,
+goes to `onex.evt.omniclaude.prompt-submitted.v1` and to
+`onex.cmd.omniintelligence.claude-hook-event.v1`. omniclaude's own registry (`src/omniclaude/hooks/event_registry.py`)
+and topic enum (`TopicBase` in `src/omniclaude/hooks/topics.py`) are projections of this file, and
+a drift validator in omnimarket (`omnimarket.validators.event_registry_drift`) fails CI when they
+disagree.
+
+Redaction for topics that use the `redact_capture` transform is the YAML contract
+`src/omnimarket/nodes/node_event_emit_effect/contracts/capture_redaction.yaml`; `redaction.py`
+holds no field names or secret patterns of its own. Each field is assigned a class:
+`capture_verbatim`, `capture_hashed`, `capture_shape_only`, `capture_scrubbed` (secret-shaped spans
+replaced in place) or `never_capture`, and a field the contract does not name falls to `capture_hashed`. Content records
+(`content.captured`, `hook.event`) use the `passthrough` transform and are not redacted; see
+[Hook Data Flow Architecture](hook-data-flow.md).
+
+## Failure modes
+
+| Failure | Journal path | Socket path |
+|---------|--------------|-------------|
+| Append misses its budget or fails | Hook exits 2; the action is blocked and the cause shown | — |
+| No daemon listening | — | `emit_event()` logs a warning and returns `False`; event dropped |
+| Socket timeout or broken pipe | — | Same as above |
+| Unknown event type | Drainer cannot resolve it; the record is quarantined after 5 failures | Rejected before connecting; returns `False` |
+| Broker unreachable | Records stay queued; the drainer backs off | Daemon queues, spools to disk, then opens its circuit breaker |
+| Drainer not running | Backlog grows up to 50,000, then oldest records drop and are logged | — |
+
+## Diagnostic commands
+
+Run from an `omniclaude` checkout:
+
+```bash
+# Journal path: backlog depth and drainer state
+python plugins/onex/hooks/lib/hook_emit_health.py
+
+# Socket path: is a daemon listening on the client's socket?
+python plugins/onex/hooks/lib/emit_client_wrapper.py ping
+python plugins/onex/hooks/lib/emit_client_wrapper.py status --json
+python plugins/onex/hooks/lib/emit_client_wrapper.py emit \
+    --event-type session.started --payload '{"session_id": "test-123"}'
+```
+
+## Key files
 
 | File | Role |
 |------|------|
-| `plugins/onex/hooks/lib/emit_client_wrapper.py` | Client-side API (`emit_event`, `daemon_available`, `get_status`) |
-| `plugins/onex/hooks/scripts/session-start.sh` | Starts daemon if not running |
-| `src/omniclaude/hooks/topics.py` | Kafka topic name definitions (`TopicBase` enum) |
-| `src/omniclaude/hooks/schemas.py` | Pydantic event payload models |
+| omniclaude `plugins/onex/hooks/lib/hook_emit_append.py`, `hook_emit_journal.py` | Journal append and bound |
+| omniclaude `plugins/onex/hooks/lib/emit_bounded.sh`, `hook_emit_bounded.py` | Foreground, time-bounded emit |
+| omniclaude `plugins/onex/hooks/lib/hook_emit_drainer.py`, `hook_emit_bus.py` | Drainer and its reused bus connection |
+| omniclaude `plugins/onex/hooks/lib/hook_emit_health.py` | Journal-path health |
+| omniclaude `plugins/onex/hooks/contracts/hook_edge_lane.yaml` | The bus lane hooks publish to |
+| omniclaude `plugins/onex/hooks/lib/emit_client_wrapper.py` | Socket client (`emit_event`) |
+| omnimarket `src/omnimarket/nodes/node_emit_daemon/` | The emit daemon and `registries/topics.yaml` |
+| omnimarket `src/omnimarket/nodes/node_event_emit_effect/` | `HandlerEventEmitEffect` and `contracts/capture_redaction.yaml` |
+
+Related: [OmniMarket Event Registry](omnimarket-event-registry.md).
