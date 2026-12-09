@@ -27,7 +27,7 @@ Besides `payload`, the wrapped message of type `T`, the envelope declares these 
 
 `metadata` is a separate model, `ModelEnvelopeMetadata` (`src/omnibase_core/models/core/model_envelope_metadata.py`). A `message_category` entry in its `tags` (`event`, `command` or `intent`) tells `infer_category()` what kind of message the envelope holds.
 
-`causation_id`, `message_id`, `emitted_at` and `entity_id` are fields of `ModelEnvelope` (`src/omnibase_core/models/common/model_envelope.py`), a separate payload-less tracing model. They are not fields of `ModelEventEnvelope`, which rejects them. The causal link between bus messages is `parent_envelope_id`.
+`causation_id`, `message_id`, `emitted_at` and `entity_id` are fields of `ModelEnvelope` (`src/omnibase_core/models/common/model_envelope.py`), a separate payload-less tracing model. They are not fields of `ModelEventEnvelope`, which rejects them.
 
 ## Example producer
 

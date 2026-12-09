@@ -44,8 +44,6 @@ class HandlerADRGeneration:
         ...
 ```
 
-The runtime that does the envelope work lives in `omnibase_infra`, under `src/omnibase_infra/runtime/`.
-
 ## Where it lives
 
 - `omnibase_core`: `src/omnibase_core/models/events/model_event_envelope.py` (the envelope) and `src/omnibase_core/models/core/model_envelope_metadata.py` (its `metadata` model).
@@ -54,7 +52,6 @@ The runtime that does the envelope work lives in `omnibase_infra`, under `src/om
 ## Current limits
 
 - `omnibase_core`: `ModelEnvelopeMetadata` silently drops unknown keys, unlike the envelope itself.
-- `omnibase_core`: the smaller, payload-less `ModelEnvelope` (`src/omnibase_core/models/common/model_envelope.py`) is not used by the runtime path above, which records causation on `ModelEventEnvelope` through `parent_envelope_id`.
 
 ## Related
 

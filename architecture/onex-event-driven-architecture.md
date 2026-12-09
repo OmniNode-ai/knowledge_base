@@ -29,7 +29,7 @@ This page covers what a developer meets when a node uses the ONEX event bus: the
        - onex.evt.omnimarket.adr-draft-generation-completed.v1
    ```
 
-2. **The bus interfaces.** `omnibase_core` splits the bus interface into small protocols so a component can ask for only what it needs: `ProtocolEventBusPublisher`, `ProtocolEventBusSubscriber` and `ProtocolEventBusLifecycle`. `omnibase_infra` has the Kafka-backed and in-memory implementations, `EventBusKafka` and `EventBusInmemory`.
+2. **The bus interfaces.** `omnibase_core` splits the bus interface into small protocols so a component can ask for only what it needs: `ProtocolEventBusPublisher`, `ProtocolEventBusSubscriber` and `ProtocolEventBusLifecycle`.
 3. **Message kinds.** `EnumMessageCategory` in `omnibase_core` has the members `EVENT`, `COMMAND` and `INTENT`, and the same module defines `EnumExecutionShape`, the allowed routes from a message kind to a node archetype. See [Canonical Execution Shapes](onex-canonical-execution-shapes.md) for examples.
 4. **Intents.** An intent describes a side effect without performing it. If intents are produced and no executor is configured, `DispatchResultApplier` raises an error rather than drop them.
 5. **Order of effects.** The applier always works in the same order: projections, then intents, then output events. A failure at an earlier step stops the later ones, so a downstream consumer never sees an event before the writes it depends on.
@@ -42,7 +42,6 @@ This page covers what a developer meets when a node uses the ONEX event bus: the
 ## Current limits
 
 - `omnibase_infra`: delivery is at least once, so a message can arrive more than once, after a redelivery or a retry.
-- `omnibase_infra`: an output event with none of `entity_id`, `node_id`, `session_id` or `correlation_id` on its payload has no key and no ordering guarantee.
 
 ## Related
 
