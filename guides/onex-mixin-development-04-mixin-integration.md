@@ -87,10 +87,7 @@ Each mixin adds its own methods. These are the ones the base classes bring, take
 | `MixinWorkflowExecution` | `async execute_workflow_from_contract(workflow_definition, workflow_steps, workflow_id, execution_mode=None)`, `async validate_workflow_contract(...)`, `get_workflow_execution_order(...)`, `update_workflow_state(...)` |
 | `MixinHandlerRouting` | `route_to_handlers(...)`, `validate_handler_routing()`, `get_routing_table()` |
 
-How the reducer and compute archetypes pick up their subcontract:
-
-- **Reducer.** When `NodeReducer` is constructed, if the node has a `contract` with a `state_machine`, it keeps it as `self.fsm_contract` and initializes the FSM state. Otherwise FSM capability is inactive. A reducer whose behaviour lives entirely in the contract needs no code in the node class. The `omnibase_infra` chain-verify reducer is exactly that: a `NodeReducer` subclass whose `__init__` only calls `super().__init__(container)`.
-- **Compute.** `MixinComputeExecution.execute_contract_pipeline(contract: ModelComputeSubcontract, ...)` runs a declared pipeline.
+- **Reducer.** When `NodeReducer` is constructed, if the node has a `contract` with a `state_machine`, it keeps it as `self.fsm_contract` and initializes the FSM state. Otherwise FSM capability is inactive.
 
 For the effect archetype, see [Effect Subcontracts](onex-effect-subcontracts.md).
 
@@ -100,8 +97,7 @@ Every base class needs a container, so construct the node with a `ModelONEXConta
 
 ## Current limits
 
-- In `omnibase_core`, no YAML mixin definition exists, and no loader resolves subcontract files referenced from a node contract.
-- In `omnibase_core`, mixin combinations are not validated: adding a further mixin is plain Python multiple inheritance, so check the method resolution order yourself.
+- In `omnibase_core`, no YAML mixin definition exists.
 - In `omnibase_core`, some subcontracts have no contract field at all, among them `ModelHealthCheckSubcontract`, `ModelMetricsSubcontract`, `ModelRetrySubcontract`, `ModelCircuitBreakerSubcontract`, `ModelDiscoverySubcontract` and `ModelEventHandlingSubcontract`; you can build them in code, but no node contract carries them and no mixin reads them for you.
 
 ## Next steps

@@ -34,22 +34,16 @@ A mixin is not one of those building blocks. It is a Python class that adds meth
 3. **The contract supplies the configuration.** The contract models in `omnibase_core.models.contracts` (`ModelContractBase` and the four archetype models) set `extra="forbid"`, so a contract key the model does not declare fails validation. A subcontract enters a contract only through a field the model declares by name. For example, `ModelContractReducer` declares `state_machine` (a `ModelFSMSubcontract`) and `caching` (a `ModelCachingSubcontract`).
 4. **The mixin uses the subcontract.** When a `NodeReducer` is constructed, if the node has a `contract` with a `state_machine`, the reducer keeps it as `fsm_contract` and calls `initialize_fsm_state`; without one, FSM capability is inactive. Some mixin methods take the subcontract as an argument, for example `MixinFSMExecution.execute_fsm_transition(fsm_contract: ModelFSMSubcontract, trigger: str, context)` and `MixinComputeExecution.execute_contract_pipeline(contract: ModelComputeSubcontract, ...)`.
 
-A node can need no code of its own. The reducer `NodeChainVerifyReducer` in `omnibase_infra` (`src/omnibase_infra/nodes/node_chain_verify_reducer/node.py`) subclasses `NodeReducer` and adds nothing: its FSM comes from the `state_machine` block of its `contract.yaml`, and its logic lives in the node's `handlers/` package.
-
-[Mixin-Subcontract Mapping](../guides/onex-mixin-subcontract-mapping.md) goes through each mixin and subcontract pairing, and [Subcontract Architecture](onex-subcontract-architecture.md) describes the subcontract package.
+A node can need no code of its own. The reducer `NodeChainVerifyReducer` in `omnibase_infra` (`src/omnibase_infra/nodes/node_chain_verify_reducer/node.py`) subclasses `NodeReducer` and adds nothing: its logic lives in the node's `handlers/` package.
 
 ## Where it lives
 
 All of this is in the `omnibase_core` repository:
 
-- `src/omnibase_core/mixins/` (`omnibase_core.mixins`): the mixin classes. The same directory holds `mixin_capability_mapping.yaml`, which records a plan that maps each mixin to the handler it is to become; `scripts/mixin_dependency_graph.py` reads that file.
 - `src/omnibase_core/nodes/` (`omnibase_core.nodes`): the archetype base classes and the service wrappers.
-
-Subcontracts live in `omnibase_core.models.contracts.subcontracts` (`src/omnibase_core/models/contracts/subcontracts/`).
 
 ## Current limits
 
-- In `omnibase_core`, nothing validates which mixins a node class combines; combining them is ordinary Python multiple inheritance, and the method resolution order decides conflicts.
 - In `omnibase_core`, no YAML format defines a mixin's behaviour and no loader for one exists; a mixin is its Python class.
 - In `omnibase_core`, most subcontract models set `extra="ignore"`, so a misspelled key inside a subcontract block is dropped without an error.
 - In `omnibase_core`, six entries in the mixin catalog `src/omnibase_core/mixins/mixin_metadata.yaml` (`MixinRetry`, `MixinCircuitBreaker`, `MixinLogging`, `MixinSecurity`, `MixinSerialization` and `MixinValidation`) describe mixins that have no Python class.

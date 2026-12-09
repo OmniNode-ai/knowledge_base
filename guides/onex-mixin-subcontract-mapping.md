@@ -13,14 +13,13 @@ refs: []
 
 # Mixin-Subcontract Mapping Guide
 
-This guide pairs each mixin in `omnibase_core` with the subcontract that configures it, where one exists, and says how real each pairing is in code. It is a reference for developers who read or maintain nodes built on the archetype base classes. For where mixins sit in the architecture, see [Mixin Architecture](../architecture/onex-mixin-architecture.md).
+For where mixins sit in the architecture, see [Mixin Architecture](../architecture/onex-mixin-architecture.md).
 
 ## Quick reference
 
 | | Mixin | Subcontract |
 |---|---|---|
 | Is | A Python class that adds methods and state to a node class | A Pydantic model that describes configuration |
-| Package | `omnibase_core.mixins` | `omnibase_core.models.contracts.subcontracts` |
 | Reaches a node by | Inheritance, usually through an archetype base class | A field on a contract model, an attribute, or a method argument |
 
 A mixin and a subcontract with matching names are not automatically connected. A mixin reads a subcontract only if its code takes one as an argument or reads it from the contract. In `omnibase_core`, only four mixins do that: `MixinFSMExecution`, `MixinHandlerRouting`, `MixinComputeExecution` and `MixinEffectExecution`.
@@ -39,7 +38,7 @@ The FSM subcontract has no `is_initial`, `is_error` or `event_trigger` keys. The
 
 ## Pairs by name only
 
-These pairs share a name, and for five of them the catalog file `mixins/mixin_metadata.yaml` records the pairing in a `subcontract_model:` entry. The mixin's code does not read the subcontract. Each mixin is configured through its own constructor or method arguments.
+These pairs share a name, and for five of them the catalog file `mixins/mixin_metadata.yaml` records the pairing in a `subcontract_model:` entry. The mixin's code does not read the subcontract.
 
 | Mixin | Subcontract |
 |---|---|
@@ -60,9 +59,7 @@ Each archetype base class already includes the mixins it needs: `NodeReducer` ha
 ## Current limits
 
 - In `omnibase_core`, only the four pairs connected in code are wired. For every other pair, a subcontract in a contract or in code changes nothing unless your own code reads it.
-- In `omnibase_core`, nothing restricts which other mixins a node class may add.
 - In `omnibase_core`, `ModelRetrySubcontract`, `ModelCircuitBreakerSubcontract`, `ModelLoggingSubcontract`, `ModelSecuritySubcontract`, `ModelSerializationSubcontract` and `ModelValidationSubcontract` exist as models, and the catalog has matching entries, but there is no Python class named `MixinRetry`, `MixinCircuitBreaker`, `MixinLogging`, `MixinSecurity`, `MixinSerialization` or `MixinValidation`.
-- `omnibase_core` records a plan to convert each mixin into a handler in `mixins/mixin_capability_mapping.yaml`. See [Mixin YAML Schema](onex-mixin-development-02-mixin-yaml-schema.md).
 
 ## Related pages
 

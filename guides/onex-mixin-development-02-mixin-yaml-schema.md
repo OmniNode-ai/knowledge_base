@@ -21,7 +21,7 @@ This page describes the YAML files that sit beside the mixins in `omnibase_core`
 Two YAML files live in `src/omnibase_core/mixins/`:
 
 - `mixin_metadata.yaml` is a catalog that describes mixins: purpose, compatibility, configuration options, presets and code patterns. Each top-level key is a snake_case mixin key such as `mixin_metrics`. `ModelMixinMetadataCollection.from_yaml(path)` and `MixinDiscovery` read it.
-- `mixin_capability_mapping.yaml` is the plan that maps each mixin to the handler it is to be converted into. `scripts/mixin_dependency_graph.py` builds a dependency graph from it.
+- `mixin_capability_mapping.yaml`: `scripts/mixin_dependency_graph.py` builds a dependency graph from it.
 
 ## Reading the catalog
 
