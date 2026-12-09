@@ -24,7 +24,7 @@ A new system must match or exceed the correctness guarantees of the system it re
 
 ## What this means in practice
 
-A replacement runs beside what it replaces before it takes over, a change that cannot be undone says so, and the old path is removed only once a recorded comparison shows the new one is at least as correct. A developer writing a schema change splits it into an additive step that the running code can still read and a separate destructive step, and declares which is which. They do not edit a migration that has already been applied, and they do not delete a source table or a code path on the strength of a claim that the new path works.
+A developer writing a schema change splits it into an additive step that the running code can still read and a separate destructive step, and declares which is which. They do not edit a migration that has already been applied, and they do not delete a source table or a code path on the strength of a claim that the new path works.
 
 ## Where it is enforced
 
