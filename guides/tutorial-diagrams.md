@@ -621,7 +621,7 @@ flowchart LR
     n5["delegate/SKILL.md<br/>skill_kind: dispatch — a dispatch skill is one CLI call"]
   end
   subgraph z4["Enforcement Gates"]
-    n8["reject-deploy-gate-skip-token.sh<br/>Pre-commit gate — blocks every (skip-*) token, with no..."]
+    n8["reject-deploy-gate-skip-token.sh<br/>Pre-commit gate — blocks (skip-*) tokens, with no escape..."]
     n9["hook_inventory.yaml<br/>Typed inventory of every registered and every deliberately..."]
     n10["hook-inventory-gate<br/>CI check — fails closed when hooks.json, the inventory and..."]
   end
