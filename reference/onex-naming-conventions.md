@@ -512,11 +512,11 @@ protocols/
 
 ## Related Documentation
 
-- **Pydantic Best Practices**: `docs/conventions/PYDANTIC_BEST_PRACTICES.md`
-- **Version Semantics**: `docs/conventions/VERSION_SEMANTICS.md`
-- **Error Handling**: `docs/conventions/ERROR_HANDLING_BEST_PRACTICES.md`
-- **Contract System**: `docs/architecture/CONTRACT_SYSTEM.md`
-- **Event-Driven Architecture**: `docs/patterns/EVENT_DRIVEN_ARCHITECTURE.md`
+- **Pydantic Best Practices**: [onex-pydantic-best-practices.md](../guides/onex-pydantic-best-practices.md)
+- **Version Semantics**: [onex-version-semantics.md](onex-version-semantics.md)
+- **Error Handling**: [onex-error-handling-best-practices.md](../guides/onex-error-handling-best-practices.md)
+- **Contract System**: [onex-contract-system.md](../architecture/onex-contract-system.md)
+- **Event-Driven Architecture**: [onex-event-driven-architecture.md](../architecture/onex-event-driven-architecture.md)
 
 ---
 

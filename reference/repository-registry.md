@@ -11,6 +11,8 @@ refs: []
 
 # Repository Registry
 
+This page lists repositories; the one-line product install is `uv tool install --python 3.12 --no-build omninode-onex`, see [Supported platforms](../guides/supported-platforms.md).
+
 > **Last verified:** 2026-08-25. Three surfaces used to disagree on the org's
 > public repositories — the organization profile (`OmniNode-ai/.github`
 > `profile/README.md`), the platform installer manifest
@@ -38,7 +40,7 @@ installer. This is the literal content of `repos.yaml`.
 | `omnidash` | node | Composable widget dashboard (Vite + React) |
 | `omniintelligence` | python | Intelligence nodes — intent, drift, review |
 | `omnimemory` | python | Document ingestion and semantic retrieval |
-| `omnimarket` | python | Market skill nodes (`onex skill`), co-installed into the `omnibase_infra` venv |
+| `omnimarket` | python | Product and marketplace nodes: routing, delegation, classification, evaluation and the capability catalogue (portable ONEX workflow packages). Depends on `omnibase_infra`. |
 | `onex_change_control` | python | Drift detection and governance |
 
 ## Other Public Repositories

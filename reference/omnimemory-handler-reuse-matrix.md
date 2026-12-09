@@ -14,11 +14,11 @@ refs:
   - guides/omnimemory-performance-testing.md
 ---
 
-> **Last verified:** 2026-08-26 — migrated from the `omnimemory` repository. Triage verdict `CORRECT_THEN_MIGRATE`. Verified against live source: all eight named memory nodes exist as `node_*` directories in `omnimemory`, and nearly every cited `omnibase_infra` handler class and module (`HandlerDb`, `HandlerQdrant`, `HandlerFileSystem`, `HandlerGraph`, `HandlerHttp`, `HandlerMcp`, `HandlerManifestPersistence`, the registration-storage and service-discovery handlers, the runtime-tick/heartbeat handlers, the Postgres upsert/deactivate/partial-retry handlers, and the registry/routing/contract-source handlers) is present at the path claimed.
+> **Last verified:** 2026-08-26 — migrated from the `omnimemory` repository. Triage verdict `CORRECT_THEN_MIGRATE`. Verified against live source: seven of the eight named memory nodes exist as `node_*` directories in `omnimemory` (`statistics_reducer` was never built, and `node_memory_consolidator_reducer` is a scaffold with no contract), and nearly every cited `omnibase_infra` handler class and module (`HandlerDb`, `HandlerQdrant`, `HandlerFileSystem`, `HandlerGraph`, `HandlerHttpRest`, `HandlerMCP`, `HandlerManifestPersistence`, the registration-storage and service-discovery handlers, the runtime-tick/heartbeat handlers, the Postgres upsert/deactivate/partial-retry handlers, and the registry/routing/contract-source handlers) is present at the path claimed.
 >
 > **One correction was applied on migration:** the handler table listed a `HandlerVault` class in a `handler_vault` module. No such class or module exists in `omnibase_infra`. Secrets are fronted by a handler for the platform's managed secret store, exposing read-only operations only (`get_secret`, `list_secrets`, `get_secrets_batch`) — there is no write path through it. The row, the security-posture row, and the credential-management bullets have been rewritten accordingly, and are deliberately written against the capability rather than the vendor product, so a self-hoster can substitute their own secret store.
 >
-> **Scope note (not a correction):** "Core 8" is the scope this document was written for. `omnimemory` has since grown roughly ten further node directories (intent, document-parse, navigation-history, persona and agent-learning nodes) that this matrix does not cover. The document never claimed to be exhaustive, so this is stated rather than patched.
+> **Scope note (not a correction):** "Core 8" is the scope this document was written for. `omnimemory` has since grown seven further node directories (intent, document-parse, navigation-history, persona and agent-learning nodes) that this matrix does not cover. The document never claimed to be exhaustive, so this is stated rather than patched.
 
 # Handler Reuse Matrix - Core 8 Nodes
 
@@ -44,9 +44,9 @@ This document maps existing handlers from `omnibase_infra` to the Core 8 memory 
 | `HandlerQdrant` | `handler_qdrant` | Vector store | store_embedding, query_similar, batch operations | HIGH - semantic search |
 | `HandlerFileSystem` | `handler_filesystem` | Secure file I/O | read_file, write_file, list_directory | MEDIUM - persistent storage |
 | `HandlerGraph` | `handler_graph` | Graph database (Neo4j/Memgraph) | execute_query, create_node, traverse | HIGH - relationship memory |
-| `HandlerHttp` | `handler_http` | HTTP REST client | GET, POST | MEDIUM - external LLM calls |
+| `HandlerHttpRest` | `handler_http` | HTTP REST client | `http.get`, `http.post` | MEDIUM - external LLM calls |
 | *(managed secret store handler — name withheld, see note above)* | *(vendor-specific module)* | Secrets management | read-only: `get_secret`, `list_secrets`, `get_secrets_batch` | LOW - security only |
-| `HandlerMcp` | `handler_mcp` | MCP protocol | MCP operations | LOW - agent communication |
+| `HandlerMCP` | `handler_mcp` | MCP protocol | MCP operations | LOW - agent communication |
 | `HandlerManifestPersistence` | `handler_manifest_persistence` | Manifest storage | persist manifests | LOW - specialized |
 
 ### Registration Storage Handlers (`omnibase_infra.handlers.registration_storage`)
@@ -83,14 +83,16 @@ This document maps existing handlers from `omnibase_infra` to the Core 8 memory 
 
 | Handler Class | Module | Purpose | Reuse Potential |
 |---------------|--------|---------|-----------------|
-| `HandlerRegistry` | `handler_registry` | Handler registry | HIGH - registry patterns |
-| `HandlerRoutingLoader` | `handler_routing_loader` | Route loading | MEDIUM - routing |
+| `get_handler_registry()` and related functions | `handler_registry` | Handler registry (functions, not a class) | HIGH - registry patterns |
+| `load_handler_routing_subcontract` and related functions | `contract_loaders.handler_routing_loader` | Route loading (functions, not a class) | MEDIUM - routing |
 | `HandlerContractSource` | `handler_contract_source` | Contract loading | MEDIUM - contracts |
 | `HandlerPluginLoader` | `handler_plugin_loader` | Plugin loading | LOW - specialized |
 
 ---
 
 ## Core 8 Node Handler Mapping
+
+Node names in the tables below omit the `node_` prefix of the directory name (for example `memory_storage_effect` is `node_memory_storage_effect`).
 
 ### EFFECT Nodes
 
@@ -110,7 +112,7 @@ This document maps existing handlers from `omnibase_infra` to the Core 8 memory 
 | Memory Node | Operation | Reuse Strategy | Source Handler Class | Notes |
 |-------------|-----------|----------------|---------------------|-------|
 | **semantic_analyzer_compute** | analyze | NEW | - | New handler for semantic analysis |
-| semantic_analyzer_compute | embed | ADAPTER | `HandlerHttp` | Call external embedding service |
+| semantic_analyzer_compute | embed | ADAPTER | `HandlerHttpRest` | Call external embedding service |
 | semantic_analyzer_compute | extract_entities | NEW | - | NLP entity extraction |
 | **similarity_compute** | compare | ADAPTER | `HandlerQdrant` | Leverage `query_similar()` logic |
 | similarity_compute | cosine_distance | NEW | - | Pure compute - no I/O |
@@ -123,9 +125,9 @@ This document maps existing handlers from `omnibase_infra` to the Core 8 memory 
 | **memory_consolidator_reducer** | consolidate | ADAPTER | `HandlerDb` | SQL aggregations + custom logic |
 | memory_consolidator_reducer | deduplicate | ADAPTER | `HandlerQdrant` | Vector similarity for dedup |
 | memory_consolidator_reducer | merge | NEW | - | Memory merging logic |
-| **statistics_reducer** | aggregate | ADAPTER | `HandlerDb` | SQL aggregations (COUNT, SUM, AVG) |
-| statistics_reducer | compute_metrics | NEW | - | Memory usage metrics |
-| statistics_reducer | summarize | NEW | - | Statistical summaries |
+| **statistics_reducer** (not built) | aggregate | ADAPTER | `HandlerDb` | SQL aggregations (COUNT, SUM, AVG) |
+| statistics_reducer (not built) | compute_metrics | NEW | - | Memory usage metrics |
+| statistics_reducer (not built) | summarize | NEW | - | Statistical summaries |
 
 ### ORCHESTRATOR Nodes
 
@@ -135,9 +137,9 @@ This document maps existing handlers from `omnibase_infra` to the Core 8 memory 
 | memory_lifecycle_orchestrator | expire | ADAPTER | `HandlerPostgresDeactivate` | Deactivation patterns |
 | memory_lifecycle_orchestrator | promote | NEW | - | Memory tier promotion |
 | memory_lifecycle_orchestrator | archive | ADAPTER | `HandlerFileSystem` | Archive to cold storage |
-| **agent_coordinator_orchestrator** | broadcast | ADAPTER | `HandlerHttp` | HTTP broadcast to agents |
+| **agent_coordinator_orchestrator** | broadcast | ADAPTER | `HandlerHttpRest` | HTTP broadcast to agents |
 | agent_coordinator_orchestrator | subscribe | NEW | - | Subscription management |
-| agent_coordinator_orchestrator | notify | ADAPTER | `HandlerHttp` | Webhook notifications |
+| agent_coordinator_orchestrator | notify | ADAPTER | `HandlerHttpRest` | Webhook notifications |
 
 ---
 
@@ -153,9 +155,9 @@ This document maps existing handlers from `omnibase_infra` to the Core 8 memory 
 
 | Strategy | Count | Percentage |
 |----------|-------|------------|
-| DIRECT | 10 | 40% |
-| ADAPTER | 11 | 44% |
-| NEW | 4 | 16% |
+| DIRECT | 6 | 22% |
+| ADAPTER | 12 | 44% |
+| NEW | 9 | 33% |
 
 ---
 
@@ -181,15 +183,15 @@ Memory content flowing through handlers must be sanitized to prevent data leakag
 
 #### PII Detection Integration
 
-Use the existing `PIIDetector` utility at `src/omnimemory/utils/pii_detector.py` for content sanitization.
+Use the existing `PIIDetector` from `omnimemory.adapters.adapter_pii_detector` (also exported from `omnimemory.adapters`) with `ModelPIIDetectorConfig` for content sanitization.
 
 > **Documentation**: See [OmniMemory PII Handling](../guides/omnimemory-pii-handling.md) for comprehensive integration patterns, sensitivity levels, configuration options, and best practices.
 
 ```python
-from omnimemory.utils.pii_detector import PIIDetector, PIIDetectorConfig
+from omnimemory.adapters import ModelPIIDetectorConfig, PIIDetector
 
 # Configure PII detection for memory storage
-pii_config = PIIDetectorConfig(
+pii_config = ModelPIIDetectorConfig(
     high_confidence=0.98,
     enable_context_analysis=True,
     max_text_length=50000
@@ -243,23 +245,32 @@ Each handler type requires specific timeout configurations based on operation ch
 **Configuration Example**:
 
 ```python
+from uuid import UUID
+
 from omnibase_infra.mixins.mixin_async_circuit_breaker import MixinAsyncCircuitBreaker
 
 class MemoryStorageHandler(MixinAsyncCircuitBreaker):
     def __init__(self):
-        super().__init__(
-            failure_threshold=3,
-            reset_timeout_seconds=30,
-            half_open_max_calls=1
+        self._init_circuit_breaker(
+            threshold=3,
+            reset_timeout=30.0,
+            service_name="memory-storage",
+            half_open_successes=1,
         )
 
-    async def store(self, data: MemoryData) -> str:
-        async with self.circuit_breaker():
+    async def store(self, data: MemoryData, correlation_id: UUID) -> str:
+        async with self._circuit_breaker_lock:
+            await self._check_circuit_breaker("store", correlation_id)
+        try:
             return await self._db_handler.execute(
                 query=self._insert_query,
                 params=data.model_dump(),
                 timeout=5.0  # Per-operation timeout
             )
+        except Exception:
+            async with self._circuit_breaker_lock:
+                await self._record_circuit_failure("store", correlation_id)
+            raise
 ```
 
 ### Error Handling
@@ -277,7 +288,7 @@ Secure error handling prevents information disclosure while maintaining debuggab
 #### Secure Error Pattern
 
 ```python
-from omnibase_infra.models.model_infra_error_context import ModelInfraErrorContext
+from omnibase_infra.models.errors.model_infra_error_context import ModelInfraErrorContext
 
 class SecureMemoryError(Exception):
     """Base exception that sanitizes error details for external consumption."""
@@ -421,7 +432,7 @@ Before integrating any handler from `omnibase_infra`, verify:
    - Create memory-specific adapter for graph traversal
    - Useful for "memories related to X" queries
 
-2. **`HandlerHttp`** (`omnibase_infra.handlers.handler_http`) - External services
+2. **`HandlerHttpRest`** (`omnibase_infra.handlers.handler_http`) - External services
    - Wrap for LLM embedding calls
    - Wrap for agent broadcast
 
@@ -431,16 +442,16 @@ Before integrating any handler from `omnibase_infra`, verify:
 
 ### New Handlers Required (NEW)
 
-1. **`HandlerSemanticCompute`** (new: `omnimemory.handlers.handler_semantic_compute`) - Pure semantic analysis
+1. **`HandlerSemanticCompute`** (`omnimemory.nodes.node_semantic_analyzer_compute.handlers.handler_semantic_compute`) - Pure semantic analysis
    - Entity extraction
    - Topic modeling
    - Sentiment analysis
 
-2. **`HandlerSimilarityCompute`** (new: `omnimemory.handlers.handler_similarity_compute`) - Pure vector math
+2. **`HandlerSimilarityCompute`** (`omnimemory.nodes.node_similarity_compute.handlers.handler_similarity_compute`) - Pure vector math
    - Distance calculations
    - Threshold comparisons
 
-3. **`HandlerMemoryMerge`** (new: `omnimemory.handlers.handler_memory_merge`) - Memory consolidation
+3. **`HandlerMemoryMerge`** (not built; the consolidator reducer is a scaffold) - Memory consolidation
    - Deduplication logic
    - Merge strategies
 
@@ -465,7 +476,7 @@ Before integrating any handler from `omnibase_infra`, verify:
 
 ### Phase 3: Intelligence (Completed)
 1. Create `HandlerSemanticCompute`
-2. Adapt `HandlerHttp` for LLM calls
+2. Adapt `HandlerHttpRest` for LLM calls
 3. Implement `HandlerSimilarityCompute`
 
 ### Phase 4: Lifecycle & Coordination (Scaffolded - Implementation In Progress)
@@ -626,7 +637,7 @@ All ONEX contracts include a `contract_version` field at the root level:
 
 ```yaml
 # Contract schema version - tracks the contract format itself
-contract_version: "1.0.0"
+contract_version: {major: 1, minor: 0, patch: 0}
 ```
 
 **Versioning Scheme**:
@@ -640,13 +651,13 @@ Node contracts follow this canonical structure:
 
 ```yaml
 # === CONTRACT METADATA ===
-contract_version: "1.0.0"
+contract_version: {major: 1, minor: 0, patch: 0}
 
 # === REQUIRED ROOT FIELDS ===
-name: "node_name_type"           # Format: <name>_<type> (e.g., memory_storage_effect)
-version: {major: 0, minor: 1, patch: 0}
+name: "node_name_type"           # Format: node_<name>_<type> (e.g., node_memory_storage_effect)
+node_version: {major: 0, minor: 1, patch: 0}
 description: "Node description"
-node_type: "EFFECT"              # One of: EFFECT, COMPUTE, REDUCER, ORCHESTRATOR
+node_type: effect                # One of: effect, compute, reducer, orchestrator
 input_model: "InputModelName"    # Pydantic model class name
 output_model: "OutputModelName"  # Pydantic model class name
 
@@ -698,6 +709,17 @@ dependencies:
 # === PERFORMANCE ===
 performance:
   max_response_time_ms: 100
+
+# === HANDLER ROUTING ===
+handler_routing:
+  version: {major: 1, minor: 0, patch: 0}
+  routing_strategy: operation_match
+  handlers: []
+  default_handler: "HandlerName"
+
+# === DESCRIPTOR ===
+descriptor:
+  heartbeat_interval_seconds: "${env.OMNIMEMORY_HEARTBEAT_INTERVAL_SECONDS:30.0}"
 
 # === EVENT TYPE CONFIGURATION ===
 event_type:

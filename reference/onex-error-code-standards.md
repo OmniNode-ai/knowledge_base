@@ -33,7 +33,7 @@ This document defines the naming conventions and format requirements for error c
 
 ## Error Code Format
 
-All ONEX error codes **MUST** follow the `CATEGORY_NNN` format pattern.
+Free-form structured error codes carried in `ModelErrorMetadata.error_code` (and validated by `validate_error_code()`) **MUST** follow the `CATEGORY_NNN` format pattern. Error codes raised through `ModelOnexError` come from `EnumOnexErrorCode` subclasses such as `EnumCoreErrorCode`, whose values use the `ONEX_<COMPONENT>_<NNN>_<DESCRIPTION>` form (for example `ONEX_CORE_001_INVALID_PARAMETER`) and are not checked by the `CATEGORY_NNN` regex.
 
 ### Pattern Overview
 
@@ -306,12 +306,12 @@ Reserve specific numbers for standard error types:
 ## Related Documentation
 
 - **Centralized Error Pattern**: `src/omnibase_core/constants/constants_error.py` - Single source of truth for error code validation
-- **Error Handling Best Practices**: `docs/conventions/ERROR_HANDLING_BEST_PRACTICES.md` - Comprehensive error handling patterns
+- **Error Handling Best Practices**: [onex-error-handling-best-practices.md](../guides/onex-error-handling-best-practices.md) - Comprehensive error handling patterns
 - **ModelErrorMetadata**: `src/omnibase_core/models/context/model_error_metadata.py` - Error metadata model with validation
-- **ModelOnexError**: Error base class and structured error context
-- **Naming Conventions**: `docs/conventions/NAMING_CONVENTIONS.md`
-- **Pydantic Best Practices**: `docs/conventions/PYDANTIC_BEST_PRACTICES.md`
+- **ModelOnexError**: `omnibase_core.errors.model_onex_error` - Error base class and structured error context; `EnumCoreErrorCode` is in `omnibase_core.enums.enum_core_error_code`
+- **Naming Conventions**: [onex-naming-conventions.md](onex-naming-conventions.md)
+- **Pydantic Best Practices**: [onex-pydantic-best-practices.md](../guides/onex-pydantic-best-practices.md)
 
 ---
 
-**Project**: omnibase_core v0.4.0
+**Project**: omnibase_core 0.47.x

@@ -46,7 +46,7 @@ All runtime modules live under `src/omnimemory/runtime/`:
 | `contract_topics.py` | Contract-driven topic discovery |
 | `adapters.py` | `AdapterKafkaPublisher`, event bus protocols |
 | `introspection.py` | `publish_memory_introspection`, `MemoryNodeIntrospectionProxy`, dynamic node discovery |
-| `handler_lifecycle.py` | Lifecycle handler for runtime tick and shutdown signals |
+| `handler_lifecycle.py` | `HandlerMemoryLifecycle` — manages startup and shutdown of the graph adapters, navigation history and semantic compute |
 
 ---
 
@@ -55,7 +55,7 @@ All runtime modules live under `src/omnimemory/runtime/`:
 **Class**: `PluginMemory`
 **File**: `src/omnimemory/runtime/plugin.py`
 
-`PluginMemory` implements `ProtocolDomainPlugin` (from `omnibase_infra.runtime.protocol_domain_plugin`; verified against omnibase-infra 0.7.x). The kernel calls its methods sequentially during bootstrap.
+`PluginMemory` implements `ProtocolDomainPlugin` (from `omnibase_infra.runtime.protocol_domain_plugin`; verified against omnibase-infra 0.38.x). The kernel calls its methods sequentially during bootstrap.
 
 ### Lifecycle Methods
 
@@ -97,7 +97,10 @@ config = ModelDomainPluginConfig(
     container=container,
     event_bus=event_bus,
     correlation_id=correlation_id,
-    consumer_group="my-service",
+    input_topic=input_topic,
+    output_topic=output_topic,
+    consumer_group=consumer_group,
+    node_identity=node_identity,  # required for start_consumers
 )
 plugin = registry.get("memory")  # plugin_id == "memory"
 
@@ -126,22 +129,21 @@ The entry point group `onex.domain_plugins` is the shared discovery namespace. T
 **Function**: `register_memory_message_types`
 **File**: `src/omnimemory/runtime/message_type_registration.py`
 
-During `PluginMemory.initialize()`, a fresh `RegistryMessageType` instance is created and populated with all 10 memory wire models, then frozen. The frozen registry is stored as `_message_type_registry` and exposed via the `message_type_registry` property for external health checks.
+During `PluginMemory.initialize()`, a fresh `RegistryMessageType` instance is created and populated with all 9 memory wire models, then frozen. The frozen registry is stored as `_message_type_registry` and exposed via the `message_type_registry` property for external health checks.
 
 ### Registered Types
 
 | # | Message Type | Handler | Category | Description |
 |---|-------------|---------|----------|-------------|
-| 1 | `ModelIntentClassifiedEvent` | `intent_event_consumer_effect` | EVENT | Consumed from omniintelligence |
-| 2 | `ModelIntentStorageRequest` | `intent_storage_effect` | COMMAND | Intent storage command input |
-| 3 | `ModelIntentStorageResponse` | `intent_storage_effect` | EVENT | Intent storage response output |
-| 4 | `ModelMemoryRetrievalRequest` | `memory_retrieval_effect` | COMMAND | Memory retrieval command input |
-| 5 | `ModelMemoryRetrievalResponse` | `memory_retrieval_effect` | EVENT | Memory retrieval response output |
-| 6 | `ModelMemoryStorageRequest` | `memory_storage_effect` | COMMAND | Memory storage CRUD command input |
-| 7 | `ModelMemoryStorageResponse` | `memory_storage_effect` | EVENT | Memory storage CRUD response output |
-| 8 | `ModelAgentCoordinatorRequest` | `agent_coordinator_orchestrator` | COMMAND | Coordinator request command input |
-| 9 | `ModelAgentCoordinatorResponse` | `agent_coordinator_orchestrator` | EVENT | Coordinator response event output |
-| 10 | `ModelNotificationEvent` | `agent_coordinator_orchestrator` | EVENT | Cross-agent notification event |
+| 1 | `ModelIntentStorageRequest` | `node_intent_storage_effect` | COMMAND | Intent storage command input |
+| 2 | `ModelIntentStorageResponse` | `node_intent_storage_effect` | EVENT | Intent storage response output |
+| 3 | `ModelMemoryRetrievalRequest` | `node_memory_retrieval_effect` | COMMAND | Memory retrieval command input |
+| 4 | `ModelMemoryRetrievalResponse` | `node_memory_retrieval_effect` | EVENT | Memory retrieval response output |
+| 5 | `ModelMemoryStorageRequest` | `node_memory_storage_effect` | COMMAND | Memory storage CRUD command input |
+| 6 | `ModelMemoryStorageResponse` | `node_memory_storage_effect` | EVENT | Memory storage CRUD response output |
+| 7 | `ModelAgentCoordinatorRequest` | `node_agent_coordinator_orchestrator` | COMMAND | Coordinator request command input |
+| 8 | `ModelAgentCoordinatorResponse` | `node_agent_coordinator_orchestrator` | EVENT | Coordinator response event output |
+| 9 | `ModelNotificationEvent` | `node_agent_coordinator_orchestrator` | EVENT | Cross-agent notification event |
 
 All types are registered with `domain="memory"`. The `handler_id` matches the node directory name under `src/omnimemory/nodes/`.
 
@@ -151,14 +153,14 @@ All types are registered with `domain="memory"`. The `handler_id` matches the no
 from omnimemory.runtime.message_type_registration import (
     is_registry_ready,
     get_registration_metrics,
-    EXPECTED_MESSAGE_TYPE_COUNT,  # 10
+    EXPECTED_MESSAGE_TYPE_COUNT,  # 9
     MEMORY_DOMAIN,                # "memory"
 )
 
 # Health check integration
 if is_registry_ready():
     metrics = get_registration_metrics()
-    # {"registered_count": 10, "failure_count": 0, "expected_count": 10}
+    # {"registered_count": 9, "failure_count": 0, "expected_count": 9}
 ```
 
 ### Adding a New Wire Model
@@ -173,7 +175,7 @@ Example:
 ```python
 registry.register_simple(
     message_type="ModelNewCommandRequest",
-    handler_id="new_node_effect",
+    handler_id="node_new_node_effect",
     category=EnumMessageCategory.COMMAND,
     domain=MEMORY_DOMAIN,
     description="New node command request",
@@ -188,22 +190,22 @@ registered.append("ModelNewCommandRequest")
 **Factory**: `create_memory_dispatch_engine`
 **File**: `src/omnimemory/runtime/dispatch_handlers.py`
 
-`PluginMemory.wire_dispatchers()` calls `create_memory_dispatch_engine()` to build a frozen `MessageDispatchEngine` (from `omnibase_core.runtime.runtime_message_dispatch`) that routes all memory Kafka topics to their respective bridge handlers.
+`PluginMemory.wire_dispatchers()` calls `create_memory_dispatch_engine()` to build a frozen `MessageDispatchEngine` (from `omnibase_infra.runtime.message_dispatch_engine`) that routes all memory Kafka topics to their respective bridge handlers.
 
 ### Dispatch Routes
 
-The engine is frozen with 4 handlers covering 6 routes:
+The factory registers five required handlers (intent-classified, intent-query, memory-retrieval, lifecycle tick and archive, expire) covering six routes, plus up to four optional routes (graph-memory, intent-graph, navigation-history, semantic-compute) that are added when their handlers are supplied, then freezes the engine. That is 6 to 10 routes in total.
 
 | Handler ID | Route(s) | Topic Alias | Category | Status |
 |------------|---------|-------------|----------|--------|
 | `memory-intent-classified-handler` | `memory-intent-classified-route` | `onex.events.omniintelligence.intent-classified.v1` | EVENT | Active |
 | `memory-intent-query-handler` | `memory-intent-query-route` | `onex.commands.omnimemory.intent-query-requested.v1` | COMMAND | Active |
-| `memory-retrieval-handler` | `memory-retrieval-route` | `onex.commands.omnimemory.memory-retrieval-requested.v1` | COMMAND | Fail-fast |
-| `memory-lifecycle-handler` | `memory-lifecycle-tick-route` | `onex.commands.omnimemory.runtime-tick.v1` | COMMAND | Fail-fast |
-| `memory-lifecycle-handler` | `memory-lifecycle-archive-route` | `onex.commands.omnimemory.archive-memory.v1` | COMMAND | Fail-fast |
-| `memory-lifecycle-handler` | `memory-lifecycle-expire-route` | `onex.commands.omnimemory.expire-memory.v1` | COMMAND | Fail-fast |
+| `memory-retrieval-handler` | `memory-retrieval-route` | `onex.commands.omnimemory.memory-retrieval-requested.v1` | COMMAND | Active; refuses a search as "not configured" when the settings describe no store |
+| `memory-lifecycle-handler` | `memory-lifecycle-tick-route` | `onex.commands.omnimemory.runtime-tick.v1` | COMMAND | Acknowledged as a no-op |
+| `memory-lifecycle-handler` | `memory-lifecycle-archive-route` | `onex.commands.omnimemory.archive-memory.v1` | COMMAND | Acknowledged as a no-op (archive is not yet implemented) |
+| `memory-lifecycle-expire-handler` | `memory-lifecycle-expire-route` | `onex.commands.omnimemory.expire-memory.v1` | COMMAND | Active; publishes `memory-expired` or `lifecycle-transition-failed` |
 
-Routes marked "Fail-fast" raise `RuntimeError` on receipt to prevent silent data loss until the full handler wiring is complete.
+The lifecycle bridge handler starts the `HandlerMemoryLifecycle` component on first use and handles the `shutdown` command; tick and archive commands return no output.
 
 ### Topic Alias Convention
 
@@ -217,15 +219,19 @@ from omnimemory.runtime.contract_topics import canonical_topic_to_dispatch_alias
 alias = canonical_topic_to_dispatch_alias(topic)
 ```
 
-Pre-computed aliases are defined as module-level constants in `dispatch_handlers.py`:
+Aliases are computed at import time from the topics each node contract declares, and exposed as module-level constants in `dispatch_handlers.py`:
 
 ```python
-DISPATCH_ALIAS_INTENT_CLASSIFIED         = "onex.events.omniintelligence.intent-classified.v1"
-DISPATCH_ALIAS_INTENT_QUERY_REQUESTED    = "onex.commands.omnimemory.intent-query-requested.v1"
-DISPATCH_ALIAS_RUNTIME_TICK              = "onex.commands.omnimemory.runtime-tick.v1"
-DISPATCH_ALIAS_ARCHIVE_MEMORY            = "onex.commands.omnimemory.archive-memory.v1"
-DISPATCH_ALIAS_EXPIRE_MEMORY             = "onex.commands.omnimemory.expire-memory.v1"
-DISPATCH_ALIAS_MEMORY_RETRIEVAL_REQUESTED = "onex.commands.omnimemory.memory-retrieval-requested.v1"
+DISPATCH_ALIAS_INTENT_CLASSIFIED = canonical_topic_to_dispatch_alias(
+    _node_topics("node_intent_storage_effect").dispatched("intent-classified")
+)
+DISPATCH_ALIAS_INTENT_QUERY_REQUESTED = canonical_topic_to_dispatch_alias(
+    _node_topics("node_intent_query_effect").subscribed("intent-query-requested")
+)
+# also: DISPATCH_ALIAS_RUNTIME_TICK, DISPATCH_ALIAS_ARCHIVE_MEMORY,
+# DISPATCH_ALIAS_EXPIRE_MEMORY, DISPATCH_ALIAS_MEMORY_RETRIEVAL_REQUESTED,
+# DISPATCH_ALIAS_GRAPH_MEMORY, DISPATCH_ALIAS_INTENT_GRAPH,
+# DISPATCH_ALIAS_NAVIGATION_HISTORY, DISPATCH_ALIAS_SEMANTIC_COMPUTE
 ```
 
 ### Dispatch Flow
@@ -268,6 +274,9 @@ engine = create_memory_dispatch_engine(
     publish_topics={                   # optional: from collect_publish_topics_for_dispatch()
         "intent_query": "onex.evt.omnimemory.intent-query-response.v1",
     },
+    # optional: graph_memory_adapter, intent_graph_adapter,
+    # navigation_history_handler, semantic_compute_handler,
+    # expire_handler, retrieval_handler
 )
 # engine is already frozen; call engine.dispatch(topic, envelope) directly
 ```
@@ -405,7 +414,7 @@ The factory `create_default_event_bus(bootstrap_servers)` constructs an `EventBu
 
 **File**: `src/omnimemory/runtime/introspection.py`
 
-During `wire_dispatchers`, the plugin publishes STARTUP introspection events for all 9 memory nodes so the platform registration orchestrator can discover them. Effect nodes additionally start heartbeat background tasks (every 30 seconds by default). During shutdown, the plugin publishes SHUTDOWN events and stops heartbeat tasks.
+During `wire_dispatchers`, the plugin publishes STARTUP introspection events for every memory node found by contract discovery (13 today) so the platform registration orchestrator can discover them. Effect nodes additionally start heartbeat background tasks (every 30 seconds by default). During shutdown, the plugin publishes SHUTDOWN events and stops heartbeat tasks.
 
 ### Registered Memory Nodes
 
