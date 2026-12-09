@@ -17,7 +17,7 @@ keeps it alive only as long as heartbeats keep arriving. PostgreSQL is the only 
 backend.
 
 The [registration example](../guides/registration-example.md) follows the same flow step by
-step, with the file to read at each step.
+step.
 
 ## How it works
 
@@ -60,9 +60,8 @@ loop; its default interval is 30 seconds.
 ### 2. The orchestrator decides
 
 The orchestrator routes each message to a handler declared in its `contract.yaml`. The
-introspection event goes to `HandlerNodeIntrospected`, wrapped in a `ModelInjectedRequest`
-that carries the event, the runtime's clock reading (`now`) and the correlation id. The
-handler reads the node's row from the `registration_projections` table and calls
+introspection event goes to `HandlerNodeIntrospected`, wrapped in a `ModelInjectedRequest`.
+The handler reads the node's row from the `registration_projections` table and calls
 `RegistrationReducerService.decide_introspection()`.
 
 For a node with no row, or one in `LIVENESS_EXPIRED`, `REJECTED`, `ACK_TIMED_OUT` or
@@ -84,8 +83,7 @@ resources are available: `IntentEffectPostgresUpsert` (needs the projector) and
 `omnibase_infra.runtime.intent_effects`. An intent type with no executor registered is
 logged as a startup warning.
 
-The upserted row has `current_state` `active` and a liveness deadline of `now` plus
-`ONEX_LIVENESS_INTERVAL_SECONDS` (default 60).
+The upserted row has `current_state` `active`.
 
 ### 4. Heartbeats keep the node alive
 

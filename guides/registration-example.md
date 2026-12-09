@@ -13,8 +13,8 @@ refs: []
 Node registration in `omnibase_infra` is a small, real workflow that uses most of the ONEX
 building blocks: a node that publishes events, a contract-driven orchestrator, handlers that
 do I/O, a decision function, intents that describe database writes, and a runtime that
-carries them out. This guide follows one node through it, in the order the messages flow,
-and points at the code to read at each step. A shorter reference description is
+carries them out. This guide follows one node through it, in the order the messages flow.
+A shorter reference description is
 [the registration workflow page](../architecture/registration-workflow.md).
 
 All paths below are in the `omnibase_infra` repository, under `src/omnibase_infra/` unless
@@ -83,13 +83,12 @@ handler_routing:
 ```
 
 The same block routes runtime ticks, acknowledgement commands, heartbeats and two topic
-catalog commands to their own handlers in `handlers/`.
+catalog commands to their own handlers.
 
 ## Step 3: the handler reads state and asks for a decision
 
-Read `handlers/handler_node_introspected.py`. Every registration handler takes a
-`ModelInjectedRequest`, which carries the message, the runtime's clock reading and the
-correlation id, and returns a `ModelHandlerOutput`:
+Every registration handler takes a `ModelInjectedRequest` and returns a
+`ModelHandlerOutput`:
 
 ```python
 async def handle(
@@ -144,8 +143,7 @@ the row with state `active` and a liveness deadline `ONEX_LIVENESS_INTERVAL_SECO
 
 ## Step 6: heartbeats and expiry
 
-Read `handlers/handler_node_heartbeat.py` and `handlers/handler_runtime_tick.py`. Heartbeats
-for a node in a terminal state are ignored.
+Heartbeats for a node in a terminal state are ignored.
 
 Expiry is evaluated on runtime ticks, as the flow at the top of this guide shows:
 `HandlerRuntimeTick` takes each tick from `onex.intent.platform.runtime-tick.v1`, finds the

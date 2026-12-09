@@ -57,7 +57,7 @@ higher-layer repository fails the check.
 
 1. **Merge from the lowest layer up.** A change that touches `omnibase_core` and
    `omnibase_infra` merges in core first. A change that touches `omnibase_spi` and
-   `omnibase_core` also merges in core first: spi imports core, not the other way round.
+   `omnibase_core` also merges in core first.
 2. **Say so in the pull request.** When a pull request needs an upstream release, name the
    upstream change and the release in its description so a reviewer can check the order.
 
