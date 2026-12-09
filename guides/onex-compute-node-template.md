@@ -15,53 +15,9 @@ refs: []
 
 ## Overview
 
-A COMPUTE node is a pure transformation: it takes a typed request and returns a typed result, with no I/O and no side effects. The same input always produces the same output, which makes a compute node the easiest kind to test and to replay.
+A COMPUTE node is a pure transformation: it takes a typed request and returns a typed result, with no I/O and no side effects. The same input always produces the same output, which makes a compute node easy to test and to replay.
 
-This template follows a real node, `node_adr_draft_generation_compute` in the public `omnimarket` repository (`src/omnimarket/nodes/node_adr_draft_generation_compute/`). It turns an extracted architecture decision into a Markdown decision-record draft, deterministically and without calling a model. The excerpts below are copied from it; replace its names with your own.
-
-## When to use a compute node
-
-Use one when the work is a function of its input alone: validation against rules, format conversion, parsing, rendering, scoring, an algorithm. If the work needs to read or write anything outside the process (a database, a file, the network), it is an EFFECT; if it needs to remember state between messages, it is a REDUCER.
-
-## What a compute node may return
-
-`ModelHandlerOutput` (`src/omnibase_core/models/dispatch/model_handler_output.py`), the return type for handlers in the dispatch engine, checks its fields against the node kind. For a compute node:
-
-| Output field | Allowed? |
-|---|---|
-| `result` | Required |
-| `events` | No |
-| `intents` | No |
-| `projections` | No |
-
-A compute result must be "JSON-ledger-safe": JSON primitives, lists, string-keyed dicts, or a Pydantic model. A compute output with no result raises `ModelOnexError` unless it was built with `ModelHandlerOutput.for_void_compute`. `ModelHandlerOutput.for_compute(...)` has no `events`, `intents` or `projections` parameter, so passing one is a `TypeError`.
-
-In the canonical handler shape the handler simply returns its result model; the node in this template does exactly that and never builds a `ModelHandlerOutput` itself.
-
-## Start from the scaffold
-
-`omnibase_core`'s command line creates the files for a new node inside a project:
-
-```bash
-onex new node adr-draft --type compute
-```
-
-It writes, under `src/<package>/nodes/adr_draft/`:
-
-```text
-__init__.py
-contract.yaml
-node_adr_draft_compute.py
-handlers/__init__.py
-handlers/handler_adr_draft.py
-models/__init__.py
-models/model_adr_draft_input.py
-models/model_adr_draft_output.py
-```
-
-The generated handler is `handle(self, request: ModelAdrDraftInput) -> ModelAdrDraftOutput` and returns an empty output model, so the new node runs end to end before you edit it. The generated `node_adr_draft_compute.py` holds a class with one `compute` method that raises `NotImplementedError`; business logic goes in the handler. [Build Your First Node](omnibase-core-first-node.md) walks through this path, including `onex init` and `onex validate`.
-
-The finished `omnimarket` node looks like this:
+This template follows a real node, `node_adr_draft_generation_compute` in the public `omnimarket` repository (`src/omnimarket/nodes/node_adr_draft_generation_compute/`). It turns an extracted architecture decision into a Markdown decision-record draft, deterministically and without calling a model. The excerpts below are copied from it; replace its names with your own. The node's directory holds:
 
 ```text
 node_adr_draft_generation_compute/
@@ -78,9 +34,22 @@ node_adr_draft_generation_compute/
   tests/test_handler_adr_generation.py
 ```
 
-## 1. The contract (`contract.yaml`)
+## What a compute node may return
 
-The contract declares the node's identity, how the runtime finds its handler, its purity, and its topics. Versions are structured, not strings.
+For a compute node, `ModelHandlerOutput` (`src/omnibase_core/models/dispatch/model_handler_output.py`) allows:
+
+| Output field | Allowed? |
+|---|---|
+| `result` | Required |
+| `events` | No |
+| `intents` | No |
+| `projections` | No |
+
+A compute result must be "JSON-ledger-safe": JSON primitives, lists, string-keyed dicts, or a Pydantic model. `ModelHandlerOutput.for_compute(...)` has no `events`, `intents` or `projections` parameter, so passing one is a `TypeError`.
+
+In the canonical handler shape the handler simply returns its result model; the node in this template does exactly that and never builds a `ModelHandlerOutput` itself.
+
+## 1. The contract (`contract.yaml`)
 
 ```yaml
 name: node_adr_draft_generation_compute
@@ -121,13 +90,11 @@ event_bus:
     - onex.evt.omnimarket.adr-draft-generation-completed.v1
 ```
 
-The real file also has `inputs` and `outputs` sections describing the fields, `metadata.transport_type: kafka`, and `externally_consumed_topics`, which lists the completion topic as one that leaves the node graph here.
-
 When you adapt it:
 
-- `handler.input_model` is the dotted path to the request class; the scaffold also writes top-level `input_model` and `output_model` as dotted paths.
-- `handler_routing` with `routing_strategy: operation_match` maps an operation name to the handler class. The scaffold instead writes a single `handler_routing.default_handler: "<module>:<Class>"`.
-- Keep `purity: pure` and `idempotent: true`. The scaffold writes the same values for a compute node and writes `node_type: COMPUTE_GENERIC`, the `EnumNodeType` member, with the readable name in `descriptor.node_archetype`.
+- `handler.input_model` is the dotted path to the request class.
+- `handler_routing` with `routing_strategy: operation_match` maps an operation name to the handler class.
+- Keep `purity: pure` and `idempotent: true`.
 
 ## 2. The models (`models/`)
 
@@ -196,7 +163,7 @@ class HandlerADRGeneration:
         )
 ```
 
-Note how the handler stays deterministic: the date comes from the request (an explicit `adr_date`, or the extraction's own timestamp), never from `datetime.now()`. The handler does not import or return an event envelope; the typed request arrives from the runtime adapter.
+Note how the handler stays deterministic: the date comes from the request (an explicit `adr_date`, or the extraction's own timestamp), never from `datetime.now()`.
 
 ## 4. Tests
 
@@ -235,18 +202,9 @@ class TestHandlerADRGenerationDeterminism:
         assert result_a.markdown == result_b.markdown
 ```
 
-## Checklist
+## Next step
 
-- [ ] The handler reads only its request: no files, network, database, environment or clock.
-- [ ] Request and result models use `frozen=True, extra="forbid"`.
-- [ ] `handle(self, request: ModelX) -> ModelY` is the only entry point, and it returns the result model.
-- [ ] The contract says `node_archetype: compute`, `purity: pure`, `idempotent: true`, and names a `terminal_event`.
-- [ ] Tests call `handle()` directly and check determinism.
-
-## Current limits
-
-- None of the five execution shapes targets a compute node, yet this node's contract, like the scaffolded one, subscribes to a command topic. Treat the contract as the description of how a compute node is wired; see [ONEX Canonical Execution Shapes](../architecture/onex-canonical-execution-shapes.md).
-- Contracts bind handlers in two ways: `handler_routing.handlers` with `operation_match`, as here, and a single `handler_routing.default_handler`, as the scaffold writes. Both forms are in use.
+To create a node's files with the scaffold instead of by hand, see [Build Your First Node](omnibase-core-first-node.md), which walks through the scaffold, `onex init` and `onex validate` for a compute node.
 
 ## Related documentation
 

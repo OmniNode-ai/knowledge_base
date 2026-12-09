@@ -16,47 +16,9 @@ summary: "A template for the unified REDUCER node pattern, where FSM-driven stat
 
 ## Overview
 
-A REDUCER node holds state. It receives an event, folds it into the current state with a pure function, and hands back the new state. It performs no I/O and asks for no side effects; when something must happen as a result, an orchestrator publishes it. The background is in [Pure FSM Reducer Pattern](../architecture/onex-pure-fsm-reducer-pattern.md); this page is the practical template.
+A REDUCER node holds state. It receives an event, folds it into the current state with a pure function, and hands back the new state. The background is in [Pure FSM Reducer Pattern](../architecture/onex-pure-fsm-reducer-pattern.md); this page is the practical template.
 
-The template follows a real node, `node_redeploy_fsm_reducer` in the public `omnimarket` repository (`src/omnimarket/nodes/node_redeploy_fsm_reducer/`). It folds "a deploy phase finished" events into a redeploy state and trips a circuit breaker after repeated failures. The excerpts below are copied from it; replace its names with your own.
-
-## What a reducer may return
-
-`ModelHandlerOutput` (`src/omnibase_core/models/dispatch/model_handler_output.py`), the return type for handlers in the dispatch engine, checks its fields against the node kind. For a reducer:
-
-| Output field | Allowed? |
-|---|---|
-| `projections` | Yes: the new state, as a tuple |
-| `events` | No |
-| `intents` | No |
-| `result` | No |
-
-Building a reducer output with events, intents or a result raises `ModelOnexError` with error code `CONTRACT_VIOLATION`. `ModelHandlerOutput.for_reducer(...)` only accepts `projections`, so using the builder avoids the mistake.
-
-## Start from the scaffold
-
-`omnibase_core`'s command line creates the files for a new node inside a project:
-
-```bash
-onex new node redeploy-tracker --type reducer
-```
-
-It writes, under `src/<package>/nodes/redeploy_tracker/`:
-
-```text
-__init__.py
-contract.yaml
-node_redeploy_tracker_reducer.py
-handlers/__init__.py
-handlers/handler_redeploy_tracker.py
-models/__init__.py
-models/model_redeploy_tracker_input.py
-models/model_redeploy_tracker_output.py
-```
-
-The generated handler has the canonical shape, `handle(self, request: ModelRedeployTrackerInput) -> ModelRedeployTrackerOutput`, and returns an empty output model. The generated `node_redeploy_tracker_reducer.py` holds a class with one `reduce_state` method that raises `NotImplementedError`; business logic goes in the handler, not there. [Build Your First Node](omnibase-core-first-node.md) walks through the scaffold, `onex init` and `onex validate` for a compute node; the steps are the same for a reducer.
-
-The finished `omnimarket` node has a flatter layout with no node class at all:
+The template follows a real node, `node_redeploy_fsm_reducer` in the public `omnimarket` repository (`src/omnimarket/nodes/node_redeploy_fsm_reducer/`). It folds "a deploy phase finished" events into a redeploy state and trips a circuit breaker after repeated failures. The excerpts below are copied from it; replace its names with your own. The node's directory holds:
 
 ```text
 node_redeploy_fsm_reducer/
@@ -69,9 +31,20 @@ node_redeploy_fsm_reducer/
   models/model_redeploy_advance_command.py
 ```
 
-## 1. The contract (`contract.yaml`)
+## What a reducer may return
 
-The contract declares the node's identity, how the runtime finds its handler, the topics it uses, and (optionally) its state machine in machine-readable form. Versions are structured, not strings.
+For a reducer, `ModelHandlerOutput` (`src/omnibase_core/models/dispatch/model_handler_output.py`) allows:
+
+| Output field | Allowed? |
+|---|---|
+| `projections` | Yes: the new state, as a tuple |
+| `events` | No |
+| `intents` | No |
+| `result` | No |
+
+Building a reducer output with events, intents or a result raises `ModelOnexError` with error code `CONTRACT_VIOLATION`. `ModelHandlerOutput.for_reducer(...)` only accepts `projections`, so using the builder avoids the mistake.
+
+## 1. The contract (`contract.yaml`)
 
 ```yaml
 name: node_redeploy_fsm_reducer
@@ -107,59 +80,11 @@ event_bus:
     - onex.evt.omnimarket.redeploy-fsm-state-updated.v1
 ```
 
-Points to keep when you adapt it:
-
-- Subscribe to an **event** topic (an `evt` segment). A reducer folds facts; there is no execution shape that sends a command to a reducer (see [ONEX Canonical Execution Shapes](../architecture/onex-canonical-execution-shapes.md)).
-- `descriptor.purity: pure` and `idempotent: true` describe a reducer correctly; the scaffold writes the same values.
-- The scaffold writes `node_type: REDUCER_GENERIC`, the `EnumNodeType` member, with the readable archetype in `descriptor.node_archetype`; this contract writes `node_type: reducer`.
-
-### The optional `state_machine` block
-
-The contract may also describe the reducer's states and transitions. The field is `state_machine` (the older name `state_transitions` is accepted as an alias) and its value is validated as a `ModelFSMSubcontract`. The `omnimarket` node's block starts like this (two of its eight states and two of its transitions shown):
-
-```yaml
-state_machine:
-  version: {major: 1, minor: 0, patch: 0}
-  state_machine_name: redeploy_fsm_reducer
-  state_machine_version: {major: 1, minor: 0, patch: 0}
-  description: "redeploy_fsm_reducer"
-  initial_state: idle
-  terminal_states: [done, failed]
-  error_states: [failed]
-  persistence_enabled: true
-  states:
-    - version: {major: 1, minor: 0, patch: 0}
-      state_name: idle
-      state_type: operational
-      description: "Awaiting a redeploy phase advance."
-      required_data: []
-    - version: {major: 1, minor: 0, patch: 0}
-      state_name: failed
-      state_type: terminal
-      description: "Circuit breaker tripped after consecutive phase failures."
-      is_terminal: true
-      is_recoverable: false
-      required_data: []
-  transitions:
-    - version: {major: 1, minor: 0, patch: 0}
-      transition_name: idle_to_sync_clones_on_phase_success
-      from_state: idle
-      to_state: sync_clones
-      trigger: phase_success
-    - version: {major: 1, minor: 0, patch: 0}
-      transition_name: idle_to_failed_on_circuit_breaker
-      from_state: idle
-      to_state: failed
-      trigger: circuit_breaker
-```
-
-Every state needs `version`, `state_name`, `state_type` and `description`; every transition needs `version`, `transition_name`, `from_state`, `to_state` and `trigger`. `entry_actions` and `exit_actions`, when used, are lists of action names. Check the block by awaiting `validate_fsm_contract` from `omnibase_core.utils.util_fsm_executor` (an async function), which returns a list of problems such as unreachable states and transitions to undeclared states; it returns an empty list for this node's block.
-
-In this node the block documents the transitions; the handler below implements them. A reducer whose behaviour lives entirely in this block, with no handler code, uses the `NodeReducer` base class instead, described in the pattern page.
+When you adapt it, subscribe to an **event** topic (an `evt` segment): a reducer folds facts, and there is no execution shape that sends a command to a reducer (see [ONEX Canonical Execution Shapes](../architecture/onex-canonical-execution-shapes.md)).
 
 ## 2. The request model (`models/`)
 
-The request carries everything the fold needs, including the prior state, so the handler keeps nothing between calls. Models are frozen and reject unknown fields.
+The request carries everything the fold needs, including the prior state, so the handler keeps nothing between calls. The model is frozen and rejects unknown fields.
 
 ```python
 from pydantic import BaseModel, ConfigDict, Field
@@ -241,22 +166,13 @@ assert output.intents == ()
 assert output.result is None
 ```
 
-Test the pure function the same way, with no handler: walk the success path to the end state, and check that the circuit breaker trips after the configured number of failures.
+## Next step
 
-## Checklist
-
-- [ ] The contract subscribes to an event topic and names a `terminal_event`.
-- [ ] `descriptor` says `node_archetype: reducer`, `purity: pure`, `idempotent: true`.
-- [ ] The request model carries the prior state; models use `frozen=True, extra="forbid"`.
-- [ ] The transition is a pure function that returns a new state and never mutates the old one.
-- [ ] The handler returns `ModelHandlerOutput.for_reducer(..., projections=(...))` and nothing else.
-- [ ] No database, network, file or bus calls anywhere in the handler or the transition.
-- [ ] If there is a `state_machine` block, awaiting `validate_fsm_contract` returns an empty list.
+To create a node's files with the scaffold instead of by hand, see [Build Your First Node](omnibase-core-first-node.md), which walks through the scaffold, `onex init` and `onex validate` for a compute node.
 
 ## Current limits
 
 - Two return styles are in use. The scaffold's reducer handler returns its own output model; the `omnimarket` node above returns `ModelHandlerOutput.for_reducer`. Both run, and the output checks above apply to the second.
-- Contracts in the public repositories write `input_model` in two forms: the scaffold writes a dotted path string, and some `omnimarket` contracts, including this one, write a `{name, module}` map.
 
 ## Related documentation
 
