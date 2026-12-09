@@ -63,8 +63,7 @@ The orchestrator routes each message to a handler declared in its `contract.yaml
 introspection event goes to `HandlerNodeIntrospected`, wrapped in a `ModelInjectedRequest`
 that carries the event, the runtime's clock reading (`now`) and the correlation id. The
 handler reads the node's row from the `registration_projections` table and calls
-`RegistrationReducerService.decide_introspection()`. Handlers do the I/O; the service makes
-the decision and does no I/O itself.
+`RegistrationReducerService.decide_introspection()`.
 
 For a node with no row, or one in `LIVENESS_EXPIRED`, `REJECTED`, `ACK_TIMED_OUT` or
 `AWAITING_ACK`, the decision is to register: the new state is `ACTIVE`, with two events

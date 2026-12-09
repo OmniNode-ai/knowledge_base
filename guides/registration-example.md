@@ -12,7 +12,7 @@ refs: []
 
 Node registration in `omnibase_infra` is a small, real workflow that uses most of the ONEX
 building blocks: a node that publishes events, a contract-driven orchestrator, handlers that
-do I/O, a pure decision function, intents that describe database writes, and a runtime that
+do I/O, a decision function, intents that describe database writes, and a runtime that
 carries them out. This guide follows one node through it, in the order the messages flow,
 and points at the code to read at each step. A shorter reference description is
 [the registration workflow page](../architecture/registration-workflow.md).
@@ -61,9 +61,6 @@ await self.start_introspection_tasks(
 )
 ```
 
-The config's default topics are `onex.evt.platform.node-introspection.v1` for the
-announcement, `onex.evt.platform.node-heartbeat.v1` for heartbeats, and
-`onex.cmd.platform.request-introspection.v1` for the requests the registry listener answers.
 The default heartbeat interval, 30 seconds, comes from
 `models/runtime_timeouts/runtime_timeouts.yaml`.
 
@@ -107,11 +104,11 @@ The handler reads the node's row from the `registration_projections` table throu
 id and `request.now`. The decision takes the time from the request and never reads the
 system clock.
 
-## Step 4: a pure function decides
+## Step 4: a function decides
 
-Read `nodes/node_registration_orchestrator/services/registration_reducer_service.py`. It
-performs no I/O. For a node with no row, or one in `LIVENESS_EXPIRED`, `REJECTED`,
-`ACK_TIMED_OUT` or `AWAITING_ACK`, `decide_introspection()` returns a decision with:
+Read `nodes/node_registration_orchestrator/services/registration_reducer_service.py`. For a
+node with no row, or one in `LIVENESS_EXPIRED`, `REJECTED`, `ACK_TIMED_OUT` or
+`AWAITING_ACK`, `decide_introspection()` returns a decision with:
 
 - `new_state=EnumRegistrationState.ACTIVE`;
 - `events=(ModelNodeRegistrationInitiated, ModelNodeBecameActive)`;

@@ -9,9 +9,8 @@ refs: []
 
 # Service Ownership & Boundaries
 
-This page describes where `omniclaude` stops and other services begin at runtime: which
-services it reaches and how it reaches them. What belongs in the omniclaude repository as
-code is covered separately by the [omniclaude repo charter](omniclaude-repo-charter.md).
+What belongs in the omniclaude repository as code is covered separately by the
+[omniclaude repo charter](omniclaude-repo-charter.md).
 
 ## What omniclaude is
 
@@ -22,8 +21,6 @@ Business logic belongs in omnimarket nodes, not in omniclaude; see the charter.
 ## How it reaches other services
 
 ### omniintelligence
-
-omniclaude uses omniintelligence in these ways:
 
 1. **Code analysis**, request and reply over the bus: the request goes on
    `onex.cmd.omniintelligence.code-analysis.v1`, the result comes back on
