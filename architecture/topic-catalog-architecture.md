@@ -11,11 +11,8 @@ refs: []
 
 ## What the topic catalog is
 
-A client sends a query on the bus and gets a snapshot back.
-
 The catalog does not create topics or decide where messages go. Topics are created from node
-contracts at runtime start (see [Event streaming topics](event-streaming-topics.md)); the catalog
-reports what has been declared.
+contracts at runtime start (see [Event streaming topics](event-streaming-topics.md)).
 
 ## How it works
 
@@ -37,14 +34,12 @@ The protocol is in
 
 ## Current limits
 
-- In `omnibase_infra`, the catalog reports declarations, not live traffic.
 - In `omnibase_infra`, the PostgreSQL service only knows about nodes that have registered; the
   contract service only knows about contracts in the directory it scans, and it builds its catalog
   once, on the first call, and keeps it for the life of the instance.
 - In `omnibase_infra`, there is no change notification today: the topic
   `onex.evt.platform.topic-catalog-changed.v1` is declared in the orchestrator's contract, but no
-  code outside the model package constructs its event, so a client that needs a fresh view sends
-  a new query.
+  code outside the model package constructs its event.
 
 ## Related
 

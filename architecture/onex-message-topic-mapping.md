@@ -48,9 +48,7 @@ category and target node kind. The four node kinds are described in
 
 ## Where it lives
 
-The enums are in `omnibase_core`, in `omnibase_core.enums.enum_execution_shape`. The code that
-applies them is in `omnibase_infra`, in `omnibase_infra.runtime.message_dispatch_engine` and
-`omnibase_infra.runtime.auto_wiring.handler_wiring`.
+The enums are in `omnibase_core`, in `omnibase_core.enums.enum_execution_shape`.
 
 ## Current limits
 

@@ -73,11 +73,6 @@ orchestrator's is the example above) and the generated enums in
 
 ## Current limits
 
-- In `omnibase_infra`, `TopicProvisioner.confirm_topics_ready` polls broker metadata until the
-  named topics have the expected partitions, leaders and replication, and gives a reason for each
-  topic that is not ready.
-- In `omnibase_infra`, partition or replication differences on topics that already exist are
-  reported as drift and never changed.
 - In `omnibase_infra`, `ALL_PROVISIONED_TOPIC_SPECS` in
   `omnibase_infra.topics.platform_topic_suffixes` is marked transitional and the provisioner does
   not read it; per-topic settings for topics owned by other repositories are still partly held

@@ -56,9 +56,9 @@ directly: runtime and adapter authors, and anyone writing a test or a tool again
    `event_bus/models/config/model_kafka_event_bus_config.py`.
 
 3. **Publish.** `await bus.publish(topic, key, value, headers=None)` returns a
-   `ModelPublishReceipt` holding the partition and offset the broker assigned. The key decides the
-   partition. When `headers` is omitted, the bus builds a `ModelEventHeaders` itself. `publish`
-   raises `InfraUnavailableError` if `start()` has not been called. The rules are in
+   `ModelPublishReceipt` holding the partition and offset the broker assigned. When `headers` is
+   omitted, the bus builds a `ModelEventHeaders` itself. `publish` raises `InfraUnavailableError`
+   if `start()` has not been called. The rules are in
    [Topic naming standard](../reference/onex-topic-taxonomy.md).
 
 4. **Subscribe.** The consumer group comes from an explicit `group_id`, or from a
@@ -106,8 +106,7 @@ Repository `omnibase_infra`: `omnibase_infra.event_bus.event_bus_kafka` and
   infrastructure for a multi-process deployment
   ([ADR](../reference/omnibase-infra-adr-kafka-required-infrastructure.md)).
 - In `omnibase_infra`, a publish receipt says the broker accepted the record and is not by itself
-  a claim that the record is durable; a caller that needs that claim passes the receipt to a
-  confirmation strategy in `omnibase_infra.event_bus.confirmation`, which reads the record back.
+  a claim that the record is durable.
 - In `omnibase_infra`, `EventBusKafka` is not in the exports of `omnibase_infra.event_bus`; import
   it from its module as above.
 
