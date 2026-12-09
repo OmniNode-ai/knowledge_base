@@ -1,6 +1,6 @@
 ---
 type: reference
-status: current
+status: stale
 date: "2026-09-02"
 title: "ONEX Service Wrappers - Pre-Composed Production-Ready Node Classes"
 topics:
@@ -13,6 +13,8 @@ refs: []
 <!-- Migrated from omnibase_core:docs/reference/SERVICE_WRAPPERS.md on 2026-09-02 -->
 
 # ONEX Service Wrappers - Pre-Composed Production-Ready Node Classes
+
+> **Stale: this page describes the `omnibase_core` service wrapper classes as they were, and is kept for reference.** The wrappers moved out of `omnibase_core.models.services` and its code samples, mixin list and entry-point signatures no longer match; the current classes are `omnibase_core.nodes.node_service_effect` and its compute, orchestrator and reducer siblings in the `omnibase_core` repository.
 
 ## Overview
 

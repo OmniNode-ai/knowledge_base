@@ -225,7 +225,7 @@ Knowledge base artifacts grouped by type.
 - **[Authoring an ONEX Skill](../guides/authoring-an-onex-skill.md)** — current
 - **[omnibase_spi Developer Guide](../guides/omnibase-spi-developer-guide.md)** — current
 - **[omnibase_spi Documentation Templates](../guides/omnibase-spi-documentation-templates.md)** — current
-- **[omnibase_spi Implementation Examples](../guides/omnibase-spi-implementation-examples.md)** — current
+- **[omnibase_spi Implementation Examples](../guides/omnibase-spi-implementation-examples.md)** — stale
 - **[omnibase_spi Integration Testing](../guides/omnibase-spi-integration-testing.md)** — current
 - **[omnibase_spi Memory Protocols Guide](../guides/omnibase-spi-memory-protocols-guide.md)** — current
 - **[omnibase_spi Protocol Composition Patterns](../guides/omnibase-spi-protocol-composition-patterns.md)** — current
@@ -243,18 +243,18 @@ Knowledge base artifacts grouped by type.
 - **[Parallel Testing Architecture and Resource Management](../guides/omnibase-core-parallel-testing.md)** — current
 - **[ONEX Performance Testing Suite](../guides/omnibase-core-performance-benchmarks.md)** — current
 - **[Performance Testing Guide](../guides/omnibase-core-performance-testing.md)** — current. Covers performance testing in omnibase_core, which measures timing, memory usage, and scalability to catch regressions and quantify feature overhead. Explains when to add tests, statistical significance, benchmark stability, regression detection, and CI integration. For engineers maintaining performance as the codebase evolves.
-- **[Quick Start Guide](../guides/omnibase-core-quick-start.md)** — current
+- **[Quick Start Guide](../guides/omnibase-core-quick-start.md)** — stale
 - **[Code Coverage Testing](../guides/omnibase-core-test-coverage.md)** — current
-- **[Testing Guide - omnibase_core](../guides/omnibase-core-testing.md)** — current
+- **[Testing Guide - omnibase_core](../guides/omnibase-core-testing.md)** — stale
 - **[pytest-testmon Usage Guide](../guides/omnibase-core-testmon-usage.md)** — current
 - **[Chaos Tests](../guides/omnibase-infra-chaos-tests.md)** — current
 - **[CI Test Strategy](../guides/omnibase-infra-ci-test-strategy.md)** — current
-- **[Circuit Breaker Implementation Guide](../guides/omnibase-infra-circuit-breaker-implementation.md)** — current
+- **[Circuit Breaker Implementation Guide](../guides/omnibase-infra-circuit-breaker-implementation.md)** — stale
 - **[Consul Integration Patterns](../guides/omnibase-infra-consul-integration.md)** — current
 - **[Contributor Local Setup](../guides/omnibase-infra-contributor-local-setup.md)** — current
 - **[Effect Boundary Testing](../guides/omnibase-infra-effect-boundary-testing.md)** — current
-- **[Handler Integration Tests](../guides/omnibase-infra-handler-integration-tests.md)** — current
-- **[Integration Testing](../guides/omnibase-infra-integration-testing.md)** — current
+- **[Handler Integration Tests](../guides/omnibase-infra-handler-integration-tests.md)** — stale
+- **[Integration Testing](../guides/omnibase-infra-integration-testing.md)** — stale
 - **[Migration Upgrade Guide: 003a to 004](../guides/omnibase-infra-migration-upgrade-003a-to-004.md)** — current
 - **[PluginCompute Unit Tests](../guides/omnibase-infra-plugin-compute-unit-tests.md)** — current
 - **[Pydantic Best Practices](../guides/omnibase-infra-pydantic-best-practices.md)** — current
@@ -326,14 +326,14 @@ Knowledge base artifacts grouped by type.
 - **[Cross-Repo Merge Dependency Graph](../reference/merge-dependency-graph.md)** — current
 - **[Claude Code PostToolUse updatedToolOutput Shape](../reference/claude-code-posttooluse-output-shape.md)** — current
 - **[Event Envelope Canonical Field Names](../reference/event-envelope-field-names.md)** — current
-- **[Test Discipline](../reference/omniclaude-test-discipline.md)** — current
+- **[Test Discipline](../reference/omniclaude-test-discipline.md)** — stale
 - **[Verification Doctrine](../reference/omniclaude-verification-doctrine.md)** — current
 - **[AGENT.md Template](../reference/agent-md-template.md)** — current
 - **[CI Documentation Validation Setup](../reference/ci-validation-setup.md)** — current
 - **[DB Boundary Policy](../reference/db-boundary-policy.md)** — current
 - **[Dual-Binding Test Cases — the Harness Convention](../reference/dual-binding-cases.md)** — current
-- **[CI/CD Standards](../reference/omniclaude-ci-cd-standards.md)** — current
-- **[OmniIntelligence Event Surface](../reference/omniintelligence-event-surface.md)** — current
+- **[CI/CD Standards](../reference/omniclaude-ci-cd-standards.md)** — stale
+- **[OmniIntelligence Event Surface](../reference/omniintelligence-event-surface.md)** — stale
 - **[OmniIntelligence Node Inventory](../reference/omniintelligence-node-inventory.md)** — current
 - **[OmniMemory Data Ownership](../reference/omnimemory-memory-data-ownership.md)** — current
 - **[OmniMemory Runtime Plugin System](../reference/omnimemory-runtime-plugins.md)** — current
@@ -360,17 +360,17 @@ Knowledge base artifacts grouped by type.
 - **[DoD Receipt Locations](../reference/dod-receipt-locations.md)** — current
 - **[ONEX Core Public API Reference](../reference/omnibase-core-api-documentation.md)** — current
 - **[Enums API Reference - omnibase_core](../reference/omnibase-core-api-enums.md)** — current
-- **[Models API Reference - omnibase_core](../reference/omnibase-core-api-models.md)** — current
+- **[Models API Reference - omnibase_core](../reference/omnibase-core-api-models.md)** — stale
 - **[Nodes API Reference - omnibase_core](../reference/omnibase-core-api-nodes.md)** — current
 - **[Utils API Reference - omnibase_core](../reference/omnibase-core-api-utils.md)** — current
 - **[Contract Validator API](../reference/omnibase-core-contract-validator-api.md)** — current
-- **[Contract.yaml Reference](../reference/omnibase-core-contracts.md)** — current
+- **[Contract.yaml Reference](../reference/omnibase-core-contracts.md)** — stale
 - **[Example Contracts](../reference/omnibase-core-example-contracts.md)** — current
 - **[NodeEffect Contract Examples](../reference/omnibase-core-example-effect-contracts.md)** — current
 - **[Manifest Models](../reference/omnibase-core-manifest-models.md)** — current
 - **[Mixin Discovery API](../reference/omnibase-core-mixin-discovery-api.md)** — current
-- **[ONEX Service Wrappers - Pre-Composed Production-Ready Node Classes](../reference/omnibase-core-service-wrappers.md)** — current
-- **[Omnibase Core Validation Tools](../reference/omnibase-core-validation-framework.md)** — current
+- **[ONEX Service Wrappers - Pre-Composed Production-Ready Node Classes](../reference/omnibase-core-service-wrappers.md)** — stale
+- **[Omnibase Core Validation Tools](../reference/omnibase-core-validation-framework.md)** — stale
 - **[Validation Ownership](../reference/omnibase-core-validation-ownership.md)** — current
 - **[ADR: Use of Any Type as Pydantic 2.x JsonType Workaround](../reference/omnibase-infra-adr-any-type-pydantic-workaround.md)** — current
 - **[ADR-010: OmniBase Infra Owns Authoritative Environment Topology](../reference/omnibase-infra-adr-authoritative-environment-topology-owner.md)** — current
@@ -384,7 +384,7 @@ Knowledge base artifacts grouped by type.
 - **[ADR: EnumMessageCategory vs EnumNodeOutputType Distinction](../reference/omnibase-infra-adr-enum-message-category-vs-node-output-type.md)** — current
 - **[ADR: Error Context Factory Pattern with `with_correlation`](../reference/omnibase-infra-adr-error-context-factory-pattern.md)** — current
 - **[ADR-001: Graceful Shutdown with Drain Period](../reference/omnibase-infra-adr-graceful-shutdown-drain-period.md)** — current
-- **[ADR: Handler Contract Schema Evolution Strategy](../reference/omnibase-infra-adr-handler-contract-schema-evolution.md)** — current
+- **[ADR: Handler Contract Schema Evolution Strategy](../reference/omnibase-infra-adr-handler-contract-schema-evolution.md)** — stale
 - **[ADR: Handler Plugin Loader Security Model](../reference/omnibase-infra-adr-handler-plugin-loader-security.md)** — current
 - **[ADR: EnumHandlerType vs EnumHandlerTypeCategory Distinction](../reference/omnibase-infra-adr-handler-type-vs-handler-category.md)** — current
 - **[ADR: Kafka is Required Infrastructure (Rule #8)](../reference/omnibase-infra-adr-kafka-required-infrastructure.md)** — current
@@ -396,17 +396,17 @@ Knowledge base artifacts grouped by type.
 - **[ADR-003: Remove Health Check Methods from Handlers](../reference/omnibase-infra-adr-remove-handler-health-checks.md)** — current
 - **[ADR: Soft Validation for Environment Variable Parsing](../reference/omnibase-infra-adr-soft-validation-env-parsing.md)** — current
 - **[ADR: Two Handler Systems in omnibase_infra](../reference/omnibase-infra-adr-two-handler-systems.md)** — current
-- **[Contract.yaml Reference](../reference/omnibase-infra-contract-yaml-reference.md)** — current
+- **[Contract.yaml Reference](../reference/omnibase-infra-contract-yaml-reference.md)** — stale
 - **[DLQ Quarantine Ownership Semantics](../reference/omnibase-infra-dlq-quarantine-ownership.md)** — current
-- **[LLM Endpoint Service Level Objectives](../reference/omnibase-infra-llm-endpoint-slo.md)** — current
+- **[LLM Endpoint Service Level Objectives](../reference/omnibase-infra-llm-endpoint-slo.md)** — stale
 - **[Migration Versioning Convention](../reference/omnibase-infra-migration-versioning-convention.md)** — current
 - **[Naming Conventions](../reference/omnibase-infra-naming-conventions.md)** — current
 - **[Node Registration Orchestrator](../reference/omnibase-infra-node-registration-orchestrator.md)** — current
 - **[Per-Service Database URL Contract](../reference/omnibase-infra-per-service-database-url-contract.md)** — current
 - **[Terminology Guide](../reference/omnibase-infra-terminology-guide.md)** — current
-- **[ONEX Infrastructure Topic Taxonomy](../reference/omnibase-infra-topic-taxonomy.md)** — current
-- **[Utility Directory Structure](../reference/omnibase-infra-utility-directory-structure.md)** — current
-- **[Validation Performance Notes](../reference/omnibase-infra-validation-performance-notes.md)** — current
+- **[ONEX Infrastructure Topic Taxonomy](../reference/omnibase-infra-topic-taxonomy.md)** — stale
+- **[Utility Directory Structure](../reference/omnibase-infra-utility-directory-structure.md)** — stale
+- **[Validation Performance Notes](../reference/omnibase-infra-validation-performance-notes.md)** — stale
 - **[OmniMarket node_build_loop_orchestrator](../reference/omnimarket-node-build-loop-orchestrator.md)** — current
 - **[OmniMarket node_golden_chain_sweep](../reference/omnimarket-node-golden-chain-sweep.md)** — current
 - **[OmniMarket node_ticket_pipeline](../reference/omnimarket-node-ticket-pipeline.md)** — current
@@ -429,14 +429,14 @@ Knowledge base artifacts grouped by type.
 - **[Judge Compose Profile](../runbooks/judge-compose-profile.md)** — current
 - **[Repowise Freshness Receipt](../runbooks/repowise-freshness-receipt.md)** — current
 - **[Vendored Node Migration Runbook](../runbooks/vendored-node-migrations.md)** — current
-- **[Volume Config Drift Gate + Re-seed Procedure](../runbooks/volume-config-drift-and-reseed.md)** — current
+- **[Volume Config Drift Gate + Re-seed Procedure](../runbooks/volume-config-drift-and-reseed.md)** — stale
 - **[Node-skill package co-install (omnimarket) ](../runbooks/node-skill-package-install.md)** — current
-- **[Market Node Deployment Runbook](../runbooks/market-node-deployment.md)** — current
+- **[Market Node Deployment Runbook](../runbooks/market-node-deployment.md)** — stale
 - **[Application database cutover receipts](../runbooks/application-database-cutover-receipts.md)** — current
 - **[Apply Migrations Runbook](../runbooks/apply-migrations.md)** — current
 - **[Kafka/Redpanda Reconnect Tuning and Broker Recovery](../runbooks/kafka-reconnect-and-broker-recovery.md)** — current
 - **[Starting OmniMemory Services](../runbooks/omnimemory-starting-memory-services.md)** — current
 - **[Agent Actions Consumer - Operational Runbook](../runbooks/omnibase-infra-agent-actions-consumer.md)** — current
 - **[Database Index Monitoring Runbook](../runbooks/omnibase-infra-database-index-monitoring.md)** — current
-- **[Dead Letter Queue (DLQ) Replay Guide](../runbooks/omnibase-infra-dlq-replay.md)** — current
+- **[Dead Letter Queue (DLQ) Replay Guide](../runbooks/omnibase-infra-dlq-replay.md)** — stale
 - **[Event Bus Operations Runbook](../runbooks/omnibase-infra-event-bus-operations.md)** — current

@@ -1,6 +1,6 @@
 ---
 type: reference
-status: current
+status: stale
 date: "2026-09-02"
 title: "Contract.yaml Reference"
 topics: [omnibase-infra, contract, yaml, reference]
@@ -10,6 +10,8 @@ refs: []
 <!-- Migrated from omnibase_infra:docs/reference/contracts.md on 2026-09-02. -->
 
 # Contract.yaml Reference
+
+> **Stale: this page describes the `omnibase_infra` contract format as it was, and is kept for reference.** Its claims about which sections have typed models, the `handler_type_match` routing value and its worked example no longer match the code; current contracts are the `contract.yaml` files under `src/omnibase_infra/nodes/` in the `omnibase_infra` repository, validated by the models in `omnibase_core`.
 
 This reference documents the complete structure of ONEX contract files.
 

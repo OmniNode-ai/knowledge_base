@@ -1,6 +1,6 @@
 ---
 type: reference
-status: current
+status: stale
 date: "2026-09-02"
 title: "ONEX Infrastructure Topic Taxonomy"
 topics: [omnibase-infra, topic, taxonomy]
@@ -10,6 +10,8 @@ refs: []
 <!-- Migrated from omnibase_infra:docs/standards/TOPIC_TAXONOMY.md on 2026-09-02. -->
 
 # ONEX Infrastructure Topic Taxonomy
+
+> **Stale: this page describes the `omnibase_infra` topic list and helpers as they were, and is kept for reference.** The provisioned-topic list it names is no longer the runtime authority, and some of its examples raise errors; the current topic constants and resolver are in `omnibase_infra.topics` in the `omnibase_infra` repository.
 
 Kafka topic naming convention for `omnibase_infra`. Covers the realm-agnostic suffix format, the topic name construction pattern, and all defined topic suffix constants.
 

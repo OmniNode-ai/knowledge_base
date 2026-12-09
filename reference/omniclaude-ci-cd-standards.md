@@ -1,6 +1,6 @@
 ---
 type: reference
-status: current
+status: stale
 date: "2026-08-25"
 title: "CI/CD Standards"
 topics: ["omniclaude", "ci-cd"]
@@ -8,6 +8,8 @@ refs: []
 ---
 
 # CI/CD Standards
+
+> **Stale: this page describes the `omniclaude` CI pipeline as it was, and is kept for reference.** Its triggers, gate membership, required-check model and timeouts have all changed, and the repository now keeps the live list in code; the current pipeline is `.github/workflows/ci.yml` and the required checks are in `.github/required-checks.yaml` in the `omniclaude` repository.
 
 ## Pipeline Overview
 
