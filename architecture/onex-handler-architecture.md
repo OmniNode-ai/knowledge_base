@@ -22,7 +22,7 @@ class HandlerSomething:
         ...
 ```
 
-- **A class, with one entry point named `handle`.** It takes one typed request model and returns one typed response model. Both are Pydantic models named in the contract.
+- **A class, with one entry point named `handle`.** It takes one typed request model and returns one typed response model.
 - **No envelope.** The handler does not receive, read or return the event envelope (`ModelEventEnvelope`).
 - **`async def handle` is allowed** when the handler awaits I/O; the runtimes await a coroutine result.
 

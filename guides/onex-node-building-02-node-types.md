@@ -59,7 +59,7 @@ Tutorial: [EFFECT Node Tutorial](onex-node-building-04-effect-node-tutorial.md).
 
 ## COMPUTE: transform data
 
-Use a compute node for a pure function: validation, scoring, rendering, a calculation. Same input, same output, no I/O. If a compute node seems to need to publish an event, it is an effect node.
+Use a compute node for a pure function: validation, scoring, rendering, a calculation. Same input, same output, no I/O.
 
 From `omnimarket` (`src/omnimarket/nodes/node_adr_draft_generation_compute/handlers/handler_adr_generation.py`):
 
@@ -74,7 +74,7 @@ Its tests call `HandlerADRGeneration().handle(request)` directly. Tutorial: [COM
 
 ## REDUCER: fold events into state
 
-Use a reducer to keep state: take the current state and one event, return the new state. Reducers are pure: they never perform I/O.
+Use a reducer to keep state: take the current state and one event, return the new state.
 
 When the states and transitions form a state machine, declare the machine in the contract under `state_machine` (an FSM subcontract, `ModelFSMSubcontract`, with `states`, `initial_state`, `transitions` and more) rather than in Python. From `omnimarket` (`src/omnimarket/nodes/node_andon_stop_reducer/handlers/handler_andon_stop.py`):
 
@@ -112,7 +112,6 @@ It transforms input into output ────────────────
 
 | Question | EFFECT | COMPUTE | REDUCER | ORCHESTRATOR |
 |---|---|---|---|---|
-| Deterministic? | Not necessarily | Yes | Yes | Not necessarily |
 | Produces projections? | No | No | Yes | No |
 | Scaffold `purity` | `impure` | `pure` | `pure` | `impure` |
 

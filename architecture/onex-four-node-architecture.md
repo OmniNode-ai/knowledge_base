@@ -18,7 +18,7 @@ ONEX builds every capability from three pieces: a **contract**, a **node** and a
 
 ## The three pieces
 
-- **Contract** — a `contract.yaml` file in the node's directory. It names the node, its archetype, its request and response models, the handler class, and the bus topics it subscribes to and publishes on. Behaviour is declared here, not hard-coded.
+- **Contract** — a `contract.yaml` file in the node's directory. Behaviour is declared here, not hard-coded.
 - **Node** — a thin declarative shell around the contract. It holds no business logic.
 - **Handler** — the class that owns the logic. Its one entry point is `handle(self, request: ModelX) -> ModelY`: one typed request model in, one typed response model out. The [handler architecture](onex-handler-architecture.md) page covers it in detail.
 
@@ -29,8 +29,6 @@ ONEX builds every capability from three pieces: a **contract**, a **node** and a
 | **EFFECT** | Touching the outside world: network, storage, message queues, files | Events |
 | **COMPUTE** | Pure, deterministic transformation with no I/O | A typed result |
 | **ORCHESTRATOR** | Coordinating a multi-step workflow | Events and intents |
-
-If a compute node needs to emit events, it is the wrong archetype; make it an effect.
 
 ## How a message moves through a node
 
