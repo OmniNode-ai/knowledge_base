@@ -54,8 +54,9 @@ decision: `quarantine_correlation_id`, `quarantined_at`, `reason`,
 needed for re-entry.
 
 A record that cannot be parsed is quarantined with its raw bytes base64-encoded
-(`quarantine_class: unparseable_dlq_record`) and carries only the source DLQ
-coordinates.
+(`quarantine_class: unparseable_dlq_record`). It carries the source DLQ
+coordinates (topic, partition and offset), the reason it could not be parsed and
+the quarantine time and correlation id, but none of the original record's fields.
 
 ## Ownership
 

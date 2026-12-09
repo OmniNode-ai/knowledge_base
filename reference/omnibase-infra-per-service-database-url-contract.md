@@ -31,8 +31,10 @@ environment variable containing a full PostgreSQL DSN.
 The runtime compose file also defines `OMNINODE_INTERNAL_DB_URL` and
 `ONEX_TENANT_DB_URL`, which connect to the `omnidash_analytics` database as
 application principals rather than per-service roles; they are not rows of the
-table above. The shipped compose files build the six DSNs above with the
-Postgres superuser (`POSTGRES_USER`); the per-service roles are provisioned by
+table above. Some of the shipped compose files build several of the DSNs
+above (for example `OMNIBASE_INFRA_DB_URL`, `OMNIINTELLIGENCE_DB_URL` and
+`OMNIMEMORY_DB_URL`) with the Postgres superuser (`POSTGRES_USER`); the
+per-service roles are provisioned by
 `forward/000_create_multiple_databases.sh` for deployments that supply their own
 DSN.
 
