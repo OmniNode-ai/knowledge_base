@@ -1696,7 +1696,7 @@ The tour, step by step:
 
 ### omniclaude — Claude Code plugin layer for the platform
 
-The Claude Code plugins for the platform: a one-skill customer plugin that sends your tasks to your own models through onex, and the development plugin of hooks, skills, agent definitions and hook payload models. Multi-step logic lives in nodes, not in the plugin.
+The Claude Code plugins for the platform: a one-skill customer plugin that sends your tasks to your own models through onex, and a development plugin of hooks, skills and agent definitions, backed by the omniclaude Python package. A skill holds no orchestration logic; it dispatches to a node.
 
 Tour file: [`docs/tutorials/omniclaude.html`](../docs/tutorials/omniclaude.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
