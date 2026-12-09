@@ -84,7 +84,7 @@ that the error surfaces.
 
 ## What is enforced, and where
 
-The one rule enforced in code is synchronous execution. `RegistryCompute`
+Of the rules above, the only one enforced in code is synchronous execution. `RegistryCompute`
 (`src/omnibase_infra/runtime/registry_compute.py`) checks every plugin at registration in
 `_validate_sync_enforcement`: an `async def execute`, or any other public async method,
 raises `ComputeRegistryError` ("Compute plugins must be synchronous by default") unless the

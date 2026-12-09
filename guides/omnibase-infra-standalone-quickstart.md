@@ -43,8 +43,9 @@ uv run --no-project --python 3.12 --with omnibase-core python -c "import omnibas
 ```
 
 The `omnibase-core` package does not put an `onex` command on your `PATH`; the
-`omninode-onex` package does, and it runs the same command group. With the library alone,
-run that group as `python -m omnibase_core.cli.cli_commands`, as below.
+`omninode-onex` package does, and once you are signed in (`onex login`) it runs the same
+command group. With the library alone, run that group as
+`python -m omnibase_core.cli.cli_commands`, as below.
 
 The `standalone_quickstart` onboarding policy ends here: its only target is the
 `core_installed` capability.
@@ -59,7 +60,7 @@ uv run --no-project --python 3.12 --with omnibase-core \
   python -m omnibase_core.cli.cli_commands new node my_first_node --type compute
 ```
 
-With `omninode-onex` installed these are `onex init my_project` and
+With `omninode-onex` installed and signed in, these are `onex init my_project` and
 `onex new node my_first_node --type compute`. `--type` takes `compute`, `effect`,
 `reducer` or `orchestrator`. `init` writes `pyproject.toml`, `src/my_project/`,
 `tests/` and `contracts/`. `new node` writes the node under

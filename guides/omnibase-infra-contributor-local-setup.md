@@ -142,9 +142,9 @@ defines no `get_bus`. Use the command above until the graph is corrected.
 `scripts/generate_onboarding_docs.py` can render the policies to markdown, and has a
 `--check` mode, but no CI job or pre-commit hook runs it, and the files it wrote are no
 longer in the repository. That is why this page is maintained by hand. The integration test
-`tests/integration/onboarding/test_onboarding_verification_semantics.py` resolves this
-policy with the check executor stubbed out and asserts the `get_bus` command as written, so
-it passes while the command fails.
+`tests/integration/onboarding/test_onboarding_verification_semantics.py` runs the
+`event_bus_connected` target this policy names with the check executor stubbed out and
+asserts the `get_bus` command as written, so it passes while the command fails.
 
 ## Related
 

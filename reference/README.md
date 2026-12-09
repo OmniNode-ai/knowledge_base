@@ -182,12 +182,13 @@ any depth:
 
 - **Front matter.** `ReferenceFrontmatter` in `scripts/validate.py` requires
   `type: reference` and a `status` of `draft`, `current`, `stale` or `deprecated`. Extra
-  fields are refused. This README is exempt from the front matter check only.
+  fields are refused. This README is listed in `SKIP_FILES`, so the front matter, file
+  name, `refs:` and broken-link checks all skip it.
 - **File name.** The `reference` entry in `_NAMING_PATTERNS` takes a lowercase kebab-case
   name with no date: a reference page is revised in place, and its date lives in front
   matter.
-- **Links.** The broken-link check covers section READMEs as well as pages, so every link
-  in this index must resolve.
+- **Links.** The broken-link check covers every page here, but not this README: section
+  READMEs are outside it, so a broken link in this index does not fail the build.
 - **Sanitization.** Every page, and this README, is scanned for internal ticket
   identifiers, internal hosts and addresses, private repository names, and the other
   classes listed in `scripts/sanitization_patterns.py`.

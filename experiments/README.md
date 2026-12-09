@@ -35,7 +35,7 @@ The rule for placing any document is in [docs-taxonomy.md](../docs-taxonomy.md).
 4. As the experiment moves on, change `status` from `proposed` to `active` to
    `completed`, and set `outcome` when it is completed.
 
-The template starts with:
+The template's front matter sets these starting values:
 
 ```yaml
 type: experiment
