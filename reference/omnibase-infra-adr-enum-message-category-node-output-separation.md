@@ -46,8 +46,8 @@ This drift caused:
 
 Understanding the problem requires understanding the ONEX 4-node architecture:
 
-| Handler Type | Allowed Outputs | Cannot Output |
-|--------------|----------------|---------------|
+| Node archetype | Allowed Outputs | Cannot Output |
+|----------------|----------------|---------------|
 | EFFECT | EVENT, COMMAND | PROJECTION |
 | COMPUTE | EVENT, COMMAND, INTENT, PROJECTION | (none) |
 | REDUCER | PROJECTION | EVENT |
@@ -103,15 +103,15 @@ class EnumNodeOutputType(str, Enum):
 The `ModelExecutionShapeRule` now uses `EnumNodeOutputType` exclusively:
 
 ```python
-EXECUTION_SHAPE_RULES: dict[EnumHandlerType, ModelExecutionShapeRule] = {
-    EnumHandlerType.REDUCER: ModelExecutionShapeRule(
-        handler_type=EnumHandlerType.REDUCER,
+EXECUTION_SHAPE_RULES: dict[EnumNodeArchetype, ModelExecutionShapeRule] = {
+    EnumNodeArchetype.REDUCER: ModelExecutionShapeRule(
+        node_archetype=EnumNodeArchetype.REDUCER,
         allowed_return_types=[EnumNodeOutputType.PROJECTION],
         forbidden_return_types=[EnumNodeOutputType.EVENT],
         can_publish_directly=False,
         can_access_system_time=False,
     ),
-    # ... other handler types
+    # ... other node archetypes
 }
 ```
 
@@ -166,11 +166,11 @@ Validator                   Topic Selection
 
 ### 3. Single Package Ownership
 
-Both enums now live in `omnibase_infra`:
-- `EnumMessageCategory` - infrastructure routing concern
-- `EnumNodeOutputType` - infrastructure validation concern
+Both enums are imported from `omnibase_infra.enums`:
+- `EnumMessageCategory` - infrastructure routing concern (defined in `omnibase_core.enums` and re-exported by `omnibase_infra.enums`)
+- `EnumNodeOutputType` - infrastructure validation concern (defined in `omnibase_infra`)
 
-This eliminates the core/infra drift issue and places both enums where they're used.
+Each enum has one definition, so core and infra do not drift.
 
 ### 4. Type System Expressiveness
 
@@ -191,7 +191,7 @@ Each enum can evolve independently:
 
 2. **Type Safety**: The type system catches incorrect usage - you can't accidentally use `PROJECTION` in message routing code.
 
-3. **Eliminated Drift**: Both packages now use consistent enum definitions from a single source.
+3. **Eliminated Drift**: Both packages use consistent enum definitions from a single source (`EnumMessageCategory` is defined in `omnibase_core`).
 
 4. **Better Documentation**: The enum docstrings clearly explain their purpose and constraints.
 

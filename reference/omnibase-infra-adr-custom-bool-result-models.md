@@ -86,10 +86,9 @@ These models return `True` when the operation was successful.
 | `ModelValidationOutcome` | `models/validation/` | `is_valid=True` | General validation passed |
 | `ModelExecutionShapeValidationResult` | `models/validation/` | `passed=True` | Execution shape validation |
 | `ModelCategoryMatchResult` | `models/validation/` | `matched=True` | Category matching succeeded |
-| `ModelRegistrationResult` | `handlers/service_discovery/models/` | `success=True` | Service registration succeeded |
-| `ModelLifecycleResult` | `runtime/models/` | `success=True` | Lifecycle operation succeeded |
-| `ModelValidationResult` | `nodes/architecture_validator/models/` | `passed=True` | Architecture validation passed |
-| `ModelArchitectureValidationResult` | `nodes/architecture_validator/models/` | `passed=True` | Architecture validation passed |
+| `ModelRegistrationResult` | `nodes/node_service_discovery_effect/models/` | `success=True` | Service registration succeeded |
+| `ModelLifecycleResult` | `runtime/models/` (a separate class of the same name exists in `nodes/node_pattern_lifecycle_effect/models/`) | `success=True` | Lifecycle operation succeeded |
+| `ModelArchitectureValidationResult` | `nodes/node_architecture_validator/models/` | `passed=True` | Architecture validation passed |
 
 **Usage Pattern**:
 ```python
@@ -125,7 +124,7 @@ These models return `True` when an internal collection is non-empty.
 | Model | Location | Condition | Use Case |
 |-------|----------|-----------|----------|
 | `ModelReducerExecutionResult` | `nodes/node_registration_orchestrator/models/` | `has_intents=True` (intents tuple non-empty) | Reducer produced intents to execute |
-| `ModelDispatchOutputs` | `models/dispatch/` | `topics` list non-empty | Dispatch has output topics |
+| `ModelDispatchOutputs` | `models/dispatch/` (re-export; the class is defined in `omnibase_core.models.dispatch`) | `topics` list non-empty | Dispatch has output topics |
 
 **Usage Pattern**:
 ```python
@@ -169,6 +168,8 @@ grep -rn "def __bool__" src/omnibase_infra/ | grep -v __pycache__
 # Verify all have Warning section
 grep -A 10 "def __bool__" src/omnibase_infra/**/*.py | grep -B5 "Warning:"
 ```
+
+The grep matches 49 files in `src/omnibase_infra/`, so the tables above are a sample, not the full list.
 
 ### Code Review Checklist
 

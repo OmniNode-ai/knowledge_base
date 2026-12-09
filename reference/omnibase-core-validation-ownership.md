@@ -42,7 +42,6 @@ Core publishes these validator entrypoints in `pyproject.toml`.
 | `onex-validate-topics` | `omnibase_core` | Validate topic constants against canonical ONEX topic format. | `uv run onex-validate-topics . --verbose` |
 | `check-local-paths` | `omnibase_core` | Detect machine-specific absolute paths in text files. | `uv run check-local-paths docs src scripts` |
 | `validate-string-versions` | `omnibase_core` | Detect string version literals that should use version models or constants. | `uv run validate-string-versions src` |
-| `onex` | `omnibase_core` | Core CLI command group. | `uv run onex --help` |
 | `onex-demo-path-topic-gate` | `omnibase_core` | Enforce topic coherence on demo-path contracts; fails on mismatched topics. | `uv run onex-demo-path-topic-gate` |
 
 ## Pre-Commit and CI Gate Validators (no standalone CLI entrypoint)
@@ -54,7 +53,7 @@ on every commit and in every CI run.
 | Validator | Purpose |
 |-----------|---------|
 | `ValidatorUrlAuthority` | URL-authority ratchet gate: rejects new commits that introduce bare or unauthorized base URLs. |
-| `ValidatorReceiptHonesty` | Fails gamed DoD receipts where PASS status is claimed while probe_stdout reads PENDING or a fake verifier is used. |
+| `receipt_honesty_check` node (`omnibase_core.nodes.node_receipt_honesty_check_compute`) | Fails gamed DoD receipts where PASS status is claimed while probe_stdout reads PENDING or a fake verifier is used. |
 | `ValidatorRuntimeProfiles` | Enforces runtime-profile registry rules; rejects unregistered profiles and no-consumer-lane mismatches. |
 | `gitignore_baseline` validator | Baseline gitignore validator: ensures `.gitignore` files match the propagated baseline. |
 | Transport-mock lint validator | Rejects bare `AsyncMock`/`MagicMock` on `EventBus` or transport surfaces in tests. |
@@ -101,9 +100,6 @@ It rejects flat legacy names and `{env}.`-prefixed topic strings. Documentation
 examples should be marked as examples rather than presented as runtime
 constants.
 
-Current repo status is tracked in
-Topic Validation Status.
-
 ## Local Path Validation
 
 Use:
@@ -128,10 +124,6 @@ Core also owns script-level validators under `scripts/` and
 - Transport import checks.
 - Contract schema validation.
 - Naming, typed-reference, import, and Pydantic-pattern validators.
-
-See scripts/README.md and
-scripts/validation/README.md for command
-details.
 
 ## Downstream Consumption
 

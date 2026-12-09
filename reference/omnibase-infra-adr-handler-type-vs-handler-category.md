@@ -19,12 +19,12 @@ refs: []
 ONEX infrastructure handlers expose two distinct type properties that serve different purposes:
 
 1. **handler_type** (via `EnumHandlerType`)
-   - Values: `INFRA_HANDLER`, `DOMAIN_HANDLER`, `ORCHESTRATION_HANDLER`
+   - Values: `INFRA_HANDLER`, `NODE_HANDLER`, `PROJECTION_HANDLER`, `COMPUTE_HANDLER`
    - Purpose: Architectural role classification
 
 2. **handler_category** (via `EnumHandlerTypeCategory`)
-   - Values: `EFFECT`, `COMPUTE`, `REDUCER`, `ORCHESTRATOR`
-   - Purpose: Behavioral classification (node archetype alignment)
+   - Values: `COMPUTE`, `EFFECT`, `NONDETERMINISTIC_COMPUTE`
+   - Purpose: Behavioral classification (node archetypes are a separate enum, `EnumNodeArchetype`)
 
 Previously, handlers returned transport-specific strings for `handler_type` (e.g., "consul", "database", "http", "vault"), which conflated architectural role with protocol identification.
 
@@ -42,20 +42,20 @@ Previously, handlers returned transport-specific strings for `handler_type` (e.g
 
 `EnumHandlerType` classifies handlers by their architectural responsibility:
 
-- **INFRA_HANDLER**: Protocol adapters (HTTP, Kafka, Consul, Vault, Database)
-- **DOMAIN_HANDLER**: Business logic handlers
-- **ORCHESTRATION_HANDLER**: Workflow coordination handlers
+- **INFRA_HANDLER**: Protocol and transport adapters (HTTP, Kafka, Database)
+- **NODE_HANDLER**: Event processing handlers bound to nodes
+- **PROJECTION_HANDLER**: Projection read/write handlers
+- **COMPUTE_HANDLER**: Pure computation handlers
 
 All infrastructure protocol handlers return `EnumHandlerType.INFRA_HANDLER`.
 
 ### Handler Category (Behavioral Classification)
 
-`EnumHandlerTypeCategory` aligns handlers with node archetypes:
+`EnumHandlerTypeCategory` classifies handler behavior; node archetypes (effect, compute, reducer, orchestrator) are `EnumNodeArchetype`:
 
 - **EFFECT**: Side-effecting I/O operations (database writes, HTTP calls, service discovery)
 - **COMPUTE**: Pure transformations (message formatting, validation)
-- **REDUCER**: State aggregation (event sourcing, FSM transitions)
-- **ORCHESTRATOR**: Workflow coordination (saga orchestration, multi-step flows)
+- **NONDETERMINISTIC_COMPUTE**: Pure (no I/O) but not deterministic (UUID generation, current time, random choice)
 
 All infrastructure protocol handlers return `EnumHandlerTypeCategory.EFFECT` because they perform external I/O.
 
@@ -63,7 +63,7 @@ All infrastructure protocol handlers return `EnumHandlerTypeCategory.EFFECT` bec
 
 `EnumInfraTransportType` identifies the specific protocol/transport:
 
-- `HTTP`, `DATABASE`, `KAFKA`, `CONSUL`, `VAULT`, `VALKEY`, etc.
+- `HTTP`, `DATABASE`, `KAFKA`, `VALKEY`, `GRPC`, `QDRANT`, etc.
 
 This replaces the old transport-specific `handler_type` strings.
 
@@ -108,7 +108,7 @@ This replaces the old transport-specific `handler_type` strings.
 ### Handler properties
 
 ```python
-class HttpRestHandler(BaseHandler):
+class HandlerHttpRest(MixinEnvelopeExtraction):
     @property
     def handler_type(self) -> EnumHandlerType:
         """Return architectural role."""
@@ -156,6 +156,4 @@ assert handler.transport_type == EnumInfraTransportType.HTTP  # ✅
 - `src/omnibase_infra/enums/enum_infra_transport_type.py`
 - `src/omnibase_infra/handlers/handler_http.py`
 - `src/omnibase_infra/handlers/handler_db.py`
-- `src/omnibase_infra/handlers/handler_consul.py`
-- `src/omnibase_infra/handlers/handler_vault.py`
 - CLAUDE.md "Handler Architecture" section

@@ -83,6 +83,7 @@ Consumer purposes are defined in `EnumConsumerGroupPurpose`:
 | `REPLAY` | `earliest` | Full topic | Reprocess historical data |
 | `AUDIT` | `earliest` | Full topic | Compliance and audit logging |
 | `BACKFILL` | `earliest` | Bounded | Populate derived state from history |
+| `CONTRACT_REGISTRY` | `latest` | Continuous | Contract lifecycle events (registration, deregistration, heartbeat) |
 
 ### 3. Typed Node Identity
 
@@ -144,7 +145,7 @@ await event_bus.subscribe(
 )
 ```
 
-The event bus internally calls `compute_consumer_group_id()` to derive the group ID.
+The event bus internally calls `compute_consumer_group_id()` to derive the group ID. `subscribe()` also accepts an explicit `group_id`, which wins over the derived value, and returns a `ModelSubscriptionHandle`.
 
 ## Consequences
 

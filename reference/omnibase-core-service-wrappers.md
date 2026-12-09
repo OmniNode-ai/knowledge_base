@@ -46,7 +46,7 @@ Service wrappers reduce this to **one import, one inheritance**.
 #### Usage:
 
 ```
-from omnibase_core.models.services import ModelServiceEffect
+from omnibase_core.nodes.node_service_effect import ModelServiceEffect
 from omnibase_core.models.contracts.model_contract_effect import ModelContractEffect
 
 class NodeDatabaseWriterEffect(ModelServiceEffect):
@@ -142,7 +142,7 @@ Compute nodes often perform expensive operations (ML inference, complex transfor
 #### Usage:
 
 ```
-from omnibase_core.models.services import ModelServiceOrchestrator
+from omnibase_core.nodes.node_service_orchestrator import ModelServiceOrchestrator
 from omnibase_core.models.contracts.model_contract_orchestrator import ModelContractOrchestrator
 
 class NodeWorkflowOrchestrator(ModelServiceOrchestrator):
@@ -196,7 +196,7 @@ class NodeWorkflowOrchestrator(ModelServiceOrchestrator):
 #### Usage:
 
 ```
-from omnibase_core.models.services import ModelServiceReducer
+from omnibase_core.nodes.node_service_reducer import ModelServiceReducer
 from omnibase_core.models.contracts.model_contract_reducer import ModelContractReducer
 
 class NodeMetricsAggregatorReducer(ModelServiceReducer):
@@ -386,7 +386,7 @@ class MyDatabaseWriter(NodeEffectExecutor):
 
 ### New Service Wrappers (Recommended)
 ```
-from omnibase_core.models.services import ModelServiceEffect
+from omnibase_core.nodes.node_service_effect import ModelServiceEffect
 
 class MyDatabaseWriter(ModelServiceEffect):
     # No __init__ needed! Everything is wired automatically.
@@ -410,7 +410,7 @@ class MyDatabaseWriter(ModelServiceEffect):
 ```
 import pytest
 from unittest.mock import AsyncMock, MagicMock
-from omnibase_core.models.services import ModelServiceEffect
+from omnibase_core.nodes.node_service_effect import ModelServiceEffect
 
 class TestMyDatabaseWriter:
     @pytest.fixture
@@ -533,7 +533,7 @@ if self.cache_hit_ratio < 0.5:
 
 ### Import Errors: "Cannot import ModelServiceEffect"
 **Cause:** Missing dependency or incorrect import path.
-**Solution:** Ensure `omnibase_core` is installed via `poetry install` and import from `omnibase_core.models.services`.
+**Solution:** Ensure `omnibase_core` is installed via `uv sync` and import from `omnibase_core.nodes.node_service_effect` (or the matching `node_service_*` module).
 
 ### MRO Errors: "Cannot create consistent method resolution order"
 **Cause:** Conflicting mixin inheritance order.

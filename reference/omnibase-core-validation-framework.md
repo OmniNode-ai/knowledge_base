@@ -30,7 +30,7 @@ Comprehensive validation framework for ONEX compliance across the omni* ecosyste
 Since this is part of `omnibase_core`, install the package:
 
 ```
-poetry install
+uv sync
 ```
 
 ## Quick Start
@@ -223,8 +223,8 @@ Add to your GitHub Actions workflow:
 ```
 - name: ONEX Validation
   run: |
-    poetry install
-    poetry run python -m omnibase_core.validation all --strict
+    uv sync
+    uv run python -m omnibase_core.validation all --strict
 ```
 
 ### Custom Validation Scripts
