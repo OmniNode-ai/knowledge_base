@@ -14,7 +14,7 @@ refs: []
 
 # Protocol Discovery Guide
 
-ONEX components depend on interfaces, not on concrete classes. Those interfaces are Python `typing.Protocol` classes (structural types: any object with the right attributes and methods satisfies them, with no inheritance needed). This guide explains which package a protocol lives in, how to find the one you need, and the signatures of the protocols most developers meet first: the service registry, the event bus, and the small type protocols.
+ONEX components depend on interfaces, not on concrete classes. Those interfaces are Python `typing.Protocol` classes (structural types: any object with the right attributes and methods satisfies them, with no inheritance needed). This guide explains which package a protocol lives in, how to import it, and the signatures of two protocols most developers meet first: the service registry and the event bus.
 
 ## Which package owns which protocols
 
@@ -34,31 +34,9 @@ The core package states this in the docstring of `omnibase_core/protocols/__init
 
 The rule from the architecture page is that a new protocol interface belongs in `omnibase_spi`, unless it references core-resident runtime types. The registered exception is the local-runtime protocol family and the message-handler protocol, which live in `omnibase_core/protocols/runtime/` because core's local runtime consumes them.
 
-Some protocol names exist in both packages (`ProtocolServiceRegistry`, `ProtocolCanonicalSerializer`, `ProtocolConfigurable` and others). They are separate definitions and are not guaranteed to match. The core `ProtocolServiceRegistry`, for example, takes enums where the spi one is typed with `Literal` aliases (see [Literal types and enums](#literal-types-and-enums)). Import the one your layer is allowed to see, and read its signature in that package.
+Some protocol names exist in both packages (`ProtocolServiceRegistry`, `ProtocolCanonicalSerializer`, `ProtocolConfigurable` and others). They are separate definitions and are not guaranteed to match. The core `ProtocolServiceRegistry`, for example, takes enums where the spi one is typed with `Literal` aliases. Import the one your layer is allowed to see, and read its signature in that package.
 
-To count the protocols in each package yourself, run from a clone of each repository:
-
-```bash
-git grep -h -oE '^class Protocol[A-Za-z0-9_]+' -- src/omnibase_core/protocols | sort -u | wc -l
-git grep -h -oE '^class Protocol[A-Za-z0-9_]+' -- src/omnibase_spi/protocols | sort -u | wc -l
-```
-
-The `omnibase_spi` catalogue is several times larger than the core set, and both change often, so count rather than rely on a number written down.
-
-## Finding a protocol
-
-### Search by class name
-
-Protocol classes are named `Protocol<Something>` and defined at module level. In core they sit in `protocol_<something>.py` modules; spi mostly follows the same naming, with some exceptions (for example `nodes/base.py` and `contracts/effect_compiler.py`). A plain search finds them all:
-
-```bash
-git grep -n '^class Protocol' -- src/omnibase_core/protocols
-git grep -n '^class Protocol' -- src/omnibase_spi/protocols
-```
-
-In both packages, every module-level `class Protocol...` under `protocols/` is directly preceded by `@runtime_checkable`, so each one can be used with `isinstance()` (check this with `git grep -h -B1 -E '^class Protocol[A-Za-z0-9_]+'` and count the decorator lines). A runtime check only confirms that the named attributes and methods are present; it does not check their signatures. Static type checking with mypy is what checks the signatures.
-
-### Use the package exports
+## Importing a protocol
 
 `omnibase_core.protocols` re-exports most core protocols from one place, loading each name lazily on first access:
 
@@ -71,67 +49,13 @@ from omnibase_core.protocols import (
 )
 ```
 
-`sorted(omnibase_core.protocols.__all__)` lists what the top level exports. Not everything is re-exported there: the event-bus split protocols (`ProtocolEventBusPublisher`, `ProtocolEventBusSubscriber`, `ProtocolEventBusLifecycle`, `ProtocolNodeIdentity`), `ProtocolMinimalLogger` and the `ticket/` protocols are imported from their subpackage, for example `from omnibase_core.protocols.event_bus import ProtocolEventBusPublisher`.
-
 In `omnibase_spi`, the package-level barrel `omnibase_spi/protocols/__init__.py` is marked deprecated and frozen ("No new symbols should be added. Import directly from submodules instead"). Import from the subpackage or module, for example `from omnibase_spi.protocols.types import LiteralLogLevel`.
-
-### Core subpackages
-
-`src/omnibase_core/protocols/` is split into subpackages by topic (list them with `git ls-tree -d --name-only HEAD src/omnibase_core/protocols/`). The ones used in this guide:
-
-| Subpackage | What its protocols cover |
-|---|---|
-| `base/` | Shared building blocks such as `ContextValue` and `ProtocolSemVer` |
-| `container/` | Dependency injection: `ProtocolServiceRegistry` and its registration, factory, graph and status protocols |
-| `event_bus/` | Event messaging: the full bus, its publisher, subscriber and lifecycle parts, messages, envelopes, headers, node identity, Kafka adapter |
-| `runtime/` | Runtime handler and local-runtime protocols, among them `ProtocolMessageHandler` and `ProtocolHandlerRegistry` |
-| `schema/` | `ProtocolSchemaLoader` and `ProtocolSchemaModel` |
-| `services/` | Service protocols such as `ProtocolSecretService` |
-| `types/` | Small type protocols: configurable, executable, identifiable, nameable, serializable, validatable, and node-shaped protocols |
-| `validation/` | Validators, validation results and errors, compliance rules, reports and violations |
-
-The root of `protocols/` also has single-module protocols, among them `protocol_core.py` and `protocol_logger_like.py` (`ProtocolLoggerLike`).
-
-### Main spi subpackages
-
-`src/omnibase_spi/protocols/` has many subpackages. The ones most developers reach first:
-
-| Subpackage | What its protocols cover |
-|---|---|
-| `types/` | Shared protocol types and the `Literal...` aliases; `protocol_base_types.py` is the canonical source for base literals |
-| `core/` | System-level contracts: serialization, error handling, health monitoring |
-| `container/` | Dependency injection, service registry and artifact container protocols |
-| `event_bus/` | Event-bus clients, producers, consumers, providers, dead-letter handling, envelopes, schema registry |
-| `handlers/` | `ProtocolHandler` and handler sources |
-| `nodes/`, `node/` | Node protocols (`ProtocolNode`, `ProtocolComputeNode` and the other archetypes) and node configuration |
-| `effects/` | Effect execution interfaces |
-| `contracts/` | Contract compilers such as `ProtocolEffectContractCompiler` |
-| `registry/` | Handler and capability registries |
-| `validation/` | Validation utility protocols |
-| `workflow_orchestration/` | Event-driven workflow orchestration |
-| `mcp/`, `llm/`, `memory/` | Model Context Protocol tools, LLM providers, memory management |
 
 For choosing among spi protocols, see the [SPI protocol selection guide](omnibase-spi-protocol-selection-guide.md) and the [SPI developer guide](omnibase-spi-developer-guide.md).
 
 ## Literal types and enums
 
-The `Literal...` aliases (`typing.Literal` unions of allowed strings) are defined in `omnibase_spi`. No core protocol module defines one.
-
-| Alias | Module | Values |
-|---|---|---|
-| `LiteralLogLevel` | `omnibase_spi.protocols.types.protocol_base_types` | `TRACE`, `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`, `FATAL` |
-| `LiteralNodeType` | same | `COMPUTE`, `EFFECT`, `REDUCER`, `ORCHESTRATOR` |
-| `LiteralHealthStatus` | same | `healthy`, `degraded`, `unhealthy`, `critical`, `unknown`, and others |
-| `LiteralOperationStatus` | same | `success`, `failed`, `in_progress`, `cancelled`, `pending` |
-| `LiteralValidationLevel` | same | `BASIC`, `STANDARD`, `COMPREHENSIVE`, `PARANOID` |
-| `LiteralValidationSeverity` | same | `error`, `warning`, `info` |
-| `LiteralServiceLifecycle` | `omnibase_spi.protocols.container.protocol_service_registry` | `singleton`, `transient`, `scoped`, `pooled`, `lazy`, `eager` |
-| `LiteralInjectionScope` | same | `request`, `session`, `thread`, `process`, `global`, `custom` |
-| `LiteralEventPriority` | `omnibase_spi.protocols.types.protocol_event_bus_types` | `low`, `normal`, `high`, `critical` |
-
-A second, different `LiteralServiceLifecycle` (`singleton`, `transient`, `scoped`, `factory`) is defined in `omnibase_spi.protocols.types.protocol_container_types`, so check which module a signature imports it from.
-
-Core protocols use enums from `omnibase_core.enums` instead. The two you meet in the service registry are `EnumServiceLifecycle` (`SINGLETON`, `TRANSIENT`, `SCOPED`, `POOLED`, `LAZY`, `EAGER`) and `EnumInjectionScope` (`REQUEST`, `SESSION`, `THREAD`, `PROCESS`, `GLOBAL`, `CUSTOM`). Both are `str` enums whose values are the lowercase strings in the spi aliases above.
+The `Literal...` aliases (`typing.Literal` unions of allowed strings) are defined in `omnibase_spi`. No core protocol module defines one. Core protocols use enums from `omnibase_core.enums` instead. The two you meet in the service registry are `EnumServiceLifecycle` (`SINGLETON`, `TRANSIENT`, `SCOPED`, `POOLED`, `LAZY`, `EAGER`) and `EnumInjectionScope` (`REQUEST`, `SESSION`, `THREAD`, `PROCESS`, `GLOBAL`, `CUSTOM`). Both are `str` enums.
 
 ## Service registry
 
@@ -163,7 +87,7 @@ async def resolve_service(
 ) -> TInterface: ...
 ```
 
-The protocol also has `register_factory`, `unregister_service`, `resolve_named_service`, `resolve_all_services`, `try_resolve_service` (returns `None` instead of failing), registration lookups, `detect_circular_dependencies`, `get_dependency_graph`, health and status queries, and injection-scope management (`create_injection_scope`, `dispose_injection_scope`). A call with the core enums looks like this, where `impl_cls` is your implementation class:
+A call with the core enums looks like this, where `impl_cls` is your implementation class:
 
 ```python
 from omnibase_core.enums import EnumInjectionScope, EnumServiceLifecycle
@@ -240,48 +164,7 @@ async def listen(subscriber: ProtocolEventBusSubscriber, identity: ProtocolNodeI
     await unsubscribe()
 ```
 
-The `event_bus/` subpackage also defines `ProtocolSyncEventBus`, `ProtocolAsyncEventBus`, `ProtocolEventEnvelope`, `ProtocolEventBusHeaders`, `ProtocolKafkaClient` and others. For how the bus is used across the platform, see [Event bus integration](../architecture/event-bus-integration.md).
-
-## Type protocols
-
-`omnibase_core/protocols/types/` holds small protocols that describe one capability of an object. Several are marker protocols: besides a method, they declare a sentinel attribute typed `Literal[True]`. Because a runtime-checkable `isinstance()` check looks for every declared member, an implementing class must set the marker attribute (for example `__omnibase_configurable_marker__ = True`) as well as provide the method.
-
-| Protocol | Members |
-|---|---|
-| `ProtocolConfigurable` | `__omnibase_configurable_marker__`; `configure(self, **kwargs: ContextValue) -> None` |
-| `ProtocolExecutable` | `__omnibase_executable_marker__`; `async execute(self) -> object` |
-| `ProtocolIdentifiable` | `__omnibase_identifiable_marker__`; property `id -> UUID` |
-| `ProtocolNameable` | `__omnibase_nameable_marker__`; property `name -> str` |
-| `ProtocolMetadataProvider` | `__omnibase_metadata_provider_marker__`; `async get_metadata(self) -> dict[str, str \| int \| bool \| float]` |
-| `ProtocolSupportedMetadataType` | `__omnibase_metadata_type_marker__`; `__str__`, `async validate_for_metadata(self) -> bool` |
-| `ProtocolSerializable` | no marker; `model_dump(self)` returning a dict of JSON-compatible values |
-| `ProtocolValidatable` | no marker; `async get_validation_context(self) -> dict[str, ContextValue]`, `async get_validation_id(self) -> UUID` |
-
-The same subpackage also has node-shaped protocols (`ProtocolCompute`, `ProtocolEffect`, `ProtocolOrchestrator`, `ProtocolWorkflowReducer`, `ProtocolState`, `ProtocolNodeMetadata`, `ProtocolNodeMetadataBlock`, `ProtocolNodeResult`, `ProtocolAction`) and service and schema value protocols.
-
-## Validation and schema protocols
-
-`omnibase_core/protocols/validation/` covers protocol conformance and compliance checking. `ProtocolValidator` has a `strict_mode: bool` attribute and:
-
-```python
-async def validate_implementation(
-    self, implementation: object, protocol: type[object]
-) -> ProtocolValidationResult: ...
-```
-
-Alongside it are `ProtocolValidationResult`, `ProtocolValidationError`, the compliance family (`ProtocolComplianceRule`, `ProtocolComplianceViolation`, `ProtocolComplianceReport`, `ProtocolComplianceValidator`) and `ProtocolQualityValidator`.
-
-`ProtocolSchemaLoader` (`omnibase_core/protocols/schema/protocol_schema_loader.py`) has three async methods: `load_onex_yaml(path: str) -> ProtocolNodeMetadataBlock`, `load_json_schema(path: str) -> ProtocolSchemaModel` and `load_schema_for_node(node: ProtocolNodeMetadataBlock) -> ProtocolSchemaModel`.
-
-## protocol_core.py
-
-`omnibase_core/protocols/protocol_core.py` contains one protocol, `ProtocolCanonicalSerializer`, for deterministic serialization used in hashing and content stamping. Its methods:
-
-- `canonicalize_metadata_block(self, metadata_block: dict[str, object]) -> str`: serializes a metadata block with volatile fields (such as `hash` and `last_modified_at`) replaced by placeholders.
-- `normalize_body(self, body: str) -> str`: strips trailing spaces, normalizes line endings to `\n` and ensures exactly one newline at the end.
-- `canonicalize_for_hash(self, block, body, volatile_fields=("hash", "last_modified_at"), placeholder=None, **kwargs) -> str`: canonicalizes block and body together for hash computation.
-
-`omnibase_spi` has its own `ProtocolCanonicalSerializer` in `protocols/core/protocol_canonical_serializer.py`.
+For how the bus is used across the platform, see [Event bus integration](../architecture/event-bus-integration.md).
 
 ## What you can rely on
 
@@ -292,7 +175,7 @@ Alongside it are `ProtocolValidationResult`, `ProtocolValidationError`, the comp
 
 ## Related pages
 
-- [Repository map and runtime concepts](../architecture/repository-map-and-runtime-concepts.md): the package layering and the core-resident protocol exception
+- [Repository map and runtime concepts](../architecture/repository-map-and-runtime-concepts.md)
 - [omnibase_spi overview](../architecture/omnibase-spi-overview.md)
 - [SPI protocol selection guide](omnibase-spi-protocol-selection-guide.md)
 - [ONEX contract system](../architecture/onex-contract-system.md)

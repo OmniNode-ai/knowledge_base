@@ -85,13 +85,8 @@ A keyword literally named `context` is not special: `ModelOnexError(..., context
 | Member | What it does |
 |---|---|
 | `str(err)` | `"[<code>] <message>"` when an error code is set (the enum's `.value` is used), otherwise just the message. |
-| `get_exit_code()` | CLI exit code. For an `EnumOnexErrorCode` it calls the code's own `get_exit_code()`; for a string code or no code it maps `status` with `get_exit_code_for_status()` (`omnibase_core.errors.error_codes`). |
 | `with_correlation_id(message, correlation_id, error_code=None, status=..., timestamp=None, **context)` | Class method: build an error that continues an existing correlation ID. |
-| `with_new_correlation_id(message, error_code=None, status=..., timestamp=None, **context)` | Class method: returns a tuple `(error, correlation_id)`. |
 | `from_exception(exception, error_code=None, status=..., **context)` | Class method: builds an error whose message is `str(exception)`. It does not set `__cause__`; use `raise ... from exc` to keep the chain. |
-| `model_dump()`, `model_dump_json()`, `to_json()` | Serialize the underlying data model (`message`, `error_code`, `status`, `correlation_id`, `timestamp`, and `context` holding the keyword arguments exactly as passed). `to_json()` is an alias of `model_dump_json()`. |
-| `from_dict(data)`, `from_json(json_str)` | Class methods that rebuild an error from serialized data. |
-| `model_json_schema()` | Class method returning the JSON schema of the data model. |
 
 ### Typical use
 
@@ -134,9 +129,7 @@ Two different code formats exist in `omnibase_core`, and they apply to different
 | `CONTRACT_VALIDATION_ERROR` | `ONEX_CORE_097_CONTRACT_VALIDATION_ERROR` |
 | `ADAPTER_BINDING_ERROR` | `ONEX_CORE_271_ADAPTER_BINDING_ERROR` |
 
-`EnumCoreErrorCode.get_exit_code()` looks the code up in `CORE_ERROR_CODE_TO_EXIT_CODE` and falls back to the generic error exit code; `get_description()` returns a short human-readable text. The module also defines the functions `get_exit_code_for_core_error()` and `get_core_error_description()`. `omnibase_core.errors` additionally exports `register_error_codes()`, `get_error_codes_for_component()` and `list_registered_components()` from `omnibase_core.errors.error_codes`, for components that define their own code enums.
-
-### ERROR_CODE_PATTERN: structured codes in metadata models
+### ERROR_CODE_PATTERN: a separate, shorter format
 
 `omnibase_core.constants.constants_error` defines a separate, shorter format, `CATEGORY_NNN`:
 
@@ -147,15 +140,7 @@ ERROR_CODE_PATTERN: re.Pattern[str] = re.compile(ERROR_CODE_PATTERN_STRING)
 
 Both names are re-exported from `omnibase_core.constants`. Valid examples from the module: `AUTH_001`, `VALIDATION_123`, `NETWORK_TIMEOUT_001`, `SYSTEM_01`; invalid: `E001` (lint-style), `auth_001` (lowercase), `AUTH` (no numeric suffix).
 
-Within `omnibase_core`, the pattern is checked in these places:
-
-| Where | What is validated |
-|---|---|
-| `omnibase_core.models.context.model_error_metadata.ModelErrorMetadata` | The optional `error_code` field (the model also carries `error_category`, `correlation_id`, `stack_trace_id`, `retry_count`, `is_retryable`). |
-| `omnibase_core.models.context.model_retry_error_context.ModelErrorContext` | The optional `error_code` field. |
-| `omnibase_core.validation.validators.validator_common` | `validate_error_code(value)` and the annotated type `ErrorCode`, both exported from `omnibase_core.validation.validators`. |
-
-It is not applied to `ModelOnexError.error_code`, and `EnumCoreErrorCode` values do not match it (they end in a name, not digits). Use the enum for exceptions, and `CATEGORY_NNN` strings for the metadata models above. One further model, `omnibase_core.models.event_bus.model_event_bus_output_state`, deliberately uses its own looser pattern `^[A-Z][A-Z0-9_]*$` so that codes like `TIMEOUT` are accepted.
+It is not applied to `ModelOnexError.error_code`, and `EnumCoreErrorCode` values do not match it (they end in a name, not digits).
 
 The full format rules are in [ONEX Error Code Standards](../reference/onex-error-code-standards.md).
 
@@ -192,46 +177,11 @@ Every subclass below takes the same leading arguments (`message`, `error_code`, 
 | `NodeExecutionError` | `errors.exception_node_execution_error` | `node_id`, `execution_phase` | `NODE_EXECUTION_ERROR` |
 | `UnsupportedCapabilityError` | `errors.exception_unsupported_capability_error` | `capability`, `node_type` | `UNSUPPORTED_CAPABILITY_ERROR` |
 
-All of these are exported from `omnibase_core.errors`. `omnibase_core.errors.error_runtime` re-exports `RuntimeHostError` and the first four, and `omnibase_core.errors.error_declarative` re-exports the four declarative-node errors. The usage examples in `error_declarative.py`:
-
-```python
-from omnibase_core.errors import (
-    AdapterBindingError,
-    NodeExecutionError,
-    PurityViolationError,
-    UnsupportedCapabilityError,
-)
-
-raise AdapterBindingError(
-    "Cannot bind YAML adapter to contract",
-    adapter_type="YamlContractAdapter",
-    contract_path="nodes/compute/contract.yaml",
-)
-
-raise PurityViolationError(
-    "COMPUTE node accessed external state",
-    node_id="node-compute-123",
-    violation_type="external_state_access",
-)
-
-raise NodeExecutionError(
-    "Execution failed during compute phase",
-    node_id="node-compute-abc",
-    execution_phase="compute",
-)
-
-raise UnsupportedCapabilityError(
-    "Node does not support streaming",
-    capability="streaming",
-    node_type="COMPUTE",
-)
-```
-
-`ContractValidationError` has no dedicated fields; extra details go into the context (the example in its docstring passes `operation="validate_contract"`, `field="handler_type"`, `expected_type="string"`).
+All of these are exported from `omnibase_core.errors`.
 
 ### Other error classes in the package
 
-`omnibase_core.errors` also exports `PipelineError` and its subclasses (`CallableNotFoundError`, `DependencyCycleError`, `DuplicateHookError`, `HookRegistryFrozenError`, `HookTimeoutError`, `HookTypeMismatchError`, `UnknownDependencyError`) and `ComputePipelineError`, all of which derive from `ModelOnexError`. The `src/omnibase_core/errors/` directory holds further, more specialized classes. Not all of them derive from `ModelOnexError`: some subclass `ValueError`, `RuntimeError` or `Exception` directly (for example `DuplicateYamlMappingKeyError(ValueError)` and `ExceptionFailFastError(Exception)`), so `except ModelOnexError` does not catch every class defined there.
+The `src/omnibase_core/errors/` directory holds further, more specialized classes. Not all of them derive from `ModelOnexError`: some subclass a built-in exception directly (for example `DuplicateYamlMappingKeyError(ValueError)` and `ExceptionFailFastError(Exception)`), so `except ModelOnexError` does not catch every class defined there.
 
 ## Catching exceptions: the shared groups
 
@@ -249,15 +199,6 @@ raise UnsupportedCapabilityError(
 | `ASYNC_ERRORS` | `asyncio.TimeoutError`, `RuntimeError` | Async task failures |
 
 `ValidationError` is Pydantic's `pydantic.ValidationError`.
-
-```python
-from omnibase_core.errors.exception_groups import VALIDATION_ERRORS
-
-try:
-    result = model.model_validate(data)
-except VALIDATION_ERRORS as e:
-    ...
-```
 
 ### Cancellation
 
@@ -286,7 +227,7 @@ The `exception_groups` module docstring lists six comment markers for documentin
 | `# init-errors-ok:` | Initialization that provides defaults on failure |
 | `# tool-resilience-ok:` | Tool or plugin that must not crash its host |
 
-What is checked: in the `omnibase_core` repository's own pre-commit configuration, `scripts/validation/validate-exception-handling.py` rejects a bare `except:` or `except BaseException:` in `src/` without a nearby `# fallback-ok` comment, and an `except Exception:` with no logging, no control flow and no `# fallback-ok`; `scripts/validation/check_no_fallbacks.py` also accepts `# fallback-ok:` as an exemption. No check that reads the other five markers was found in `omnibase_core`'s pre-commit hooks or its `scripts/` directory, so treat them as notes for reviewers. A related marker, `# error-ok: <reason>`, exempts a line from `scripts/validation/check_error_raising.py`, which flags raises of standard Python exceptions in `src/` (it allows `ValueError` and `AssertionError` inside Pydantic validator functions without a marker).
+What is checked: in the `omnibase_core` repository's own pre-commit configuration, `scripts/validation/validate-exception-handling.py` rejects a bare `except:` or `except BaseException:` in `src/` without a nearby `# fallback-ok` comment, and an `except Exception:` with no logging, no control flow and no `# fallback-ok`; `scripts/validation/check_no_fallbacks.py` also accepts `# fallback-ok:` as an exemption. A related marker, `# error-ok: <reason>`, exempts a line from `scripts/validation/check_error_raising.py`, which flags raises of standard Python exceptions in `src/` (it allows `ValueError` and `AssertionError` inside Pydantic validator functions without a marker).
 
 ## Error-handling decorators
 
@@ -298,13 +239,7 @@ All three apply the same contract:
 2. A `ModelOnexError` (or subclass) is re-raised unchanged.
 3. Any other exception is wrapped in a new `ModelOnexError` with the message `f"{operation_name} failed: {e!s}"`, chained with `from e`, and with `original_error_type` (the class name) and `operation` (the `operation_name`) in its context.
 
-They differ only in the code chosen for step 3:
-
-| Decorator | Code used |
-|---|---|
-| `standard_error_handling` | `OPERATION_FAILED` |
-| `validation_error_handling` | `VALIDATION_ERROR` (with `is_validation_error=True` in context) when the exception looks like a validation error, otherwise `OPERATION_FAILED`. "Looks like" means: an instance of `VALIDATION_ERRORS`; or it has an `error_count()` method that returns an int, or an `errors()` method that returns Pydantic-shaped error dicts; or its class name contains "validation" and is not one of a short denylist such as `ValidationTimeoutError`. |
-| `io_error_handling` | `FILE_NOT_FOUND` for `FileNotFoundError`, `FILE_OPERATION_ERROR` for `IsADirectoryError` and `PermissionError` (all three with `is_file_error=True` in the context), otherwise `OPERATION_FAILED`. |
+For step 3, `standard_error_handling` uses `OPERATION_FAILED`.
 
 Example from the `standard_error_handling` docstring:
 
@@ -354,26 +289,6 @@ Some models instead raise `ModelOnexError` from their validators. Because `Model
 
 When you call a model, check which convention it uses before choosing what to catch. The decision record [ADR-0037](../adrs/ADR-0037-validator-error-handling-modelonexerror.md) describes the `ModelOnexError`-in-validators approach; it is marked deprecated in this knowledge base in favour of the `ValueError` convention above.
 
-## Circuit breakers and retries
-
-`omnibase_core` has no generic circuit-breaker or retry decorator for application code. It ships configuration models, a stateful circuit breaker (`ModelCircuitBreaker`) and the retry and circuit-breaker handling that effect nodes apply to their operations (`MixinEffectExecution`). The `omnibase_infra` package has its own `MixinAsyncCircuitBreaker` (`omnibase_infra.mixins`) for infrastructure code.
-
-**`EnumCircuitBreakerState`** (`omnibase_core.enums.enum_circuit_breaker_state`, exported from `omnibase_core.enums`): `CLOSED = "closed"`, `OPEN = "open"`, `HALF_OPEN = "half_open"`. Transitions, as documented on the enum: closed to open when the failure threshold is exceeded, open to half-open after the timeout, half-open to closed when a probe succeeds, half-open to open when a probe fails.
-
-**`ModelCircuitBreaker`** (`omnibase_core.models.configuration.model_circuit_breaker`) is a Pydantic model that holds both configuration (`failure_threshold`, `success_threshold`, `timeout_seconds`, `failure_rate_threshold`, `minimum_request_threshold` and others) and live state, guarded by an internal `threading.Lock`. Its main methods are `should_allow_request()`, `record_success()`, `record_failure()`, `get_current_state()`, `force_open()`, `force_close()` and `reset()`, and the factories `create_fast_fail()`, `create_resilient()` and `create_disabled()`. The circuit opens only after `minimum_request_threshold` requests have been counted, and then when `failure_count >= failure_threshold` or the failure rate reaches `failure_rate_threshold`.
-
-`NodeEffect.get_circuit_breaker(operation_id)` (`omnibase_core.nodes.node_effect`) and `MixinEffectExecution` keep one `ModelCircuitBreaker.create_resilient()` instance per operation ID, in process memory. The node docstring notes that these circuit breakers are not thread-safe and each thread should use its own `NodeEffect` instance.
-
-**Contract-level configuration** for effect operations:
-
-| Model | Module | Fields (defaults) |
-|---|---|---|
-| `ModelEffectCircuitBreaker` | `omnibase_core.models.contracts.subcontracts.model_effect_circuit_breaker` | `enabled` (`False`), `failure_threshold` (5), `success_threshold` (2), `timeout_ms` (60000), `half_open_requests` (3). Frozen. |
-| `ModelEffectRetryConfig` | `omnibase_core.models.contracts.model_effect_retry_config` | `max_attempts` (3), `backoff_strategy` (`EnumRetryBackoffStrategy.EXPONENTIAL`; also `FIXED`, `LINEAR`, `RANDOM`, `FIBONACCI`), `base_delay_ms` (100), `max_delay_ms` (5000), `jitter_enabled` (`True`), `circuit_breaker_enabled` (`True`), `circuit_breaker_threshold` (3), `circuit_breaker_timeout_s` (60). `max_delay_ms` must exceed `base_delay_ms`. |
-| `ModelRequestRetryConfig` | `omnibase_core.models.configuration.model_request_retry_config` | `max_retries` (3), `retry_delay` (1.0 seconds), `retry_backoff` (2.0), `retry_on_status` (`[429, 500, 502, 503, 504]`). |
-
-The `ModelEffectCircuitBreaker` docstring points to `ModelCircuitBreakerSubcontract` (`omnibase_core.models.contracts.subcontracts.model_circuit_breaker_subcontract`) for sliding windows, failure rates and slow-call detection.
-
 ## Testing error handling
 
 Use `pytest.raises` with the shipped classes and assert on the structured fields rather than the message text alone. A real test from `tests/unit/models/reducer/test_model_reducer_output.py` in `omnibase_core`:
@@ -422,7 +337,7 @@ To test a function wrapped by `standard_error_handling`, raise an ordinary excep
 
 ## Related pages
 
-- [ONEX Error Code Standards](../reference/onex-error-code-standards.md): the `CATEGORY_NNN` code format in detail.
-- [ADR-0037: Validator Error Handling with ModelOnexError](../adrs/ADR-0037-validator-error-handling-modelonexerror.md): the deprecated decision record on raising `ModelOnexError` from validators.
-- [Node building overview](onex-node-building-overview.md): how nodes are built.
-- [ONEX four-node architecture](../architecture/onex-four-node-architecture.md): the effect, compute, reducer and orchestrator node types.
+- [ONEX Error Code Standards](../reference/onex-error-code-standards.md)
+- [ADR-0037: Validator Error Handling with ModelOnexError](../adrs/ADR-0037-validator-error-handling-modelonexerror.md)
+- [Node building overview](onex-node-building-overview.md)
+- [ONEX four-node architecture](../architecture/onex-four-node-architecture.md)
