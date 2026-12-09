@@ -11,477 +11,110 @@ topics:
 refs: []
 ---
 
-<!-- Migrated from omnibase_core:docs/architecture/MESSAGE_TOPIC_MAPPING.md on 2026-09-02 -->
-
 # Message Category to Topic Mapping
 
-## Overview
+Every message on the ONEX event bus belongs to one of three categories: an event, a command or an
+intent. The category is not a field the sender fills in. It is read from the topic name, and the
+runtime uses it to decide which kind of node may receive the message. This page explains that
+mapping and the code that applies it.
 
-This document defines the canonical mapping between ONEX message categories and Kafka topic patterns. Proper topic segregation is critical for:
+## The three categories
 
-- **Routing correctness**: Messages reach the right consumers
-- **Scaling independence**: Each message type can scale independently
-- **Observability**: Clear debugging and monitoring by message type
-- **Retention policies**: Different retention/replay policies per type
-- **Security**: Fine-grained access control per topic type
+`EnumMessageCategory` is defined in `omnibase_core.enums.enum_execution_shape` and re-exported as
+`omnibase_infra.enums.EnumMessageCategory`.
 
----
+| Member | Value | Meaning |
+|--------|-------|---------|
+| `EVENT` | `"event"` | Something that happened: a past-tense, immutable fact |
+| `COMMAND` | `"command"` | A request to do something |
+| `INTENT` | `"intent"` | A request for an outcome, carried out by an effect node |
 
-## Message Categories
+## From topic to category
 
-ONEX defines three primary message categories, each with distinct semantics:
+Topic names have the form `onex.<kind>.<producer>.<event-name>.v<n>` (see the
+[topic naming standard](../reference/onex-topic-taxonomy.md)). The kind segment gives the
+category:
 
-| Category | Semantic | Tense | Multiplicity | Mutability |
-|----------|----------|-------|--------------|------------|
-| **EVENT** | Fact about what happened | Past | Multiple consumers | Immutable |
-| **COMMAND** | Request for action | Imperative | Single handler | Can be rejected |
-| **INTENT** | Declarative side effect | Present | Effect executor | Deferred execution |
+| Kind segment | Category |
+|--------------|----------|
+| `evt` | `EVENT` |
+| `cmd` | `COMMAND` |
+| `intent` | `INTENT` |
+| `snapshot`, `dlq` | none by themselves |
 
-### EVENT
-
-Events represent **facts about what happened**. They are immutable records of state changes.
-
-**Characteristics**:
-- Past tense naming: `UserCreated`, `OrderCompleted`, `PaymentProcessed`
-- Immutable once published
-- Multiple consumers allowed (fan-out)
-- Used for event sourcing, audit trails, notifications
-
-**Example**:
-```python
-from omnibase_core.models.events import ModelEventEnvelope
-
-# Events describe what happened
-event = ModelEventEnvelope.create_broadcast(
-    payload=UserCreatedEvent(user_id="123", email="user@example.com"),  # sanitization-ok: illustrative example value, not a real address
-    source_node_id=node_id,
-)
-# Publish to: dev.user-service.events.v1
-```
-
-### COMMAND
-
-Commands represent **requests for action**. They can be accepted or rejected.
-
-**Characteristics**:
-- Imperative naming: `CreateUser`, `ProcessOrder`, `CancelPayment`
-- Single handler expected (command bus pattern)
-- Can be rejected with reason
-- Used for triggering business operations
-
-**Example**:
-```python
-from omnibase_core.models.events import ModelEventEnvelope
-
-# Commands request action
-command = ModelEventEnvelope.create_directed(
-    payload=CreateUserCommand(email="new@example.com", name="New User"),  # sanitization-ok: illustrative example value, not a real address
-    source_node_id=orchestrator_id,
-    target_node_id=user_service_id,
-)
-# Publish to: dev.user-service.commands.v1
-```
-
-### INTENT
-
-Intents represent **declarative side effect descriptions** from pure Reducer FSMs.
-
-**Characteristics**:
-- Describes what should happen, not how
-- Emitted by pure Reducers to maintain purity
-- Executed by Effect nodes
-- Used for maintaining Reducer purity (see ModelIntent architecture)
-
-**Example**:
-```python
-from omnibase_core.models.reducer import ModelIntent
-from omnibase_core.models.reducer.payloads import ModelPayloadLogEvent
-
-# Intent describes side effect declaratively using a typed payload
-intent = ModelIntent(
-    intent_type="log_event",
-    target="metrics_service",
-    payload=ModelPayloadLogEvent(
-        level="INFO",
-        message="processing_time",
-        context={"value": 123.45},
-    ),
-    priority=3,
-)
-# Publish to: dev.omninode-bridge.intents.event-publish.v1
-```
-
-> **Note**: The `omninode-bridge` domain name is intentionally retained in Kafka topic
-> names for infrastructure topics. Topic domain names are independent of Python package
-> names (`omnibase_core`, `omnibase_infra`) and follow the Kafka topic naming convention
-> defined below.
-
----
-
-## Topic Naming Convention
-
-### Format
-
-```
-<environment>.<domain>.<category>s.<version>
-```
-
-| Component | Description | Examples |
-|-----------|-------------|----------|
-| `environment` | Deployment environment | `dev`, `staging`, `prod`, `test`, `local` |
-| `domain` | Business domain/service | `user-service`, `payment`, `omninode-bridge` |
-| `category` | Message category suffix | `events`, `commands`, `intents` |
-| `version` | Schema version | `v1`, `v2` |
-
-### Examples
-
-| Message Category | Domain | Full Topic Name |
-|-----------------|--------|-----------------|
-| EVENT | user-service | `dev.user-service.events.v1` |
-| COMMAND | order-management | `prod.order-management.commands.v1` |
-| INTENT | omninode-bridge | `dev.omninode-bridge.intents.v1` |
-
----
-
-## Category to Topic Mapping Rules
-
-### Mapping Table
-
-| Message Category | Topic Pattern | Example Topic |
-|-----------------|---------------|---------------|
-| **EVENT** | `<env>.<domain>.events.<version>` | `dev.user.events.v1` |
-| **COMMAND** | `<env>.<domain>.commands.<version>` | `prod.order.commands.v1` |
-| **INTENT** | `<env>.<domain>.intents.<version>` | `dev.payment.intents.v1` |
-
-### Programmatic Usage
+`EnumMessageCategory.from_topic(topic)` does the lookup. It lowercases the name, splits it on dots
+and returns a category when one of the segments is `evt`, `cmd` or `intent`, or one of the plural
+forms `events`, `commands`, `intents`. A name with none of those segments returns `None`.
+The match is on whole segments, so `eventsource` does not count as `events`.
 
 ```python
-from omnibase_core.enums import EnumMessageCategory
-from omnibase_core.models.events import ModelTopicNaming
+from omnibase_infra.enums import EnumMessageCategory
 
-# Create topic naming for events
-events_topic = ModelTopicNaming(
-    environment="dev",
-    domain="user-service",
-    category=EnumMessageCategory.EVENT,
-)
-print(events_topic.topic_name)  # dev.user-service.events.v1
-
-# Convenience factory methods
-commands_topic = ModelTopicNaming.for_commands("order-service", environment="prod")
-print(commands_topic.topic_name)  # prod.order-service.commands.v1
-
-intents_topic = ModelTopicNaming.for_intents("payment")
-print(intents_topic.topic_name)  # dev.payment.intents.v1
+EnumMessageCategory.from_topic("onex.evt.platform.node-introspection.v1")  # EVENT
+EnumMessageCategory.from_topic("onex.cmd.platform.request-introspection.v1")  # COMMAND
+EnumMessageCategory.from_topic("invalid.topic")  # None
 ```
 
----
-
-## Enforcement Rules
-
-### Rule 1: Category-Topic Alignment
-
-**Events MUST only be published to `.events` topics**:
-```python
-# CORRECT
-await publish(topic="dev.user.events.v1", message=user_created_event)
-
-# WRONG - Event to commands topic
-await publish(topic="dev.user.commands.v1", message=user_created_event)  # VIOLATION
-```
-
-**Commands MUST only be published to `.commands` topics**:
-```python
-# CORRECT
-await publish(topic="dev.order.commands.v1", message=create_order_command)
-
-# WRONG - Command to events topic
-await publish(topic="dev.order.events.v1", message=create_order_command)  # VIOLATION
-```
-
-**Intents MUST only be published to `.intents` topics**:
-```python
-# CORRECT
-await publish(topic="dev.metrics.intents.v1", message=log_metric_intent)
-
-# WRONG - Intent to events topic
-await publish(topic="dev.metrics.events.v1", message=log_metric_intent)  # VIOLATION
-```
-
-### Rule 2: Consumer Type Alignment
-
-**Event consumers can be multiple (fan-out)**:
-```python
-# Multiple services can consume the same event
-user_created_topic = "dev.user.events.v1"
-await notification_service.subscribe(user_created_topic)
-await audit_service.subscribe(user_created_topic)
-await analytics_service.subscribe(user_created_topic)
-```
-
-**Command consumers should be single (command bus)**:
-```python
-# Only one handler should process each command
-create_user_topic = "dev.user.commands.v1"
-await user_service.subscribe(create_user_topic)  # Single handler
-```
-
-**Intent consumers are Effect nodes**:
-```python
-# Effect nodes execute intents
-intent_topic = "dev.omninode-bridge.intents.v1"
-await effect_node.subscribe(intent_topic)  # Effect executor
-```
-
-### Rule 3: Validation at Publish Time
-
-Use the validation helper to enforce category-topic alignment:
-
-```python
-from omnibase_core.models.events import validate_topic_matches_category
-from omnibase_core.enums import EnumMessageCategory
-
-# Validate before publishing
-topic = "dev.user.events.v1"
-if not validate_topic_matches_category(topic, EnumMessageCategory.EVENT):
-    raise ValueError(f"Topic {topic} does not match expected category EVENT")
-```
-
----
-
-## Why This Matters
-
-### 1. Prevents Cross-Contamination
-
-Without topic segregation, a consumer expecting events might receive commands, leading to:
-- Processing failures
-- Data corruption
-- Silent errors
-
-### 2. Enables Independent Scaling
-
-Each topic type can have different:
-- Partition counts
-- Consumer groups
-- Processing throughput
-
-```
-Events topic: 32 partitions (high fan-out)
-Commands topic: 8 partitions (single handler per partition)
-Intents topic: 16 partitions (Effect node parallelism)
-```
-
-### 3. Simplifies Debugging
-
-When issues occur, topic segregation enables:
-- Quick identification of message type
-- Targeted consumer group debugging
-- Clear message flow tracing
-
-### 4. Enables Different Policies
-
-| Policy | Events | Commands | Intents |
-|--------|--------|----------|---------|
-| **Retention** | 7 days (audit) | 24 hours | 1 hour |
-| **Compaction** | Disabled | Disabled | Enabled |
-| **Replication** | 3 (durability) | 2 | 2 |
-
----
-
-## Topic Category Detection
-
-Use `EnumMessageCategory.from_topic()` to detect category from topic name:
-
-```python
-from omnibase_core.enums import EnumMessageCategory
-
-# Detect category from topic
-category = EnumMessageCategory.from_topic("dev.user.events.v1")
-print(category)  # EnumMessageCategory.EVENT
-
-category = EnumMessageCategory.from_topic("prod.order.commands.v1")
-print(category)  # EnumMessageCategory.COMMAND
-
-category = EnumMessageCategory.from_topic("dev.payment.intents.v1")
-print(category)  # EnumMessageCategory.INTENT
-
-# Invalid topic returns None
-category = EnumMessageCategory.from_topic("invalid-topic")
-print(category)  # None
-```
-
----
-
-## Integration with ONEX Architecture
-
-### Effect Nodes and Intents
-
-Effect nodes subscribe to intent topics and execute the described side effects:
-
-```python
-class NodeIntentExecutorEffect(NodeEffect):
-    """Effect node that subscribes to intent topics.
-
-    The node is a thin shell; intent execution logic lives in the handler.
-    """
-
-    async def start(self) -> None:
-        intent_topic = ModelTopicNaming.for_intents(
-            domain="omninode-bridge",
-            environment=self.environment,
-        )
-        await self.subscribe(intent_topic.topic_name, self._on_message)
-
-    async def _on_message(self, message: ProtocolEventMessage) -> None:
-        intent = ModelEventPublishIntent.model_validate_json(message.value)
-        # Delegate to handler for actual I/O execution
-        await self.handler.execute_intent(intent)
-```
-
-### Reducer Purity and Intent Emission
-
-Reducers emit intents to maintain purity (no direct I/O):
-
-```python
-class HandlerMetricsReducer:
-    """Handler containing pure reduction logic."""
-
-    def execute_reduction(
-        self, input_data: list[MetricItem]
-    ) -> tuple[ReducedState, list[ModelIntent]]:
-        reduced_state = self._aggregate(input_data)
-
-        # Emit intent instead of direct logging (Reducer never does I/O)
-        intent = ModelIntent(
-            intent_type="log_event",
-            target="metrics_service",
-            payload=ModelPayloadLogEvent(
-                level="INFO",
-                message="items_processed",
-                context={"value": len(input_data)},
-            ),
-        )
-
-        return reduced_state, [intent]
-
-
-class NodeMetricsReducer(NodeReducer):
-    """Thin shell -- delegates to HandlerMetricsReducer."""
-    pass
-```
-
-### Orchestrator and Command Dispatch
-
-Orchestrators dispatch commands to coordinate workflows:
-
-```python
-class HandlerPaymentOrchestrator:
-    """Handler that emits events and intents for workflow coordination."""
-
-    async def execute_orchestration(
-        self, input_data: ModelOrchestratorInput
-    ) -> ModelHandlerOutput[None]:
-        command_topic = ModelTopicNaming.for_commands(
-            domain="payment-service",
-            environment=input_data.metadata.get("environment", "dev"),
-        )
-
-        # Orchestrators emit events/intents -- they never do I/O directly
-        return ModelHandlerOutput.for_orchestrator(
-            input_envelope_id=input_envelope_id,
-            correlation_id=correlation_id,
-            events=[
-                ModelEventEnvelope(
-                    event_type="payment.requested",
-                    payload={"order_id": input_data.metadata["order_id"]},
-                )
-            ],
-        )
-
-
-class NodePaymentOrchestrator(NodeOrchestrator):
-    """Thin shell -- delegates to HandlerPaymentOrchestrator."""
-    pass
-```
-
----
-
-## API Reference
-
-### EnumMessageCategory
-
-```python
-from omnibase_core.enums import EnumMessageCategory
-
-# Values
-EnumMessageCategory.EVENT    # "event" - facts about what happened
-EnumMessageCategory.COMMAND  # "command" - requests for action
-EnumMessageCategory.INTENT   # "intent" - declarative side effects
-
-# Properties
-category.topic_suffix   # "events", "commands", or "intents"
-category.description    # Human-readable description
-
-# Class methods
-EnumMessageCategory.from_topic(topic)  # Parse category from topic name
-```
-
-### ModelTopicNaming
-
-```python
-from omnibase_core.models.events import ModelTopicNaming
-from omnibase_core.enums import EnumMessageCategory
-
-# Full constructor
-naming = ModelTopicNaming(
-    environment="dev",
-    domain="user-service",
-    category=EnumMessageCategory.EVENT,
-    version="v1",
-)
-
-# Factory methods
-events = ModelTopicNaming.for_events("user-service", environment="prod")
-commands = ModelTopicNaming.for_commands("order-service")
-intents = ModelTopicNaming.for_intents("payment")
-
-# Properties
-naming.topic_name    # "dev.user-service.events.v1"
-naming.topic_suffix  # "events"
-
-# Parsing
-parsed = ModelTopicNaming.parse_topic("dev.user.events.v1")
-```
-
-### Validation Helpers
-
-```python
-from omnibase_core.models.events import (
-    validate_topic_matches_category,
-    get_topic_category,
-)
-from omnibase_core.enums import EnumMessageCategory
-
-# Validate topic matches expected category
-is_valid = validate_topic_matches_category(
-    topic="dev.user.events.v1",
-    expected_category=EnumMessageCategory.EVENT,
-)  # True
-
-# Extract category from topic
-category = get_topic_category("dev.order.commands.v1")
-# EnumMessageCategory.COMMAND
-```
-
----
-
-## Related Documentation
-
-- ONEX Four-Node Architecture
-- ModelIntent Architecture
-- Event Envelope Model
-
----
-
-
-**Status**: Implemented
+Related helpers on the enum: `from_suffix("evt")` maps a single segment; `try_from_topic(topic)`
+returns `(category, None)` or `(None, error_message)`; `is_event()`, `is_command()` and
+`is_intent()` test a member; and `topic_suffix` gives the plural form (`"events"`, `"commands"`,
+`"intents"`).
+
+## Which node kinds receive which category
+
+`EnumExecutionShape`, in the same module, lists the routes the architecture allows:
+
+| Shape | Category | Target node kind |
+|-------|----------|------------------|
+| `EVENT_TO_ORCHESTRATOR` | `EVENT` | orchestrator |
+| `EVENT_TO_REDUCER` | `EVENT` | reducer |
+| `INTENT_TO_EFFECT` | `INTENT` | effect |
+| `COMMAND_TO_ORCHESTRATOR` | `COMMAND` | orchestrator |
+| `COMMAND_TO_EFFECT` | `COMMAND` | effect |
+
+`EnumExecutionShape.get_source_category(shape)` and `get_target_node_kind(shape)` read the two
+columns. The four node kinds are described in
+[Repository map and runtime concepts](repository-map-and-runtime-concepts.md).
+
+## How the runtime applies it
+
+**Dispatch.** When a message arrives, `MessageDispatchEngine`
+(`omnibase_infra.runtime.message_dispatch_engine`) first calls
+`EnumMessageCategory.from_topic` on the topic it arrived on. If that returns `None`, the dispatch
+ends with status `INVALID_MESSAGE`. Otherwise the engine looks for dispatchers registered for that
+category and the message type. See [Message dispatch engine](message-dispatch-engine.md).
+
+**Wiring.** When the runtime builds routes from a node's contract
+(`omnibase_infra.runtime.auto_wiring.handler_wiring`), each route's category is derived from its
+own topic's name with the same `from_topic` call. A handler routing entry may declare
+`message_category` only for a topic whose name gives no category; a declaration that contradicts
+a derivable category is refused, and a topic with neither a derivable nor a declared category is
+refused too. In `omnibase_infra`, the `contract-topic-category` check
+(`omnibase_infra.validators.contract_topic_category`) refuses the same contract shapes before
+they are merged.
+
+So to change what kind of message a node receives, change the topic it subscribes to in its
+contract. There is no separate category setting that can disagree with the topic.
+
+## The environment-prefixed naming helper
+
+`omnibase_core.models.events` still exports `ModelTopicNaming`, which builds names of the form
+`<environment>.<domain>.<category>s.<version>`, for example `dev.user-service.events.v1`. Its
+factories `for_events`, `for_commands` and `for_intents` take `domain` and a required
+`environment`. These names do not follow the current topic format, which has no environment
+prefix, and no source in `omnibase_infra`, `omnimarket` or `omniclaude` uses the class. Do not use
+it for new topics.
+
+The functions beside it in `omnibase_core.models.events.model_topic_naming`,
+`get_topic_category(topic)`, `validate_topic_matches_category(topic, expected_category)` and
+`validate_message_topic_alignment(topic, message_category, message_type_name=None)`, all rely on
+`EnumMessageCategory.from_topic`, so they work on current topic names as well. The first two are
+also exported from `omnibase_core.models.events`; the last raises `ModelOnexError` on a
+mismatch.
+
+## Related
+
+- [Topic naming standard](../reference/onex-topic-taxonomy.md)
+- [Event streaming topics](event-streaming-topics.md)
+- [Message dispatch engine](message-dispatch-engine.md)
+- [Event bus integration](event-bus-integration.md)
