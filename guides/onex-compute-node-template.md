@@ -40,12 +40,11 @@ For a compute node, `ModelHandlerOutput` (`src/omnibase_core/models/dispatch/mod
 
 | Output field | Allowed? |
 |---|---|
-| `result` | Required |
 | `events` | No |
 | `intents` | No |
 | `projections` | No |
 
-A compute result must be "JSON-ledger-safe": JSON primitives, lists, string-keyed dicts, or a Pydantic model. `ModelHandlerOutput.for_compute(...)` has no `events`, `intents` or `projections` parameter, so passing one is a `TypeError`.
+`ModelHandlerOutput.for_compute(...)` has no `events`, `intents` or `projections` parameter, so passing one is a `TypeError`.
 
 In the canonical handler shape the handler simply returns its result model; the node in this template does exactly that and never builds a `ModelHandlerOutput` itself.
 

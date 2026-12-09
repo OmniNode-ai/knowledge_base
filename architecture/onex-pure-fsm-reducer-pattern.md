@@ -19,9 +19,7 @@ summary: "Defines the Pure FSM Reducer pattern, in which Reducer nodes operate a
 
 A reducer in ONEX is the node kind that holds state. The pattern it follows is a pure state machine: from the current state and its input it computes the next state, and it performs no side effects itself.
 
-An **intent** is a typed description of a side effect ("persist this state", "record this metric"). The reducer returns intents; other nodes execute them. Keeping I/O out of the reducer is what makes it deterministic, replayable and testable without a database or a bus.
-
-There are two ways to write a reducer in the public repositories, and they differ in what they return.
+An **intent** is a typed description of a side effect ("persist this state", "record this metric"). Keeping I/O out of the reducer is what makes it deterministic, replayable and testable without a database or a bus.
 
 ## Form 1: a reducer handler that returns projections
 
@@ -39,7 +37,6 @@ How a call goes through it:
 2. **Call.** If no state machine was loaded, `process` raises `ModelOnexError("FSM contract not loaded")`.
 3. **Trigger.** The trigger is `input_data.metadata.trigger`, or `"process"` when that is not set.
 4. **Transition.** The state machine executor (`src/omnibase_core/utils/util_fsm_executor.py`) picks the transition for the current state and trigger. If no transition matches the trigger, it raises `ModelOnexError`. The node's stored state changes only when the transition succeeds.
-5. **Output.** `process` returns a `ModelReducerOutput` whose `intents` tuple holds the state machine's intents, followed by one `projection_intent` intent for each `ModelProjectionIntent` passed in `projection_intents`.
 
 ```python
 result = await node.process(input_data)

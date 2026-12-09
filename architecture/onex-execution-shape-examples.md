@@ -15,7 +15,7 @@ refs: []
 
 ## What this page is
 
-This page shows one real node for each of the execution shapes defined in [ONEX Canonical Execution Shapes](onex-canonical-execution-shapes.md). Every example is a node that exists in a public repository (`omnibase_infra` or `omnimarket`); the excerpts are copied from its `contract.yaml` and handler and keep only the lines discussed here (`...` marks omitted lines). Read the shapes page first for the rules.
+This page shows one real node for each of the execution shapes defined in [ONEX Canonical Execution Shapes](onex-canonical-execution-shapes.md). Every example is a node that exists in a public repository (`omnibase_infra` or `omnimarket`); the excerpts are copied from its `contract.yaml` and handler and keep only the lines discussed here. Read the shapes page first for the rules.
 
 ## How a node meets the bus
 
@@ -101,7 +101,7 @@ event_bus:
 terminal_event: onex.evt.omnimarket.branch-prune-completed.v1
 ```
 
-Its I/O collaborators (the source-control host and the record of branch tips) are injected through the handler's constructor; with none injected, `handle` returns a `REFUSED` result instead of reaching for a client of its own. The result model is what gets published on the completion topic.
+The result model is what gets published on the completion topic.
 
 ## Shape 4: Command to Orchestrator
 
@@ -145,13 +145,13 @@ The handler's docstring describes the division of labour: the shared runtime ada
 
 ## Choosing a shape
 
-| Trigger | Need | Shape | Example above |
-|---|---|---|---|
-| Event | Multi-step workflow | Event to Orchestrator | Node introspection starts registration |
-| Event | State update | Event to Reducer | Phase advance updates redeploy state |
-| Intent | Execute a side effect | Intent to Effect | Runtime tick runs a branch prune |
-| Command | Multi-step workflow | Command to Orchestrator | Architecture discovery request |
-| Command | One external action | Command to Effect | Invoke a coding agent |
+| Trigger | Shape | Example above |
+|---|---|---|
+| Event | Event to Orchestrator | Node introspection starts registration |
+| Event | Event to Reducer | Phase advance updates redeploy state |
+| Intent | Intent to Effect | Runtime tick runs a branch prune |
+| Command | Command to Orchestrator | Architecture discovery request |
+| Command | Command to Effect | Invoke a coding agent |
 
 ## Testing a handler
 

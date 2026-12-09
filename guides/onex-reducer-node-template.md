@@ -170,10 +170,6 @@ assert output.result is None
 
 To create a node's files with the scaffold instead of by hand, see [Build Your First Node](omnibase-core-first-node.md), which walks through the scaffold, `onex init` and `onex validate` for a compute node.
 
-## Current limits
-
-- Two return styles are in use. The scaffold's reducer handler returns its own output model; the `omnimarket` node above returns `ModelHandlerOutput.for_reducer`. Both run, and the output checks above apply to the second.
-
 ## Related documentation
 
 - [Pure FSM Reducer Pattern](../architecture/onex-pure-fsm-reducer-pattern.md)

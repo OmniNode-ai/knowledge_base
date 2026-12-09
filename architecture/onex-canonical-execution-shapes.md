@@ -24,13 +24,13 @@ An **execution shape** is one allowed pairing of a message category with the kin
 2. **The receiving node has a kind.** `EnumNodeKind` (`src/omnibase_core/enums/enum_node_kind.py`) has the members `EFFECT`, `COMPUTE`, `REDUCER`, `ORCHESTRATOR` and `RUNTIME_HOST`. The archetypes are described in [Repository Map and Runtime Concepts](repository-map-and-runtime-concepts.md) and [ONEX Four-Node Architecture](onex-four-node-architecture.md).
 3. **A shape pairs the two.** `EnumExecutionShape` in `omnibase_core` lists these shapes:
 
-   | Shape | Message in | Target node kind | What the target does with it |
-   |---|---|---|---|
-   | `EVENT_TO_ORCHESTRATOR` | EVENT | orchestrator | Starts or advances a workflow in response to a fact |
-   | `EVENT_TO_REDUCER` | EVENT | reducer | Folds the fact into state |
-   | `INTENT_TO_EFFECT` | INTENT | effect | Performs the requested external action |
-   | `COMMAND_TO_ORCHESTRATOR` | COMMAND | orchestrator | Runs a multi-step workflow on request |
-   | `COMMAND_TO_EFFECT` | COMMAND | effect | Performs a single external action on request |
+   | Shape | Message in | Target node kind |
+   |---|---|---|
+   | `EVENT_TO_ORCHESTRATOR` | EVENT | orchestrator |
+   | `EVENT_TO_REDUCER` | EVENT | reducer |
+   | `INTENT_TO_EFFECT` | INTENT | effect |
+   | `COMMAND_TO_ORCHESTRATOR` | COMMAND | orchestrator |
+   | `COMMAND_TO_EFFECT` | COMMAND | effect |
 
 4. **You can check a pairing in code.** `ModelExecutionShapeValidation.validate_shape` (in `omnibase_core.models.validation`) answers the question for any category and node kind, and returns a frozen result with `is_allowed`, `matched_shape` and a `rationale` string:
 
@@ -60,19 +60,8 @@ An **execution shape** is one allowed pairing of a message category with the kin
    | ORCHESTRATOR | allowed | allowed | forbidden | forbidden |
    | EFFECT | allowed | forbidden | forbidden | forbidden |
    | REDUCER | forbidden | forbidden | allowed | forbidden |
-   | COMPUTE | forbidden | forbidden | forbidden | required |
 
    The error texts say why, for example `REDUCER cannot emit intents[] (pure fold - projections[] only). Reducers are pure functions that update state, not request side effects.`
-
-Put together, a flow has one direction of travel:
-
-```text
-event or command ──> ORCHESTRATOR ──emits──> events + intents
-                                                 │
-                         intent ─────────────────┘──> EFFECT ──emits──> events
-                                                                         │
-                         event ──────────────────────────────────────────┘──> REDUCER ──emits──> projections
-```
 
 A reducer folds events into state and returns the new state as a projection (a read-optimised view of that state). A compute node transforms a typed input into a typed result with no side effects.
 
