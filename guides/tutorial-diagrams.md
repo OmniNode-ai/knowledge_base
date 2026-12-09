@@ -605,58 +605,53 @@ Tutorial file: [`docs/tutorials/skills-and-hooks.exhibit.html`](../docs/tutorial
 ```mermaid
 flowchart LR
   subgraph z0["Plugin Manifest"]
-    n0["hooks.json<br/>Plugin manifest v1.3.0 — single source of truth for all..."]
+    n0["hooks/hooks.json<br/>Each plugin registers its hooks in its own hooks file"]
   end
   subgraph z1["UserPromptSubmit"]
-    n1["user-prompt-submit.sh<br/>UserPromptSubmit handler — slash-detect, route, context..."]
-    n2["Emit Daemon<br/>Unix-socket forwarder — decouples hooks from Kafka"]
+    n1["onex delegation-hook<br/>The prompt hook command; prints the hook's output or..."]
+    n2["node_hook_delegate_effect<br/>omnimarket EFFECT — switch, sensitivity gate, classifier..."]
   end
   subgraph z2["Node Dispatch"]
-    n3(("Kafka Bus"))
-    n6["cli_delegate.py<br/>omnibase_infra CLI — classifies task, writes payload..."]
+    n3(("Event bus"))
+    n6["onex delegate<br/>omnibase_infra CLI — resolves the task class, writes the..."]
     n7["node_delegate_skill_orchestrator<br/>omnimarket ORCHESTRATOR — validates task_type..."]
   end
-  subgraph z3["Skill Enforcement"]
-    n4["post-skill-delegation-enforcer.sh<br/>PostToolUse/Skill — reads SKILL.md frontmatter, enforces..."]
-    n5["delegate/SKILL.md<br/>skill_kind: dispatch — exempts from delegation enforcer"]
+  subgraph z3["The Skill"]
+    n4["delegate/prompt.md<br/>The skill's procedure: one onex delegate call, then how..."]
+    n5["delegate/SKILL.md<br/>skill_kind: dispatch — a dispatch skill is one CLI call"]
   end
   subgraph z4["Enforcement Gates"]
     n8["reject-deploy-gate-skip-token.sh<br/>Pre-commit gate — blocks every (skip-*) token, with no..."]
-    n9["pre_tool_use_dispatch_guard_ticket_evidence.sh<br/>PreToolUse/Agent+Task gate — requires a ticket reference +..."]
-    n10["pre_tool_use_convention_injector.sh<br/>PreToolUse/Edit+Write — injects domain conventions before..."]
+    n9["hook_inventory.yaml<br/>Typed inventory of every registered and every deliberately..."]
+    n10["hook-inventory-gate<br/>CI check — fails closed when hooks.json, the inventory and..."]
   end
   n0 -->|"2"| n1
-  n1 -->|"4"| n2
-  n2 -->|"4"| n3
-  n0 -->|"6"| n4
-  n4 -->|"6"| n5
-  n5 -->|"9"| n6
-  n6 -->|"9"| n6
-  n6 -->|"10"| n3
+  n1 -->|"3"| n2
+  n1 -->|"5"| n5
+  n5 -->|"6"| n4
+  n4 -->|"8"| n6
+  n6 -->|"9"| n3
   n3 -->|"10"| n7
-  n3 -.->|"12"| n6
-  n0 -->|"13"| n8
-  n0 -->|"14"| n10
-  n10 -->|"14"| n2
-  n0 --> n9
+  n3 -.->|"11"| n6
+  n0 -->|"13"| n10
+  n9 -->|"13"| n10
 ```
 
 The tour, step by step:
 
 1. You press Enter
-2. A directory points to the right inspector
-3. The inspector spots the shortcut
-4. A note goes out, the line keeps moving (topic: `onex.evt.omniclaude.prompt-submitted.v1 — 100-char preview only; full prompt goes to onex.cmd.omniintelligence.claude-hook-event.v1`)
-5. The assistant gets a helpful heads-up
+2. One list says who answers the door
+3. The helper checks a few things first
+4. Commands go straight through
+5. A ready answer can come back
 6. The instructions get pulled out
-7. The inspector checks the fine print
-8. Cleared — handled on the spot
-9. The errand is run
-10. The request is sent to the back office
-11. The back office double-checks and forwards
-12. The answer comes back to you
-13. A gatekeeper guards every save
-14. Helpful house rules arrive just in time
+7. The card says what to say back
+8. The errand is run
+9. The request goes to the back office (topic: `onex.cmd.omnimarket.delegate-skill.v1`)
+10. The back office double-checks and forwards (topic: `onex.cmd.omnibase-infra.delegation-request.v1`)
+11. The answer comes back to you (topic: `onex.evt.omnimarket.delegate-skill-completed.v1`)
+12. A gatekeeper guards every save
+13. A checklist of every helper
 
 ### Sweeps & golden chains
 
@@ -1377,79 +1372,6 @@ The tour, step by step:
 13. Two different ways a check can stop you
 14. Merging, and not all at once
 
-### The Ledger and the Lanes
-
-How dozens of concurrent agent lanes claim, place and commit work without colliding.
-
-Tutorial file: [`docs/tutorials/ledger-and-lanes.exhibit.html`](../docs/tutorials/ledger-and-lanes.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
-
-```mermaid
-flowchart LR
-  subgraph z0["The Lane"]
-    n0["the lane rules block<br/>A scope, a ticket, and the standing rules — repeated per..."]
-    n1["a lane<br/>An independent agent. No shared memory with any peer, no..."]
-  end
-  subgraph z1["The Ledger"]
-    n2["the rolling work ledger<br/>Append-only coordination state. Thousands of rows, with..."]
-    n3["the append tool<br/>The only sanctioned writer. Takes a mutex, validates..."]
-    n4["the directory mutex<br/>An atomic directory creation, because this platform has no..."]
-    n5["the row guards<br/>Refuse a malformed or unaccompanied row before it lands..."]
-  end
-  subgraph z2["Placement"]
-    n6["the placement guard<br/>Inspects a checkout command before it runs and refuses one..."]
-    n7["a per-ticket checkout<br/>The normal case. One checkout per ticket means two lanes..."]
-    n8["the one shared tree<br/>The exception: the coordination surfaces themselves..."]
-  end
-  subgraph z3["The Commit Mutex"]
-    n9["the commit wrapper<br/>One exclusive lock across the WHOLE stage-and-commit..."]
-    n10["the shared index<br/>Collision class one: two lanes race it, and the loser..."]
-    n11["the check-only hooks<br/>Collision class two lives here. Every hook in this..."]
-    n12["the two refusals<br/>A split path, and foreign staged paths. Both are a peer's..."]
-  end
-  subgraph z4["Admission and Close"]
-    n13["the admission guard<br/>A lane cannot mint its own backlog: no orphan tickets."]
-    n14["the closing row<br/>Closes the claim, naming the lane, the claim, the ticket..."]
-  end
-  n0 -->|"1"| n1
-  n1 -.->|"2"| n2
-  n1 -->|"3"| n3
-  n3 -->|"4"| n4
-  n3 -->|"5"| n5
-  n3 -->|"5"| n2
-  n5 -->|"6"| n6
-  n6 -->|"6"| n7
-  n6 -->|"8"| n8
-  n9 -->|"9"| n10
-  n9 -->|"10"| n11
-  n8 -->|"12"| n9
-  n9 -->|"13"| n12
-  n12 -->|"14"| n13
-  n13 -->|"15"| n14
-  n14 -.->|"15"| n2
-```
-
-The tour, step by step:
-
-1. One worker starts, alone
-2. Check whether someone is already on it
-3. Say what you are doing, and what you are not
-4. One writer at a time
-5. The notebook has rules about what you may write
-6. Each job gets its own copy of the code
-7. Stopped before the mistake, not after
-8. Except for one shared place
-9. Two workers reach for the same drawer
-10. Automatic tidying that tidies the wrong desk
-11. Accidentally filing somebody else's paperwork
-12. Take the whole desk, not just the drawer
-13. When in doubt, stop and ask
-14. You cannot give yourself more work
-15. Sign off, and admit what is still unsolved
-
-What the tutorial says is not built:
-
-- what would close it: per-file edit leases — a follow-up, not built
-
 ### Evals & the Context Service
 
 How the platform judges a cheaper model's work, and where the context layer stands.
@@ -1774,14 +1696,14 @@ The tour, step by step:
 
 ### omniclaude — Claude Code plugin layer for the platform
 
-Thin Claude Code plugin (hooks, agent routing, skill/agent definitions, hook payload models) that connects Claude Code sessions to the Runtime, all business logic lives in omnimarket nodes.
+The Claude Code plugins for the platform: a one-skill customer plugin that sends your tasks to your own models through onex, and the development plugin of hooks, skills, agent definitions and hook payload models. Multi-step logic lives in nodes, not in the plugin.
 
 Tour file: [`docs/tutorials/omniclaude.html`](../docs/tutorials/omniclaude.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart TB
   root["omniclaude — Claude Code plugin layer for the platform"]
-  n0["1 Lifecycle hooks<br/>hook registration manifest"]
+  n0["1 Lifecycle hooks<br/>one registration file per plugin"]
   root --> n0
   n1["2 Hook scripts<br/>per-event shell entrypoints"]
   root --> n1
@@ -1793,7 +1715,7 @@ flowchart TB
   root --> n4
   n5["6 Agent definitions<br/>per-domain agent configs"]
   root --> n5
-  n6["7 Skills<br/>thin UX dispatch triggers"]
+  n6["7 Skills<br/>thin dispatch triggers"]
   root --> n6
   n7["8 Nodes<br/>node dirs holding skill logic"]
   root --> n7
