@@ -25,7 +25,6 @@ them beside the code would not have kept them true to any tag.
 - [`onex-error-code-standards.md`](onex-error-code-standards.md) — ONEX Error Code Standards
 - [`onex-file-headers.md`](onex-file-headers.md) — File Header Conventions
 - [`onex-naming-conventions.md`](onex-naming-conventions.md) — ONEX Naming Conventions
-- [`onex-terminology-guide.md`](onex-terminology-guide.md) — Terminology Guide
 - [`onex-version-semantics.md`](onex-version-semantics.md) — Version Field Semantics in ONEX Models
 - [`omnibase-core-api-documentation.md`](omnibase-core-api-documentation.md) — ONEX Core Public API Reference
 - [`omnibase-core-contract-validator-api.md`](omnibase-core-contract-validator-api.md) — Contract Validator API

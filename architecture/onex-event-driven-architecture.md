@@ -19,7 +19,7 @@ refs: []
 
 **Status**: Complete
 
-> **See Also**: ONEX Terminology Guide for canonical definitions of Event, Intent, and other ONEX concepts.
+> **See Also**: [ONEX Terminology](../reference/onex-terminology.md) for canonical definitions of Event, Intent, and other ONEX concepts.
 
 ## Overview
 

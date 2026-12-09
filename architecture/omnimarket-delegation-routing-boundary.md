@@ -40,7 +40,7 @@ OmniMarket owns the canonical delegation escalation ladder end to end:
 | `node_delegation_orchestrator` | Orchestrator | Drives the correlation-keyed delegation FSM, resolves config-dependent inputs from the routing reducer, and delegates the verdict to the escalation compute. |
 | `node_llm_delegation_call_effect` | Effect | HTTP inference side-effect boundary. The only out-of-process call; no shelled CLI. |
 
-Related delegation nodes (quality gate, shrink-retry, skill orchestrator, routing feedback) live beside these; see [Delegation Routing Contract](delegation-routing-contract.md) and [Delegation Architecture](delegation-architecture.md).
+Related delegation nodes (quality gate, shrink-retry, skill orchestrator, routing feedback) live beside these; see [Delegation Routing Contract](delegation-routing-contract.md) and [Delegation Dispatch Architecture](delegation-dispatch.md).
 
 ## Swappability and enforcement
 
