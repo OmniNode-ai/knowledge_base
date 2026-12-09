@@ -25,7 +25,7 @@ ONEX components depend on interfaces, not on concrete classes. Those interfaces 
 
 The core package states this in the docstring of `omnibase_core/protocols/__init__.py`: "Core-native protocol definitions to replace SPI protocol dependencies ... without external dependencies on omnibase_spi", with the rules "Keep interfaces minimal - only define what Core actually needs" and "Use canonical Enum types for enumerated values (from omnibase_core.enums)".
 
-The rule from the architecture page is that a new protocol interface belongs in `omnibase_spi`, unless it references core-resident runtime types. The registered exception is the local-runtime protocol family and the message-handler protocol, which live in `omnibase_core/protocols/runtime/` because core's local runtime consumes them.
+The rule from the architecture page is that a new protocol interface belongs in `omnibase_spi`, unless it references core-resident runtime types.
 
 Some protocol names exist in both packages (`ProtocolServiceRegistry`, `ProtocolCanonicalSerializer`, `ProtocolConfigurable` and others). They are separate definitions and are not guaranteed to match. The core `ProtocolServiceRegistry`, for example, takes enums where the spi one is typed with `Literal` aliases. Import the one your layer is allowed to see, and read its signature in that package.
 
