@@ -97,7 +97,7 @@ config = ModelCircuitBreakerConfig.from_env(
 | `{prefix}_THRESHOLD`, by default `ONEX_CB_THRESHOLD` | 5 | 1 to 1000 |
 | `{prefix}_RESET_TIMEOUT`, by default `ONEX_CB_RESET_TIMEOUT` | 60.0 seconds | 0 to 3600 |
 
-A value that cannot be parsed as a number raises `ProtocolConfigurationError`. A number outside the allowed range is logged as a warning and the default is used instead, as the [soft-validation ADR](../reference/omnibase-infra-adr-soft-validation-env-parsing.md) describes. `service_name` and `transport_type` are never read from the environment.
+A value that cannot be parsed as a number raises `ProtocolConfigurationError`. `service_name` and `transport_type` are never read from the environment.
 
 ### Choosing between them
 

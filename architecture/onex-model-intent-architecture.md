@@ -58,9 +58,6 @@ The orchestrator-side counterpart, a command sent to another node, is [ModelActi
    ```
 
 2. **The reducer returns it.** A reducer returns its intents in `ModelReducerOutput.intents` (`omnibase_core.models.reducer.model_reducer_output`), a `tuple[ModelIntent, ...]` that defaults to empty.
-3. **The runtime executes it.** Execution is done by the runtime in `omnibase_infra`, not by a method on an effect node. The runtime's `DispatchResultApplier` (`omnibase_infra/runtime/service_dispatch_result_applier.py`) passes the intents to the `IntentExecutor` (`omnibase_infra/runtime/service_intent_executor.py`).
-4. **The executor routes it.** The executor reads the routing key from **`payload.intent_type`**. It never falls back to the outer `ModelIntent.intent_type`; a payload without an `intent_type` raises a `RuntimeHostError`. It looks the key up in its table of effect handlers. An intent type with no registered handler raises a `RuntimeHostError` rather than being dropped. Runtime intent types use a short `{service}.{operation}` form such as `postgres.upsert_registration` or `ledger.append`.
-5. **An effect handler does the I/O.** The handler is called as `await handler.execute(payload, correlation_id=...)`. Effect handlers satisfy `ProtocolIntentEffect`: `async def execute(self, payload: object, *, correlation_id: UUID | None = None) -> None`. The adapters shipped in `omnibase_infra/runtime/intent_effects/` include `IntentEffectPostgresUpsert`, `IntentEffectPostgresUpdate` and `IntentEffectDispatchBridge`.
 
 ## Where it lives
 

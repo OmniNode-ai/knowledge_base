@@ -39,5 +39,5 @@ For the node archetypes themselves (orchestrator, compute, effect, reducer) see 
 ## Current limits
 
 - **omnibase_core and omnibase_infra: lease and epoch are carried, not checked.** Both fields are required, so every action has them, but no code in `omnibase_core` or `omnibase_infra` reads an action's `lease_id` or `epoch` to accept or refuse it, and the workflow executor gives each action its own new lease id with epoch 0.
-- **omnibase_core: timeouts are not enforced at action level.** The field's own description says so: `timeout_ms` is copied from workflow steps and FSM transitions but not enforced when the action runs.
+- **omnibase_core: timeouts are not enforced at action level.**
 - **omnibase_core: retries.** `retry_count` records a number; the model itself retries nothing.
