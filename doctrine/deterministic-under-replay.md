@@ -49,7 +49,7 @@ Anything that decides authoritative state takes everything it needs as input: th
 `omnimarket`'s `node_delivery_replay_projection_compute` is a pure COMPUTE node that folds an ordered event sequence into two signals and, given an expected result, reports whether the replay diverged:
 
 - `projection_checksum`, a sha256 hash chain over the events plus a last-write-wins view, which changes with content and with order;
-- a `ModelReplayCursor`, the highest offset per topic and partition plus the event count, which changes when an event is dropped, added or re-offset but not when events are reordered.
+- a `ModelReplayCursor`, the highest offset per topic and partition plus the event count, which changes when an event is dropped or added, or when a partition's highest offset changes, but not when events are reordered.
 
 Its handler (`handlers/handler_delivery_replay_projection.py`) states the property directly: "No I/O, no clock, no randomness." The tests in `tests/unit/nodes/node_delivery_replay_projection_compute/` include `test_repeated_calls_identical_projection` and `test_reorder_changes_checksum_but_not_cursor`.
 
@@ -59,7 +59,7 @@ A reducer that writes `datetime.now()` into a state column, or reads a row from 
 
 ## Where the code does not yet hold the line
 
-- The node purity checks do not catch clock or randomness reads. `check_node_purity.py` lists `datetime`, `time`, `random`, `uuid` and `secrets` among the standard-library modules a pure node may import, and `ValidatorNodePurity` covers only network clients, environment access and file I/O. A call such as `datetime.now(UTC)` inside a reducer passes both.
+- The two node purity checks above do not catch clock or randomness reads. `check_node_purity.py` lists `datetime`, `time`, `random`, `uuid` and `secrets` among the standard-library modules a pure node may import, and `ValidatorNodePurity` covers only network clients, environment access and file I/O. A call such as `datetime.now(UTC)` inside a reducer passes both. In `omnibase_infra`, a test does catch it: `tests/unit/nodes/reducers/test_reducer_purity.py` fails a `*_reducer.py` or `reducer.py` file under `src/omnibase_infra/nodes/` that calls `datetime.now()` or `datetime.utcnow()` on a line not marked as an exception.
 - The delivery replay node is marked `lifecycle: experimental` and is invoked directly; its contract declares no bus producer or consumer and says determinism "is proven in-process/in-test".
 
 ## Related records
