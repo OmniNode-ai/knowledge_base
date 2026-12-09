@@ -21,3 +21,17 @@ Required approach:
 - durable evidence before deletion
 
 A new system must match or exceed the correctness guarantees of the system it replaces.
+
+## What this means in practice
+
+A developer writing a schema change splits it into an additive step that the running code can still read and a separate destructive step, and declares which is which. They do not edit a migration that has already been applied, and they do not delete a source table or a code path on the strength of a claim that the new path works.
+
+## Where it is enforced
+
+- In `omnibase_infra`, the `node-migration-declaration-check` job in `.github/workflows/ci.yml` checks that applied node migrations are append-only.
+- In `omnibase_infra`, a `forward-only` or `contract` migration is a rollback barrier that only a recorded run of the paired down-migration in `config/migration_down_executions.yaml` lifts.
+
+## Related records
+
+- [ADR-0027](../adrs/ADR-0027-one-application-database-domain-separation.md) applies this principle to the application database: "Migration is additive-first. Source relations remain intact until transformation, cutover, and rollback evidence pass."
+- [Evidence Is a First-Class Output](evidence-is-first-class-output.md) and [Systems Must Be Deterministic Under Replay](deterministic-under-replay.md).
