@@ -24,7 +24,7 @@ Template for building ONEX ORCHESTRATOR nodes. ORCHESTRATOR nodes coordinate **w
 - Nodes are thin shells -- only `__init__` calling `super().__init__(container)`
 - Handlers own ALL business logic
 - YAML contracts define behavior
-- ORCHESTRATOR nodes emit `events[]` and `intents[]` via `ModelHandlerOutput.for_orchestrator(events=[], intents=[])`
+- ORCHESTRATOR nodes emit `events[]` and `intents[]` via `ModelHandlerOutput.for_orchestrator(events=(), intents=())`
 - **ORCHESTRATOR nodes CANNOT return `result`** -- this is enforced at runtime and will raise `ModelOnexError`
 - Only COMPUTE nodes return typed results
 
@@ -61,18 +61,17 @@ contract_version:
   major: 1
   minor: 0
   patch: 0
-node_version: "1.0.0"
+node_version:
+  major: 1
+  minor: 0
+  patch: 0
 name: "node_order_workflow_orchestrator"
 node_type: "ORCHESTRATOR_GENERIC"
 description: "Coordinates the order processing workflow."
 
-input_model:
-  name: "ModelOrchestratorInput"
-  module: "omnibase_core.models.orchestrator.model_orchestrator_input"
+input_model: "omnibase_core.models.orchestrator.model_orchestrator_input.ModelOrchestratorInput"
 
-output_model:
-  name: "ModelOrchestratorOutput"
-  module: "omnibase_core.models.orchestrator"
+output_model: "omnibase_core.models.orchestrator.ModelOrchestratorOutput"
 
 # Workflow definition with execution graph
 workflow_coordination:
@@ -137,9 +136,9 @@ handler_routing:
 
 # Events published to message bus
 published_events:
-  - topic: "{env}.{namespace}.orders.evt.order-validated.v1"
+  - topic: "onex.evt.orders.order-validated.v1"
     event_type: "OrderValidated"
-  - topic: "{env}.{namespace}.orders.evt.order-completed.v1"
+  - topic: "onex.evt.orders.order-completed.v1"
     event_type: "OrderCompleted"
 
 # Intent routing to effect nodes
@@ -201,9 +200,22 @@ All business logic lives in the handler. The handler emits events and intents --
 from __future__ import annotations
 
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
+
+from pydantic import BaseModel, ConfigDict, Field
 
 from omnibase_core.models.dispatch.model_handler_output import ModelHandlerOutput
+
+
+class ModelOrderPlacedEvent(BaseModel):
+    """The one typed request this handler receives."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    correlation_id: UUID
+    order_id: str | None = None
+    customer_id: str | None = None
+    items: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class HandlerOrderPlaced:
@@ -216,58 +228,55 @@ class HandlerOrderPlaced:
     It NEVER returns a typed result -- that is only for COMPUTE handlers.
     """
 
-    async def handle(
-        self,
-        event: dict[str, Any],
-        input_envelope_id: UUID,
-        correlation_id: UUID,
-    ) -> ModelHandlerOutput:
+    async def handle(self, request: ModelOrderPlacedEvent) -> ModelHandlerOutput[None]:
         """Process an order-placed event.
 
+        The handler receives one typed request model. The runtime adapter owns
+        the envelope, so the handler builds ``input_envelope_id`` itself and
+        takes ``correlation_id`` from the request.
+
         Args:
-            event: The order-placed event payload.
-            input_envelope_id: ID of the input envelope that triggered this handler.
-            correlation_id: Correlation ID copied from the input envelope.
+            request: The order-placed event.
 
         Returns:
             ModelHandlerOutput with events and intents. No result.
         """
-        order_id = event.get("order_id")
-        customer_id = event.get("customer_id")
-        items = event.get("items", [])
+        order_id = request.order_id
+        customer_id = request.customer_id
+        items = request.items
 
         # Validate order data
         if not order_id or not items:
             return ModelHandlerOutput.for_orchestrator(
-                input_envelope_id=input_envelope_id,
-                correlation_id=correlation_id,
+                input_envelope_id=uuid4(),
+                correlation_id=request.correlation_id,
                 handler_id="handler-order-placed",
-                events=[
+                events=(
                     {
                         "event_type": "order.validation_failed",
                         "order_id": order_id,
                         "reason": "Missing order_id or items",
-                    }
-                ],
-                intents=[],
+                    },
+                ),
+                intents=(),
             )
 
         total = sum(item.get("price", 0) * item.get("quantity", 0) for item in items)
 
         # Emit events (what happened) and intents (what should happen next)
         return ModelHandlerOutput.for_orchestrator(
-            input_envelope_id=input_envelope_id,
-            correlation_id=correlation_id,
+            input_envelope_id=uuid4(),
+            correlation_id=request.correlation_id,
             handler_id="handler-order-placed",
-            events=[
+            events=(
                 {
                     "event_type": "order.validated",
                     "order_id": order_id,
                     "customer_id": customer_id,
                     "total": total,
-                }
-            ],
-            intents=[
+                },
+            ),
+            intents=(
                 {
                     "intent_type": "payment.process",
                     "target_pattern": f"payment://orders/{order_id}",
@@ -276,8 +285,8 @@ class HandlerOrderPlaced:
                         "amount": total,
                         "customer_id": customer_id,
                     },
-                }
-            ],
+                },
+            ),
         )
 ```
 
@@ -288,10 +297,20 @@ class HandlerOrderPlaced:
 
 from __future__ import annotations
 
-from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
+
+from pydantic import BaseModel, ConfigDict
 
 from omnibase_core.models.dispatch.model_handler_output import ModelHandlerOutput
+
+
+class ModelOrderFulfilledEvent(BaseModel):
+    """The one typed request this handler receives."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    correlation_id: UUID
+    order_id: str | None = None
 
 
 class HandlerOrderFulfilled:
@@ -302,34 +321,27 @@ class HandlerOrderFulfilled:
     """
 
     async def handle(
-        self,
-        event: dict[str, Any],
-        input_envelope_id: UUID,
-        correlation_id: UUID,
-    ) -> ModelHandlerOutput:
+        self, request: ModelOrderFulfilledEvent
+    ) -> ModelHandlerOutput[None]:
         """Process an order-fulfilled event.
 
         Args:
-            event: The order-fulfilled event payload.
-            input_envelope_id: ID of the input envelope that triggered this handler.
-            correlation_id: Correlation ID copied from the input envelope.
+            request: The order-fulfilled event.
 
         Returns:
             ModelHandlerOutput with completion events. No result.
         """
-        order_id = event.get("order_id")
-
         return ModelHandlerOutput.for_orchestrator(
-            input_envelope_id=input_envelope_id,
-            correlation_id=correlation_id,
+            input_envelope_id=uuid4(),
+            correlation_id=request.correlation_id,
             handler_id="handler-order-fulfilled",
-            events=[
+            events=(
                 {
                     "event_type": "order.completed",
-                    "order_id": order_id,
-                }
-            ],
-            intents=[],  # No further side effects needed
+                    "order_id": request.order_id,
+                },
+            ),
+            intents=(),  # No further side effects needed
         )
 ```
 
@@ -350,8 +362,8 @@ output = ModelHandlerOutput.for_orchestrator(
     input_envelope_id=input_envelope_id,
     correlation_id=correlation_id,
     handler_id="handler-order-placed",
-    events=[{"event_type": "order.validated", "order_id": "o123"}],
-    intents=[{"intent_type": "payment.process", "payload": {...}}],
+    events=({"event_type": "order.validated", "order_id": "o123"},),
+    intents=({"intent_type": "payment.process", "payload": {...}},),
 )
 
 # WRONG -- for_orchestrator() does not accept result= (TypeError at call site)
@@ -372,6 +384,8 @@ output = ModelHandlerOutput.for_orchestrator(
 
 # WRONG -- direct construction with result triggers the Pydantic model validator
 # This is where ModelOnexError is actually raised:
+from omnibase_core.enums.enum_node_kind import EnumNodeKind
+
 output = ModelHandlerOutput(
     input_envelope_id=input_envelope_id,
     correlation_id=correlation_id,
@@ -449,7 +463,7 @@ self._step_executor = StepExecutor()
 6. **PEP 604 types**: Use `X | None` not `Optional[X]`, `list[str]` not `List[str]`.
 7. **Pydantic v2**: Use `model_config = ConfigDict(...)` not `class Config:`. Use `pattern=` not `regex=`.
 8. **`ModelONEXContainer`**: Always use `ModelONEXContainer` for DI, never `ModelContainer`.
-9. **No backwards compatibility**: This repo has no external consumers.
+9. **No compatibility shims**: Do not add backwards-compatibility shims in your own node code.
 
 ## Testing
 
@@ -462,6 +476,7 @@ import pytest
 
 from myapp.nodes.node_order_workflow_orchestrator.handlers.handler_order_placed import (
     HandlerOrderPlaced,
+    ModelOrderPlacedEvent,
 )
 
 
@@ -472,13 +487,12 @@ class TestHandlerOrderPlaced:
     async def test_valid_order_emits_events_and_intents(self) -> None:
         handler = HandlerOrderPlaced()
         result = await handler.handle(
-            {
-                "order_id": "o1",
-                "customer_id": "c1",
-                "items": [{"price": 10.0, "quantity": 2}],
-            },
-            input_envelope_id=uuid4(),
-            correlation_id=uuid4(),
+            ModelOrderPlacedEvent(
+                correlation_id=uuid4(),
+                order_id="o1",
+                customer_id="c1",
+                items=[{"price": 10.0, "quantity": 2}],
+            )
         )
 
         # Orchestrator output has events and intents, never result
@@ -491,23 +505,22 @@ class TestHandlerOrderPlaced:
     async def test_missing_items_emits_failure_event(self) -> None:
         handler = HandlerOrderPlaced()
         result = await handler.handle(
-            {"order_id": "o1"},
-            input_envelope_id=uuid4(),
-            correlation_id=uuid4(),
+            ModelOrderPlacedEvent(correlation_id=uuid4(), order_id="o1")
         )
 
         assert result.result is None
         assert result.events[0]["event_type"] == "order.validation_failed"
-        assert result.intents == []
+        assert result.intents == ()
 ```
 
 ## Related Documentation
 
 | Topic | Document |
 |-------|----------|
-| Node archetypes reference | Node Archetypes |
-| Handler contract guide | Handler Contract Guide |
-| Four-node architecture | ONEX Four-Node Architecture |
-| Execution shapes | Canonical Execution Shapes |
-| Container types | Container Types |
-| Coding standards | CLAUDE.md |
+| Node archetypes reference | [Node Archetypes](../reference/onex-node-archetypes.md) |
+| Handler contract guide | [Handler Contract Guide](onex-handler-contracts.md) |
+| Four-node architecture | [ONEX Four-Node Architecture](../architecture/onex-four-node-architecture.md) |
+| Execution shapes | [Canonical Execution Shapes](../architecture/onex-canonical-execution-shapes.md) |
+| Container types | [Container Types](../architecture/onex-container-types.md) |
+| Node types | [Node Types](onex-node-building-02-node-types.md) |
+| ORCHESTRATOR tutorial | [ORCHESTRATOR Node Tutorial](onex-node-building-06-orchestrator-node-tutorial.md) |

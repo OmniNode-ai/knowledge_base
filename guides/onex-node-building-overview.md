@@ -13,14 +13,12 @@ refs: []
 
 <!-- Migrated from omnibase_core:docs/guides/node-building/README.md on 2026-09-02 -->
 
-> **Note**: For authoritative coding standards, see CLAUDE.md.
-
 # Node Building Guide
 
 **Status**: Active
-**Version**: v0.4.0
+**Applies to**: omnibase-core 0.47
 **Target Audience**: Developers building ONEX nodes
-**Prerequisites**: Python 3.12+, Poetry, Basic async/await understanding
+**Prerequisites**: Python 3.12+, `uv`, Basic async/await understanding
 
 ## Overview
 
@@ -43,7 +41,7 @@ from omnibase_core.nodes import NodeCompute, NodeEffect, NodeReducer, NodeOrches
 # All nodes must use the FSM/workflow-driven implementations above
 ```
 
-> **Terminology Reference**: For canonical definitions of ONEX concepts (Event, Intent, Action, Reducer, Orchestrator, Effect, Handler, Projection, Runtime), see ONEX Terminology Guide.
+> **Terminology Reference**: For canonical definitions of ONEX concepts (Event, Intent, Action, Reducer, Orchestrator, Effect, Handler, Projection, Runtime), see the [ONEX Terminology Guide](../reference/onex-terminology-guide.md).
 
 ## Fundamental Concept: Nodes Are Thin Shells
 
@@ -62,7 +60,7 @@ Node (thin shell)
   +-- returns handler output
 ```
 
-For a deep dive into this architecture, see the Handler Architecture Guide.
+For a deep dive into this architecture, see the [Handler Architecture Guide](../architecture/onex-handler-architecture.md).
 
 ### Handler Shape
 
@@ -100,7 +98,7 @@ The tutorials build a COMPUTE node ([first node](omnibase-core-first-node.md), [
 Each tutorial takes you from zero to a working, tested node:
 
 - 03. COMPUTE Node Tutorial - Build a data transformation node
-- 04. EFFECT Node Tutorial - Build a database interaction node
+- 04. EFFECT Node Tutorial - Build a file backup node
 - 05. REDUCER Node Tutorial - Build a data aggregation node
 - 06. ORCHESTRATOR Node Tutorial - Build a workflow coordination node
 
@@ -143,8 +141,8 @@ Before building nodes, ensure you have:
 ### Required
 
 - **Python 3.12+**: `python --version`
-- **Poetry**: `uv --version`
-- **omnibase_core installed**: `uv add omnibase_core` (or local editable install)
+- **uv**: `uv --version`
+- **The ONEX runtime**: `uv pip install omninode-onex` (installs `omnibase_core` and the `onex` command; see [Building on the ONEX runtime](getting-started-local.md))
 - **Basic async/await knowledge**: Understanding of Python async patterns
 
 ### Recommended
@@ -162,11 +160,11 @@ Verify your environment:
 # Check Python version
 python --version  # Should be 3.12+
 
-# Check Poetry
-uv --version  # Should be 1.0+
+# Check uv
+uv --version  # Prints the installed uv version
 
-# Install omnibase_core (if not already installed)
-uv add omnibase_core
+# Install the ONEX runtime (if not already installed)
+uv pip install omninode-onex
 
 # Verify installation (v0.4.0+ with primary node implementations)
 uv run python -c "from omnibase_core.nodes import NodeCompute, NodeReducer, NodeOrchestrator; print('✓ omnibase_core ready!')"
@@ -185,7 +183,7 @@ uv run python -c "from omnibase_core.nodes import NodeCompute, NodeReducer, Node
    - Practice: Build a simple calculator node
 
 3. **Testing** (30 min)
-   - Read: Testing Guide
+   - Read: [Testing Guide](omnibase-core-testing.md)
    - Practice: Test your calculator node
 
 4. **Second Node** (1-2 hours)
@@ -209,7 +207,7 @@ uv run python -c "from omnibase_core.nodes import NodeCompute, NodeReducer, Node
 ### Advanced Path (Experienced Developer)
 
 1. **Deep Dive**
-   - Review: ONEX_FOUR_NODE_ARCHITECTURE.md
+   - Review: [ONEX Four-Node Architecture](../architecture/onex-four-node-architecture.md)
    - Study: Real implementations in `src/omnibase_core/nodes/`
 
 2. **Custom Patterns**
@@ -226,7 +224,7 @@ uv run python -c "from omnibase_core.nodes import NodeCompute, NodeReducer, Node
 
 ```
 # In your project directory
-uv add omnibase_core
+uv add omninode-onex
 
 # Create node structure
 mkdir -p src/your_project/nodes
@@ -240,7 +238,7 @@ touch src/your_project/nodes/__init__.py
 
 ```
 your_project/
-├── pyproject.toml                    # Poetry configuration
+├── pyproject.toml                    # Project configuration
 ├── src/
 │   └── your_project/
 │       ├── __init__.py
@@ -265,7 +263,7 @@ your_project/
 - **Documentation Issues**: File an issue in the repository
 - **Pattern Questions**: Check Patterns Catalog
 - **Code Examples**: See `src/omnibase_core/nodes/` for real implementations
-- **Testing Help**: See Testing Guide
+- **Testing Help**: See the [Testing Guide](omnibase-core-testing.md)
 
 ## Contributing
 
@@ -283,6 +281,6 @@ Ready to start building? Choose your path:
 - **New to nodes?** → What is a Node?
 - **Know the basics?** → COMPUTE Node Tutorial
 - **Need patterns?** → Patterns Catalog
-- **Ready to test?** → Testing Guide
+- **Ready to test?** → [Testing Guide](omnibase-core-testing.md)
 
 Happy node building! 🚀

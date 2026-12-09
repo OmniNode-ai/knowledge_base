@@ -33,7 +33,8 @@ to do when you genuinely need parallelism.
 
 Every node instance (COMPUTE, EFFECT, REDUCER, ORCHESTRATOR) is created for one
 request and discarded after. This is enforced by convention and validated at runtime
-via `ONEX_DEBUG_THREAD_SAFETY`.
+for effect nodes via `ONEX_DEBUG_THREAD_SAFETY` (compute, reducer and orchestrator
+nodes have no such check).
 
 ```python
 # CORRECT: Each request gets its own node instance.
@@ -53,10 +54,10 @@ async def handle_request(input_data):
 
 | Component | Why |
 |-----------|-----|
-| `ModelONEXContainer` | Read-only after initialization |
+| `ModelONEXContainer` | Safe to share once startup registration is done; registry initialization is lock-protected |
 | Frozen Pydantic models | Immutable by construction |
 | `ModelValidatorSubcontract` | Frozen Pydantic model |
-| `ModelValidationResult` | Frozen Pydantic model |
+| `ModelCircuitBreaker` | Internal lock around failure counters and state transitions |
 | Stateless mixin methods | No mutable state to corrupt |
 
 ### What Is NOT Thread-Safe
@@ -65,8 +66,8 @@ async def handle_request(input_data):
 |-----------|---------------|
 | Node instances (all types) | Caches, circuit breakers, FSM state, workflow state |
 | `ModelComputeCache` | LRU eviction, access counts |
-| `ModelCircuitBreaker` | Failure counters, state transitions |
 | `ModelEffectTransaction` | Operation list, rollback state |
+| `ModelValidationResult` / `ModelValidationIssue` | Mutable (not frozen) Pydantic models |
 | `ValidatorBase` / `ValidatorPatterns` | Internal file and rule caches |
 
 **Mitigation for all of the above**: Create a new instance per request. Do not share
@@ -194,14 +195,15 @@ the event bus distribute work:
 
 ```python
 # Orchestrator emits events; the bus delivers to independent node instances.
+from omnibase_core.models.dispatch.model_handler_output import ModelHandlerOutput
 from omnibase_core.models.events.model_event_envelope import ModelEventEnvelope
 
 async def execute_orchestration(self, input_data):
-    events = [
+    events = (
         ModelEventEnvelope(event_type="validate_schema", payload=input_data.schema),
         ModelEventEnvelope(event_type="validate_permissions", payload=input_data.auth),
         ModelEventEnvelope(event_type="validate_quota", payload=input_data.usage),
-    ]
+    )
     return ModelHandlerOutput.for_orchestrator(
         input_envelope_id=input_envelope_id,  # from handler args
         correlation_id=correlation_id,         # from handler args
@@ -218,13 +220,22 @@ dispatch to worker processes:
 
 ```python
 # Orchestrator emits an intent to run CPU-bound work in a separate process.
+from omnibase_core.models.dispatch.model_handler_output import ModelHandlerOutput
+from omnibase_core.models.reducer.model_intent import ModelIntent
+from omnibase_core.models.reducer.payloads import ModelPayloadExtension
+
 async def execute_orchestration(self, input_data):
-    intents = [
+    intents = (
         ModelIntent(
-            action="spawn_worker",
-            payload={"task": "compress_dataset", "data_ref": input_data.data_ref},
+            intent_type="spawn_worker",
+            target="worker-pool",
+            payload=ModelPayloadExtension(
+                extension_type="plugin.spawn_worker",
+                plugin_name="dataset-compressor",
+                data={"task": "compress_dataset", "data_ref": input_data.data_ref},
+            ),
         ),
-    ]
+    )
     return ModelHandlerOutput.for_orchestrator(
         input_envelope_id=input_envelope_id,  # from handler args
         correlation_id=correlation_id,         # from handler args
@@ -267,7 +278,7 @@ correct architectural pattern instead.
 | `threading.Lock` / `RLock` | A different scoping boundary. Create per-request instances instead of sharing one instance with a lock. |
 | `ThreadPoolExecutor` | Event bus fan-out (cross-node) or `asyncio.gather` (within-node). For CPU-bound work, use orchestrator intents to spawn worker processes. |
 | `threading.local()` | Per-request instance creation. The request handler creates a fresh node; no thread-local storage needed. |
-| `threading.Timer` | The `EFFECT_TIMEOUT_BEHAVIOR` subcontract. See EFFECT_TIMEOUT_BEHAVIOR.md. |
+| `threading.Timer` | The effect timeout behavior. See [Effect Timeout Behavior](../architecture/onex-effect-timeout-behavior.md). |
 | `threading.Semaphore` | Rate limiting via the effect subcontract's circuit breaker configuration or an external rate limiter service. |
 | Shared mutable cache | Per-request computation (COMPUTE nodes are cheap) or an external cache service accessed via an EFFECT node. |
 
@@ -281,7 +292,7 @@ Timeouts in ONEX are contract-driven, not manual-threading-driven.
 
 The `operation_timeout_ms` field in the effect subcontract controls overall timeout
 including retries. The timeout is checked **before** each retry attempt, not during
-operation execution. See EFFECT_TIMEOUT_BEHAVIOR.md
+operation execution. See [Effect Timeout Behavior](../architecture/onex-effect-timeout-behavior.md)
 for the full specification.
 
 ```yaml
@@ -292,7 +303,9 @@ effect_subcontract:
       io_config:
         handler_type: http
         timeout_ms: 10000              # 10s per individual HTTP call
-      max_retries: 3
+      retry_policy:
+        enabled: true
+        max_retries: 3
 ```
 
 **Key behaviors**:
@@ -306,8 +319,8 @@ effect_subcontract:
 
 The `pipeline_timeout_ms` field in `ModelComputeSubcontract` wraps execution in a
 `ThreadPoolExecutor` with `future.result(timeout=...)`. If the timeout fires, the
-background thread (a daemon thread) continues running but its result is discarded.
-Daemon threads are terminated automatically on process exit.
+worker thread keeps running to completion in the background and its result is discarded.
+Because executor threads are not daemon threads, a stuck step can delay interpreter shutdown.
 
 ### Cancellation Signals
 
@@ -318,7 +331,7 @@ always propagate through the decorator contract. They are never caught or wrappe
 
 ## 6. Container and Service Registry Thread Safety
 
-`ModelONEXContainer` is safe to share across threads after initialization:
+`ModelONEXContainer` is safe to share across threads once startup registration is done:
 
 - Service registration happens once during startup.
 - `get_service()` performs a read-only dictionary lookup.
@@ -340,8 +353,9 @@ execution within a process. Each xdist worker is a separate process with its own
 validator instances.
 
 For validation work, create a fresh validator instance per validation call or per
-thread. Frozen contract models (`ModelValidatorSubcontract`, `ModelValidationResult`,
-`ModelValidationIssue`) are safe to share.
+thread. `ModelValidatorSubcontract` is frozen and safe to share; `ModelValidationResult`
+and `ModelValidationIssue` are mutable, so treat them as read-only once produced or copy
+them per request.
 
 ---
 
@@ -368,14 +382,14 @@ Before deploying ONEX nodes in production:
 ### Timeout Configuration
 
 - [ ] **Handler timeout <= operation timeout**: Individual call timeouts fire before
-      the overall operation timeout. See EFFECT_TIMEOUT_BEHAVIOR.md.
+      the overall operation timeout. See [Effect Timeout Behavior](../architecture/onex-effect-timeout-behavior.md).
 - [ ] **Timeout values account for backoff**: With exponential backoff and retries,
       total time grows quickly. Set `operation_timeout_ms` accordingly.
 
 ### Monitoring
 
 - [ ] **Thread count baseline**: Monitor `threading.active_count()` for unexpected
-      growth from compute pipeline timeouts (daemon threads may accumulate under
+      growth from compute pipeline timeouts (timed-out worker threads may accumulate under
       heavy timeout load).
 - [ ] **Circuit breaker state**: Monitor circuit breaker transitions for reliability
       issues in EFFECT nodes.
@@ -384,8 +398,8 @@ Before deploying ONEX nodes in production:
 
 ### Resource Cleanup
 
-- [ ] **Graceful shutdown**: Process exit cleanly terminates daemon threads from
-      compute pipeline timeouts (Python handles this automatically for daemon threads).
+- [ ] **Graceful shutdown**: Worker threads from compute pipeline timeouts are not
+      daemon threads; a step that never returns can delay process exit.
 - [ ] **Transaction isolation**: Each effect operation creates its own transaction.
       No transaction objects are shared across concurrent operations.
 
@@ -395,8 +409,8 @@ Before deploying ONEX nodes in production:
 
 | Topic | Document |
 |-------|----------|
-| Effect timeout specification | EFFECT_TIMEOUT_BEHAVIOR.md |
-| Four-node architecture | ONEX_FOUR_NODE_ARCHITECTURE.md |
+| Effect timeout specification | [Effect Timeout Behavior](../architecture/onex-effect-timeout-behavior.md) |
+| Four-node architecture | [ONEX Four-Node Architecture](../architecture/onex-four-node-architecture.md) |
 | Debug thread safety constant | constants_effect.py |
 | Effect execution mixin | mixin_effect_execution.py |
 

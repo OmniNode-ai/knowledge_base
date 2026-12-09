@@ -13,8 +13,8 @@ refs: []
 
 ## The Problem
 
-When an orchestrator (e.g. `epic-team`, `session`, `pipeline-fill`) dispatches a worker via
-`Agent(team_name=...)`, the worker runs in a fresh Claude Code session. In fresh sessions,
+When an orchestrator (e.g. `epic_team`, `session`, `pipeline_fill`) dispatches a worker via
+`Agent(team_name=...)`, the worker runs in a fresh Claude Code session. In some Claude Code versions and modes,
 the `Agent` tool (along with `SendMessage`, `TaskCreate`, `TaskUpdate`, `TaskGet`) is
 **deferred** — the schema is not pre-loaded.
 
@@ -35,13 +35,12 @@ All orchestrator skills that spawn workers are affected:
 
 | Skill | Spawns workers? | Worker needs Agent? |
 |-------|----------------|---------------------|
-| `epic-team` | Yes (ticket-pipeline per ticket) | Yes (verifier sub-agents) |
-| `session` | Yes (Phase 3 dispatch) | Yes (merge-sweep, epic-team workers) |
-| `pipeline-fill` | Yes (ticket-pipeline workers) | Yes |
-| `ticket-pipeline` | Conditionally | Yes (verifier agents) |
-| `merge-sweep` | Yes (pr-polish Track B) | Yes |
-| `build-loop` | Yes (closeout workers) | Yes |
-| `overnight` | Yes (merge-sweep + build-loop workers) | Yes |
+| `epic_team` | Yes (ticket_pipeline per ticket) | Yes (verifier sub-agents) |
+| `session` | Yes (Phase 3 dispatch) | Yes (merge_sweep, epic_team workers) |
+| `pipeline_fill` | Yes (ticket_pipeline workers) | Yes |
+| `ticket_pipeline` | Conditionally | Yes (verifier agents) |
+| `merge_sweep` | Yes (pr_polish Track B) | Yes |
+| `build_loop` | Yes (closeout workers) | Yes |
 | `autopilot` | Yes (phase sub-workers) | Yes |
 
 ## The Fix (Zero-Effort Workaround)
@@ -58,15 +57,16 @@ remainder of the worker session.
 
 ## Where It's Documented
 
-Each affected orchestrator skill's `SKILL.md` now contains a **"Tools Required"**
-section at the top of its body that explains this requirement and shows the exact call to
-include in dispatch prompts.
+The `epic_team`, `pipeline_fill` and `ticket_pipeline` skills carry a **"Tools Required"**
+section in their `SKILL.md` that explains this requirement and shows the exact call to
+include in dispatch prompts; `session`, `merge_sweep`, `build_loop` and `autopilot` do not
+yet.
 
 ## Why Not Fix It in the Platform?
 
 As of 2026-04-13, there is no `deferred_tools` knob in `settings.json` or the plugin
-manifest to universally pre-load schemas. The `Agent` tool is always deferred in fresh
-sessions. Changing this would require a Claude Code platform change outside our control.
+manifest to universally pre-load schemas. The `Agent` tool may be deferred in fresh
+sessions, depending on the Claude Code version and mode. Changing this would require a Claude Code platform change outside our control.
 
 The skill-level documentation fix is the correct approach: it makes the requirement explicit
 and co-located with the dispatch logic, so future skill authors encounter it when writing
@@ -79,7 +79,7 @@ If you are writing a new skill that:
 2. Those workers may themselves need to dispatch agents
 
 Then:
-1. Add a **"Tools Required"** section to your `SKILL.md` (copy from `epic-team/SKILL.md`)
+1. Add a **"Tools Required"** section to your `SKILL.md` (copy from `epic_team/SKILL.md`)
 2. Include the `ToolSearch` call as the first line of every dispatch prompt
 3. Add your skill to the table above
 

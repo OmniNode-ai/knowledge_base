@@ -87,7 +87,7 @@ registry.register(ModelPipelineHook(
     callable_ref="app.hooks.cleanup",
 ))
 
-# Step 3: Freeze registry (required before building plan)
+# Step 3: Freeze registry (recommended before building plan; the builder does not enforce it)
 registry.freeze()
 
 # Step 4: Build execution plan
@@ -181,8 +181,8 @@ The phase-based defaults cover most use cases, but you can customize `fail_fast`
 ```python
 # Custom fail-fast behavior (advanced use case)
 from omnibase_core.pipeline import (
-    ModelExecutionPlan,
     ModelPhaseExecutionPlan,
+    ModelPipelineExecutionPlan,
     ModelPipelineHook,
 )
 
@@ -194,7 +194,7 @@ custom_after_phase = ModelPhaseExecutionPlan(
 )
 
 # Use in custom execution plan
-custom_plan = ModelExecutionPlan(
+custom_plan = ModelPipelineExecutionPlan(
     phases={"after": custom_after_phase}
 )
 ```
@@ -220,10 +220,10 @@ custom_plan = ModelExecutionPlan(
                              |
                              | build()
                              v
-                    +------------------+
-                    | ModelExecutionPlan |
-                    |  (frozen, shareable) |
-                    +---------+----------+
+            +----------------------------+
+            | ModelPipelineExecutionPlan |
+            |    (frozen, shareable)     |
+            +-------------+--------------+
                               |
                               v
                     +------------------+
@@ -278,7 +278,7 @@ registry.freeze()
 # Read operations (safe after freeze)
 hooks = registry.get_hooks_by_phase("execute")
 all_hooks = registry.get_all_hooks()
-hook = registry.get_hook_by_id("my-hook")
+hook = registry.get_hook_by_name("my-hook")
 is_frozen = registry.is_frozen
 ```
 
@@ -290,7 +290,7 @@ is_frozen = registry.is_frozen
 | `freeze()` | Lock registry (idempotent) | Yes | Yes (no-op) |
 | `get_hooks_by_phase(phase)` | Get hooks for phase | Yes | Yes (returns copy) |
 | `get_all_hooks()` | Get all hooks | Yes | Yes (returns copy) |
-| `get_hook_by_id(id)` | Get hook by ID | Yes | Yes |
+| `get_hook_by_name(name)` | Get hook by name | Yes | Yes |
 | `is_frozen` | Check frozen state | Yes | Yes |
 
 ### BuilderExecutionPlan
@@ -303,7 +303,7 @@ from omnibase_core.enums import EnumHandlerTypeCategory
 
 # Create builder (enforce_hook_typing=True is the default)
 builder = BuilderExecutionPlan(
-    registry=registry,                          # Must be frozen
+    registry=registry,                          # Freeze before building (not enforced)
     contract_category=EnumHandlerTypeCategory.COMPUTE,  # Optional type validation
     # enforce_hook_typing=True is the default - raises error on type mismatch
 )
@@ -336,12 +336,12 @@ for warning in warnings:
    - Hooks sorted by dependencies first
    - Priority as tie-breaker (lower value = earlier)
 
-### ModelExecutionPlan
+### ModelPipelineExecutionPlan
 
 Frozen execution plan ready for the pipeline runner.
 
 ```python
-from omnibase_core.pipeline import ModelExecutionPlan, PipelinePhase
+from omnibase_core.pipeline import ModelPipelineExecutionPlan, PipelinePhase
 
 # Created by BuilderExecutionPlan.build()
 plan, _ = builder.build()
@@ -358,7 +358,7 @@ total = plan.total_hooks
 category = plan.contract_category
 
 # Create empty plan
-empty = ModelExecutionPlan.empty()
+empty = ModelPipelineExecutionPlan.empty()
 ```
 
 ### RunnerPipeline
@@ -776,13 +776,13 @@ threads = [
 |-----------|-------------|-------|
 | `RegistryHook` (before freeze) | No | Single-threaded registration |
 | `RegistryHook` (after freeze) | Yes | Returns copies |
-| `ModelExecutionPlan` | Yes | Frozen, immutable |
+| `ModelPipelineExecutionPlan` | Yes | Frozen, immutable |
 | `ModelPipelineHook` | Yes | Frozen, immutable |
 | `RunnerPipeline` | No | Create per execution |
 | `ModelPipelineContext` | No | Mutable, single execution |
-| `BuilderExecutionPlan` | Yes | Stateless operation |
+| `BuilderExecutionPlan` | No | Use one instance per thread; the plan it produces is immutable and shareable |
 
-For detailed threading guidance, see Threading Guide.
+For detailed threading guidance, see the [Threading Guide](onex-threading.md).
 
 ## Exception Reference
 
@@ -1314,30 +1314,13 @@ for warning in warnings:
 - [ ] Remove explicit `enforce_hook_typing=False` after migration is complete
 - [ ] Run tests to verify no `HookTypeMismatchError` is raised unexpectedly
 
-**See also**: CHANGELOG.md for full release notes and additional migration examples.
-
-### Backwards Compatibility Aliases
-
-The module provides backwards compatibility aliases:
-
-```python
-# New names (preferred)
-from omnibase_core.pipeline import (
-    RegistryHook,
-    BuilderExecutionPlan,
-    RunnerPipeline,
-    ComposerMiddleware,
-)
-
-```
 
 ## Related Documentation
 
-- Threading Guide - Detailed thread safety guidance
-- ONEX Four-Node Architecture - Node type overview
-- Error Handling Best Practices - Error handling patterns
+- [Threading Guide](onex-threading.md) - Detailed thread safety guidance
+- [ONEX Four-Node Architecture](../architecture/onex-four-node-architecture.md) - Node type overview
+- [Error Handling Best Practices](onex-error-handling-best-practices.md) - Error handling patterns
 
 ---
 
 **Version**: 1.1.0
-**Related PR**: #291 — Pipeline Runner & Hook Registry; `enforce_hook_typing` default changed to `True` in v0.6.0

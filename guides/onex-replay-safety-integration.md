@@ -35,19 +35,19 @@ This guide explains how to integrate the `ServiceReplaySafetyEnforcer` into your
 
 ## System Architecture
 
-The replay safety system consists of three main components:
+The replay safety system consists of one enforcer, three injectors, an effect recorder and an audit trail:
 
 ```
                           ServiceReplaySafetyEnforcer
                                      |
            +-------------------------+-------------------------+
            |                         |                         |
-    InjectorTime            InjectorRNG              InjectorUUID
+  ServiceTimeInjector     ServiceRNGInjector          InjectorUUID
     (time effects)         (random effects)         (uuid effects)
            |                         |                         |
            +-----------+-------------+-----------+-------------+
                        |                         |
-                RecorderEffect              ServiceAuditTrail
+             ServiceEffectRecorder          ServiceAuditTrail
               (network/db effects)          (decision tracking)
 ```
 
@@ -56,10 +56,10 @@ The replay safety system consists of three main components:
 | Component | Purpose | Thread-Safe? |
 |-----------|---------|--------------|
 | `ServiceReplaySafetyEnforcer` | Classifies effects and applies enforcement policy | No |
-| `InjectorTime` | Provides deterministic time values | Yes |
-| `InjectorRNG` | Provides seeded random number generation | No |
+| `ServiceTimeInjector` | Provides deterministic time values | Yes |
+| `ServiceRNGInjector` | Provides seeded random number generation | No |
 | `InjectorUUID` | Provides deterministic UUID generation | No |
-| `RecorderEffect` | Records and replays external effect results | No |
+| `ServiceEffectRecorder` | Records and replays external effect results | No |
 | `ServiceAuditTrail` | Tracks all enforcement decisions | No |
 
 ## Enforcement Modes
@@ -119,22 +119,22 @@ from datetime import datetime, timezone
 from omnibase_core.services.replay.service_replay_safety_enforcer import (
     ServiceReplaySafetyEnforcer,
 )
-from omnibase_core.services.replay.injector_time import InjectorTime
-from omnibase_core.services.replay.injector_rng import InjectorRNG
+from omnibase_core.services.replay.service_time_injector import ServiceTimeInjector
+from omnibase_core.services.replay.service_rng_injector import ServiceRNGInjector
 from omnibase_core.services.replay.injector_uuid import InjectorUUID
-from omnibase_core.services.replay.recorder_effect import RecorderEffect
+from omnibase_core.services.replay.service_effect_recorder import ServiceEffectRecorder
 from omnibase_core.services.replay.service_audit_trail import ServiceAuditTrail
 from omnibase_core.enums.replay import EnumEnforcementMode, EnumRecorderMode
 
 # Create injectors for deterministic values
-time_injector = InjectorTime(
+time_injector = ServiceTimeInjector(
     fixed_time=datetime(2024, 6, 15, 12, 0, 0, tzinfo=timezone.utc)
 )
-rng_injector = InjectorRNG(seed=42)
+rng_injector = ServiceRNGInjector(seed=42)
 uuid_injector = InjectorUUID(mode=EnumRecorderMode.RECORDING)
 
 # Create effect recorder for network/database effects
-effect_recorder = RecorderEffect(mode=EnumRecorderMode.RECORDING)
+effect_recorder = ServiceEffectRecorder(mode=EnumRecorderMode.RECORDING)
 
 # Create the enforcer with all components
 enforcer = ServiceReplaySafetyEnforcer(
@@ -156,16 +156,16 @@ audit_trail = ServiceAuditTrail()
 During the initial execution, record all non-deterministic values:
 
 ```python
-from omnibase_core.services.replay.injector_time import InjectorTime
-from omnibase_core.services.replay.injector_rng import InjectorRNG
+from omnibase_core.services.replay.service_time_injector import ServiceTimeInjector
+from omnibase_core.services.replay.service_rng_injector import ServiceRNGInjector
 from omnibase_core.services.replay.injector_uuid import InjectorUUID
-from omnibase_core.services.replay.recorder_effect import RecorderEffect
+from omnibase_core.services.replay.service_effect_recorder import ServiceEffectRecorder
 from omnibase_core.enums.replay import EnumRecorderMode
 
 # Recording mode - captures values as they're generated
-rng_injector = InjectorRNG(seed=None)  # Auto-generates secure seed
+rng_injector = ServiceRNGInjector(seed=None)  # Auto-generates secure seed
 uuid_injector = InjectorUUID(mode=EnumRecorderMode.RECORDING)
-effect_recorder = RecorderEffect(mode=EnumRecorderMode.RECORDING)
+effect_recorder = ServiceEffectRecorder(mode=EnumRecorderMode.RECORDING)
 
 # Execute your pipeline
 random_value = rng_injector.random()
@@ -200,7 +200,7 @@ from omnibase_core.models.replay.model_effect_record import ModelEffectRecord
 # recorded_data = load_from_manifest()
 
 # Recreate injectors with recorded values
-rng_injector = InjectorRNG(seed=recorded_data["rng_seed"])
+rng_injector = ServiceRNGInjector(seed=recorded_data["rng_seed"])
 uuid_injector = InjectorUUID(
     mode=EnumRecorderMode.REPLAYING,
     recorded_uuids=[UUID(u) for u in recorded_data["uuids"]],
@@ -208,7 +208,7 @@ uuid_injector = InjectorUUID(
 
 # Recreate effect recorder with recorded results
 records = [ModelEffectRecord(**r) for r in recorded_data["effects"]]
-effect_recorder = RecorderEffect(
+effect_recorder = ServiceEffectRecorder(
     mode=EnumRecorderMode.REPLAYING,
     records=records,
 )
@@ -316,18 +316,18 @@ from datetime import datetime, timezone
 from omnibase_core.services.replay.service_replay_safety_enforcer import (
     ServiceReplaySafetyEnforcer,
 )
-from omnibase_core.services.replay.injector_time import InjectorTime
-from omnibase_core.services.replay.injector_rng import InjectorRNG
+from omnibase_core.services.replay.service_time_injector import ServiceTimeInjector
+from omnibase_core.services.replay.service_rng_injector import ServiceRNGInjector
 from omnibase_core.services.replay.injector_uuid import InjectorUUID
 from omnibase_core.enums.replay import EnumEnforcementMode, EnumRecorderMode
 
 @pytest.fixture
 def replay_safe_enforcer():
     """Fixture providing a fully configured enforcer for deterministic tests."""
-    time_injector = InjectorTime(
+    time_injector = ServiceTimeInjector(
         fixed_time=datetime(2024, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
     )
-    rng_injector = InjectorRNG(seed=12345)
+    rng_injector = ServiceRNGInjector(seed=12345)
     uuid_injector = InjectorUUID(mode=EnumRecorderMode.PASS_THROUGH)
 
     return ServiceReplaySafetyEnforcer(
@@ -387,20 +387,27 @@ from omnibase_core.models.container.model_onex_container import ModelONEXContain
 from omnibase_core.services.replay.service_replay_safety_enforcer import (
     ServiceReplaySafetyEnforcer,
 )
-from omnibase_core.services.replay.injector_time import InjectorTime
-from omnibase_core.services.replay.injector_rng import InjectorRNG
+from omnibase_core.services.replay.service_time_injector import ServiceTimeInjector
+from omnibase_core.services.replay.service_rng_injector import ServiceRNGInjector
 from omnibase_core.enums.replay import EnumEnforcementMode
+from omnibase_core.protocols.replay import (
+    ProtocolReplaySafetyEnforcer,
+    ProtocolRNGService,
+    ProtocolTimeService,
+)
 
 
-def configure_replay_services(container: ModelONEXContainer, mode: EnumEnforcementMode):
+async def configure_replay_services(
+    container: ModelONEXContainer, mode: EnumEnforcementMode
+):
     """Configure replay services in the DI container."""
     # Register time service
-    time_injector = InjectorTime()  # Production mode
-    container.register_service("ProtocolTimeService", time_injector)
+    time_injector = ServiceTimeInjector()  # Production mode
+    await container.service_registry.register_instance(ProtocolTimeService, time_injector)
 
     # Register RNG service
-    rng_injector = InjectorRNG()  # Auto-seeded for production
-    container.register_service("ProtocolRNGService", rng_injector)
+    rng_injector = ServiceRNGInjector()  # Auto-seeded for production
+    await container.service_registry.register_instance(ProtocolRNGService, rng_injector)
 
     # Register enforcer
     enforcer = ServiceReplaySafetyEnforcer(
@@ -408,7 +415,9 @@ def configure_replay_services(container: ModelONEXContainer, mode: EnumEnforceme
         time_injector=time_injector,
         rng_injector=rng_injector,
     )
-    container.register_service("ProtocolReplaySafetyEnforcer", enforcer)
+    await container.service_registry.register_instance(
+        ProtocolReplaySafetyEnforcer, enforcer
+    )
 
     return container
 ```
@@ -434,12 +443,12 @@ ModelOnexError: Non-deterministic effect 'time.now' (time) blocked in strict mod
 2. **Inject the appropriate service** - Use the corresponding injector:
    ```python
    # For time effects
-   from omnibase_core.services.replay.injector_time import InjectorTime
-   time_svc = InjectorTime(fixed_time=datetime.now(timezone.utc))
+   from omnibase_core.services.replay.service_time_injector import ServiceTimeInjector
+   time_svc = ServiceTimeInjector(fixed_time=datetime.now(timezone.utc))
 
    # For random effects
-   from omnibase_core.services.replay.injector_rng import InjectorRNG
-   rng_svc = InjectorRNG(seed=42)
+   from omnibase_core.services.replay.service_rng_injector import ServiceRNGInjector
+   rng_svc = ServiceRNGInjector(seed=42)
 
    # For UUID effects
    from omnibase_core.services.replay.injector_uuid import InjectorUUID
@@ -469,10 +478,10 @@ ModelOnexError: Non-deterministic effect 'time.now' (time) blocked in strict mod
    ```
 
 3. **Address each warned effect type**:
-   - Replace direct `datetime.now()` calls with `InjectorTime`
-   - Replace `random.random()` calls with `InjectorRNG`
+   - Replace direct `datetime.now()` calls with `ServiceTimeInjector`
+   - Replace `random.random()` calls with `ServiceRNGInjector`
    - Replace `uuid.uuid4()` calls with `InjectorUUID`
-   - Record external API calls with `RecorderEffect`
+   - Record external API calls with `ServiceEffectRecorder`
 
 4. **Switch to STRICT mode** once no warnings are generated:
    ```python
@@ -598,7 +607,7 @@ class MyEffectNode(NodeEffect):
     Effect node that makes external API calls.
 
     Replay Safety:
-        - Uses InjectorTime for timestamps (effect: time.now)
+        - Uses ServiceTimeInjector for timestamps (effect: time.now)
         - Records HTTP responses (effect: http.get)
         - Requires seed in manifest for RNG (effect: random.choice)
     """
@@ -700,9 +709,9 @@ def record_decision_safely(
 
 ## Related Documentation
 
-- THREADING.md - Thread safety patterns
-- Node Building Guide - Node architecture
-- Effect Node Tutorial - Effect patterns
+- [Threading Guide](onex-threading.md) - Thread safety patterns
+- [Node Building Guide](onex-node-building-overview.md) - Node architecture
+- [Effect Node Tutorial](onex-node-building-04-effect-node-tutorial.md) - Effect patterns
 
 ## Version History
 
