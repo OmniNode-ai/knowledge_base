@@ -32,11 +32,6 @@ They must never silently corrupt state.
 
 State-transition logic lives in a node with the REDUCER archetype, not in an effect node, a consumer loop or a script. A reducer returns the next state and its intents and does no I/O; an effect node carries out each intent. The contract or the handler says which of the four outcomes an old or out-of-order event gets, and a test of out-of-order handling proves it. A reducer never reads a file, a database or the environment to decide a transition.
 
-## Where it is enforced
-
-- **omnibase_core.** `scripts/check_node_purity.py` checks that COMPUTE and REDUCER nodes stay free of I/O, networking, subprocesses and cached state, and runs as the `node-purity-check` job of `.github/workflows/ci.yml`.
-- **omnimarket.** `.pre-commit-config.yaml` runs omnibase_core's `node-purity` pre-commit hook over every `node_*_compute` and `node_*_reducer` directory.
-
 ## Current limits
 
 - In omnibase_core and omnimarket, the purity check does not see a reducer that applies every event it receives, so the node's own out-of-order tests must catch it.
