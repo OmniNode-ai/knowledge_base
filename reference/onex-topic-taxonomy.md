@@ -30,7 +30,7 @@ The rules, as enforced by `validate_topic_suffix` in `omnibase_core.validation.v
 4. The second segment, the kind, is one of `cmd`, `evt`, `intent`, `snapshot` or `dlq`.
 5. The producer and event-name segments are kebab-case: lowercase letters, digits and single
    hyphens, starting with a letter and not ending with a hyphen.
-6. The last segment is `v` followed by an integer.
+6. The last segment is `v` followed by an integer of at least 1.
 7. The name does not start with an environment prefix (`dev`, `staging`, `prod`, `test` or
    `local`).
 8. It contains no control characters.
@@ -45,7 +45,7 @@ The constants behind these rules (`TOPIC_PREFIX`, `ENV_PREFIXES`, `VALID_TOPIC_K
 |------|---------|
 | `evt` | An event: something that happened, an immutable fact |
 | `cmd` | A command: a request for something to be done |
-| `intent` | An intent: a request for an outcome, usually carried out by an effect node |
+| `intent` | An intent: a desire to achieve an outcome, routed to an effect node |
 | `snapshot` | A state snapshot, typically on a compacted topic |
 | `dlq` | A dead-letter topic holding messages that failed processing |
 
@@ -87,7 +87,7 @@ A topic name is declared once and read everywhere else.
 
 - **Node contracts.** A node lists the topics it uses in the `event_bus` section of its
   `contract.yaml`, under `subscribe_topics` and `publish_topics`. The runtime reads these and wires
-  the bus. Node code does not spell topic names; see
+  the bus, so node code takes its topics from the contract; see
   [Repository map and runtime concepts](../architecture/repository-map-and-runtime-concepts.md).
 - **Shared wire names.** `omnibase_core.topics.TopicBase` is a string enum of topic names that
   several repositories share, loaded from `topic_base_names.yaml` beside it. `build_topic(base)`
@@ -112,7 +112,9 @@ topic_name("registration", "events")   # 'onex.registration.events'
 
 The module defines such names for four domains (`TOPIC_REGISTRATION_*`, `TOPIC_DISCOVERY_*`,
 `TOPIC_RUNTIME_*`, `TOPIC_METRICS_*`). These names do not pass `validate_topic_suffix` and are not
-the names node contracts declare. The parts of the module still in use are:
+the names node contracts declare. Two `omnibase_core` mixins, the discovery responder and the
+introspection mixin, still use `TOPIC_DISCOVERY_COMMANDS` and `TOPIC_DISCOVERY_EVENTS`. The module
+also holds:
 
 - the mapping between the short kind tokens and `EnumTopicType` values
   (`get_token_to_topic_type()`, `get_topic_type_to_token()`), for example `evt` to
@@ -120,20 +122,13 @@ the names node contracts declare. The parts of the module still in use are:
 - three platform baseline topics already in the five-segment form, wired at runtime start rather
   than through contracts: `onex.evt.platform.contract-registered.v1`,
   `onex.evt.platform.contract-deregistered.v1` and `onex.evt.platform.node-heartbeat.v1`
-  (`PLATFORM_BASELINE_TOPIC_SUFFIXES`);
-- retention and cleanup defaults per type:
+  (`PLATFORM_BASELINE_TOPIC_SUFFIXES`).
 
-| Type | `retention.ms` | Cleanup policy |
-|------|----------------|----------------|
-| commands | 604800000 (7 days) | `delete` |
-| events | 2592000000 (30 days) | `delete` |
-| intents | 86400000 (1 day) | `delete` |
-| snapshots | 604800000 (7 days) | `compact,delete` |
-| audit | 2592000000 (30 days) | |
-
-These are defaults defined in core. The partition count and retention of a provisioned topic come
-from the topic's own specification in `omnibase_infra`, described in
-[Event streaming topics](../architecture/event-streaming-topics.md).
+The module also defines per-type retention and cleanup constants (`RETENTION_MS_*` and
+`CLEANUP_POLICY_*`). The partition count and retention of a provisioned topic come from the
+`topic_config` in the topic's own contract, with a default partition count when it gives none, as
+described in [Event streaming topics](../architecture/event-streaming-topics.md), not from these
+constants.
 
 ## Related
 

@@ -13,7 +13,7 @@ refs: []
 
 The topic catalog answers one question for a running platform: which topics exist, and which
 nodes publish to and subscribe to each one. A dashboard or any other client sends a query on the
-bus and gets back a snapshot listing every topic with its publisher and subscriber counts.
+bus and gets back a snapshot listing the active topics with their publisher and subscriber counts.
 
 The catalog does not create topics or decide where messages go. Topics are created from node
 contracts at runtime start (see [Event streaming topics](event-streaming-topics.md)); the catalog
@@ -58,8 +58,11 @@ async def build_catalog(
 Two classes implement it. When the orchestrator is wired
 (`nodes/node_registration_orchestrator/wiring.py`), it asks the container for
 `HandlerTopicCatalogPostgres` first and falls back to `ServiceTopicCatalog`. If neither is
-registered, `HandlerTopicCatalogQuery` is not registered and the query topic has no handler.
-Which of the two a given deployment uses depends on what its container registers.
+registered, that wiring does not register `HandlerTopicCatalogQuery`. The orchestrator contract
+also marks the handler `zero_arg_constructible`, so the runtime's contract-driven wiring can build
+it with no catalog service, and it then answers every query with an empty catalog and the warning
+`internal_error`. Which of the two services a given deployment uses depends on what its container
+registers.
 
 ### `HandlerTopicCatalogPostgres` (database)
 
@@ -69,9 +72,9 @@ pool=None, topic_resolver=None, query_timeout_seconds=5.0)` reads the `subscribe
 registered node.
 
 - **Version.** The catalog version is computed from `md5(MAX(updated_at)::text)` over that table,
-  taking the last eight hex digits as an integer. It changes whenever a registration row changes.
-- **Cache.** Responses are cached in the process by version; while the version is unchanged, the
-  cached response is returned without reading the rows again.
+  taking the last eight hex digits as an integer. It changes when the newest `updated_at` changes.
+- **Cache.** Responses are cached in the process by version. Each call reads the version; while it
+  is unchanged, the cached response is returned without reading the rows again.
 - **Failures.** Each query has a `query_timeout_seconds` budget. With no connection pool, a
   timeout or a database error, the handler returns an empty catalog with the warning
   `db_unavailable`.

@@ -20,7 +20,7 @@ topics is in the [omnibase_infra topic taxonomy](../reference/omnibase-infra-top
 Every topic is named `onex.<kind>.<producer>.<event-name>.v<n>`, for example
 `onex.evt.platform.node-registration.v1`. `kind` is `evt`, `cmd`, `intent`, `snapshot` or `dlq`;
 `producer` is the repository or domain that owns the topic; the event name is kebab-case. Names
-carry no environment prefix. Environments use separate brokers, and `TopicResolver`
+carry no environment prefix. Environments use separate brokers, and by default `TopicResolver`
 (`omnibase_infra.topics.topic_resolver`) returns a validated name unchanged.
 
 ## 1. Declared in the node contract
@@ -44,7 +44,8 @@ event_bus:
     # ...
 ```
 
-The runtime reads these lists to wire subscriptions. Node code does not spell topic names; see
+The runtime reads these lists to wire subscriptions, so node code takes its topics from the
+contract and does not need to spell them; see
 [Repository map and runtime concepts](repository-map-and-runtime-concepts.md).
 
 A contract may also give a published topic its own broker settings in a `published_events` entry:
@@ -63,15 +64,16 @@ published_events:
 
 ## 2. Created by the runtime at start
 
-`TopicProvisioner` (`omnibase_infra.event_bus.service_topic_manager`) makes sure the topics exist
-before the runtime starts consuming:
+When the runtime uses Kafka, `TopicProvisioner` (`omnibase_infra.event_bus.service_topic_manager`)
+makes sure the topics exist before the runtime attaches its consumers:
 
 1. It scans the contracts it is given, through `ContractTopicExtractor`, and builds one
    `ModelTopicSpec` per topic. When `ONEX_RUNTIME_NODE_SELECTION` is set, only topics declared by
    the selected contracts are kept.
 2. A topic whose contract gives no partition count gets `DEFAULT_EVENT_TOPIC_PARTITIONS`, which
-   is 6 (`omnibase_infra.topics.model_topic_spec`). An undeclared replication factor is resolved
-   by the environment's replication policy when the topic is created.
+   is 6 (`omnibase_infra.topics.model_topic_spec`); a lane can lower that with
+   `ONEX_TOPIC_PROVISIONER_MAX_PARTITIONS`. An undeclared replication factor is resolved by the
+   environment's replication policy when the topic is created.
 3. It lists the broker's existing topics and creates only the missing ones.
 
 Creation is best effort: a failure to create one topic, or a broker that cannot be reached, is
@@ -90,8 +92,9 @@ Code that has to name a topic, such as tests and tools, uses generated enums rat
 literals. `scripts/generate_topic_enums.py` in `omnibase_infra` reads the `contract.yaml` files
 under `src/omnibase_infra/nodes/` and writes one enum per producer to
 `src/omnibase_infra/enums/generated/`, for example `EnumPlatformTopic` in `enum_platform_topic.py`
-and `EnumOmniclaudeTopic` in `enum_omniclaude_topic.py`. Each member's value is read from its
-contract at import time, so the enum cannot disagree with the contract.
+and `EnumOmniclaudeTopic` in `enum_omniclaude_topic.py`. It also reads a few `topics.yaml`
+manifests. Each member's value is read from its contract at import time, so the enum cannot
+disagree with the contract.
 
 `omnibase_infra.topics` also exports `SUFFIX_*` constants for platform topics, for example
 `SUFFIX_NODE_REGISTRATION`. Its docstring says domain services should not import them; they
@@ -99,8 +102,8 @@ should take topic names from their own contracts.
 
 ## Platform topics for node registration
 
-These are the topics the registration orchestrator declares (contract excerpt above, plus its
-remaining publish list):
+These are the main topics the registration orchestrator declares (the contract excerpt above,
+plus part of its publish list; the contract declares more):
 
 | Topic | Direction for the orchestrator |
 |-------|-------------------------------|
@@ -122,9 +125,10 @@ How the registration flow uses them is described in
 
 ## Dead-letter topics
 
-Messages that fail processing go to dead-letter topics named
+By default, messages that fail processing go to dead-letter topics named
 `onex.dlq.omnibase-infra.<category>.v1`, for example `onex.dlq.omnibase-infra.events.v1`
-(`omnibase_infra.event_bus.topic_constants`). See [DLQ message format](dlq-message-format.md) and
+(`omnibase_infra.event_bus.topic_constants`); `KAFKA_DEAD_LETTER_TOPIC` can set one fixed topic
+instead. See [DLQ message format](dlq-message-format.md) and
 [Event bus integration](event-bus-integration.md).
 
 ## Checks

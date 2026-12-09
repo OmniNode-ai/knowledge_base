@@ -15,8 +15,8 @@ refs: []
 
 Every message on the ONEX event bus belongs to one of three categories: an event, a command or an
 intent. The category is not a field the sender fills in. It is read from the topic name, and the
-runtime uses it to decide which kind of node may receive the message. This page explains that
-mapping and the code that applies it.
+dispatch engine uses it to pick the dispatchers that may receive the message. This page explains
+that mapping and the code that applies it.
 
 ## The three categories
 
@@ -27,7 +27,7 @@ mapping and the code that applies it.
 |--------|-------|---------|
 | `EVENT` | `"event"` | Something that happened: a past-tense, immutable fact |
 | `COMMAND` | `"command"` | A request to do something |
-| `INTENT` | `"intent"` | A request for an outcome, carried out by an effect node |
+| `INTENT` | `"intent"` | A desire to achieve an outcome; routed to an effect node |
 
 ## From topic to category
 
@@ -40,12 +40,15 @@ category:
 | `evt` | `EVENT` |
 | `cmd` | `COMMAND` |
 | `intent` | `INTENT` |
-| `snapshot`, `dlq` | none by themselves |
+| `snapshot`, `dlq` | none by themselves (see below) |
 
 `EnumMessageCategory.from_topic(topic)` does the lookup. It lowercases the name, splits it on dots
 and returns a category when one of the segments is `evt`, `cmd` or `intent`, or one of the plural
 forms `events`, `commands`, `intents`. A name with none of those segments returns `None`.
-The match is on whole segments, so `eventsource` does not count as `events`.
+The match is on whole segments, so `eventsource` does not count as `events`. The match looks at
+every segment, not only the kind, so a dead-letter name such as
+`onex.dlq.omnibase-infra.events.v1` still returns `EVENT` through its `events` segment, while
+`onex.snapshot.projection.cost.summary.v1` returns `None`.
 
 ```python
 from omnibase_infra.enums import EnumMessageCategory
@@ -89,9 +92,9 @@ category and the message type. See [Message dispatch engine](message-dispatch-en
 own topic's name with the same `from_topic` call. A handler routing entry may declare
 `message_category` only for a topic whose name gives no category; a declaration that contradicts
 a derivable category is refused, and a topic with neither a derivable nor a declared category is
-refused too. In `omnibase_infra`, the `contract-topic-category` check
-(`omnibase_infra.validators.contract_topic_category`) refuses the same contract shapes before
-they are merged.
+refused too. In `omnibase_infra`, the `contract-topic-category` pre-commit hook and CI check
+(`omnibase_infra.validators.contract_topic_category`) refuses those two contract shapes at
+authoring time, and also a handler entry whose topics span more than one category.
 
 So to change what kind of message a node receives, change the topic it subscribes to in its
 contract. There is no separate category setting that can disagree with the topic.

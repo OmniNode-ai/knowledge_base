@@ -12,8 +12,8 @@ summary: "Step-by-step instructions for integrating with the ONEX Event Bus, whi
 
 ## What the event bus is
 
-Services in the OmniNode platform do not call each other. They publish messages to an event bus
-and subscribe to the topics they care about. The `omnibase_infra` package provides two
+Nodes in the OmniNode platform communicate by publishing messages to an event bus and
+subscribing to the topics they care about. The `omnibase_infra` package provides two
 implementations of that bus:
 
 | Bus | Module | Use |
@@ -27,17 +27,22 @@ written against one runs on the other.
 **Who this page is for.** Most code never touches the bus directly. A node declares the topics it
 publishes and subscribes to in its `contract.yaml`, and the runtime resolves those topics and
 wires the bus (see [Repository map and runtime concepts](repository-map-and-runtime-concepts.md)
-and [How OmniNode works](../guides/how-omninode-works.md)). A topic string written by hand in node
-code is a defect. This page is for people who work one layer down: runtime and adapter authors,
-and anyone writing a test or a tool that drives a bus directly.
+and [How OmniNode works](../guides/how-omninode-works.md)). A node takes its topics from its
+contract and does not need to spell them. This page is for people who work one layer down:
+runtime and adapter authors, and anyone writing a test or a tool that drives a bus directly.
 
 ## How the runtime picks a bus
 
-The runtime chooses one bus when it starts. The module docstring of `omnibase_infra.event_bus`
-names the two inputs: the `KAFKA_BOOTSTRAP_SERVERS` environment variable (when it is set, the
-runtime uses `EventBusKafka`) and the `event_bus.type` field of the runtime configuration.
-The CLI exposes the same choice: `onex delegate` takes `--bus inmemory` or `--bus kafka`. Asking
-for Kafka without the Kafka package installed is an error, not a silent fall back to in-memory.
+The runtime chooses one bus when it starts. One function, `resolve_bus_type` in
+`omnibase_infra.backends.auto_configure`, decides, in this order: an explicit argument, then the
+`event_bus.type` field of the runtime configuration, then a probe of the broker. The probe is
+reached only by callers that pass no configuration. With no runtime configuration at all, the
+default configuration that ships with `omnibase_infra` selects the in-memory bus.
+
+`KAFKA_BOOTSTRAP_SERVERS` does not choose the bus. It supplies the broker address once Kafka has
+been chosen, and the runtime refuses to start on Kafka without it. `ONEX_EVENT_BUS_TYPE` is
+ignored and logs a warning. The `onex delegate` command takes `--bus inmemory` or `--bus kafka` as
+its explicit argument.
 
 ## Creating a bus directly
 
@@ -80,8 +85,8 @@ that package's exports; import it from its module as above.
 
 ## Configuration
 
-`ModelKafkaEventBusConfig.apply_environment_overrides()` reads 31 environment variables, each of
-which overrides one setting. The ones most readers need:
+`ModelKafkaEventBusConfig.apply_environment_overrides()` reads one environment variable per
+setting. The ones most readers need:
 
 | Variable | Default | Range | Meaning |
 |----------|---------|-------|---------|
@@ -132,6 +137,11 @@ durable. A caller that needs that claim passes the receipt to a confirmation str
 `InfraConnectionError` if every retry fails. Retries wait `retry_backoff_base * 2**attempt`
 seconds, multiplied by a random factor between 0.5 and 1.5.
 
+`publish` also checks the topic name against the five-segment format described under
+[Topic names](#topic-names). `ONEX_TOPIC_ENFORCEMENT_MODE` sets what happens on a mismatch:
+`warn` (the default) logs it, `reject` raises `ProtocolConfigurationError`, and `off` skips the
+check.
+
 When `headers` is omitted, the bus builds a `ModelEventHeaders` itself. The headers model carries
 `correlation_id`, `message_id`, `parent_message_id`, `timestamp`, `source`, `event_type`,
 `schema_version`, tracing ids, `priority`, `partition_key`, message-level `retry_count` and
@@ -140,8 +150,8 @@ the bus-level `KAFKA_MAX_RETRY_ATTEMPTS`.
 
 ### Publishing from a handler
 
-Application handlers do not call `bus.publish` themselves; they publish through
-`ProtocolEventPublisher` (see the [canonical publish interface ADR](../reference/omnibase-infra-adr-canonical-publish-interface-policy.md)).
+A handler that needs to publish an event goes through `ProtocolEventPublisher` rather than
+calling `bus.publish` (see the [canonical publish interface ADR](../reference/omnibase-infra-adr-canonical-publish-interface-policy.md)).
 The Kafka implementation is `AdapterProtocolEventPublisherKafka`, exported from
 `omnibase_infra.event_bus.adapters`:
 
@@ -158,7 +168,8 @@ def __init__(
 Its `publish(event_type, payload, correlation_id=None, causation_id=None, metadata=None,
 topic=None, partition_key=None) -> bool` wraps the payload in a `ModelEventEnvelope`, stamps the
 same correlation id on the envelope and on the message header, and returns `False` instead of
-raising on any failure. The adapter has no circuit breaker of its own; it relies on the bus's.
+raising when the publish fails. It still raises `InfraUnavailableError` once it has been closed.
+The adapter has no circuit breaker of its own; it relies on the bus's.
 `get_metrics()`, `reset_metrics()` and `close(timeout_seconds=...)` complete the interface.
 
 ## Subscribing
@@ -182,7 +193,8 @@ The consumer group comes from one of two places:
 - an explicit `group_id`, or
 - a `ModelNodeIdentity(env, service, node_name, version)` (from `omnibase_infra.models`), from
   which the bus derives `{env}.{service}.{node_name}.{purpose}.{version}`. `purpose` is an
-  `EnumConsumerGroupPurpose` (`CONSUME`, `INTROSPECTION`, `REPLAY`, `AUDIT`, `BACKFILL`).
+  `EnumConsumerGroupPurpose` (`CONSUME`, `INTROSPECTION`, `REPLAY`, `AUDIT`, `BACKFILL`,
+  `CONTRACT_REGISTRY`).
 
 The call raises `ValueError` when neither is given or `on_message` is missing. The second
 positional argument is the node identity, so pass a group name as `group_id=` by keyword. The
@@ -201,7 +213,7 @@ handle = await bus.subscribe("onex.evt.platform.node-heartbeat.v1", identity, ha
 # or: await bus.subscribe(topic, group_id="my-group", on_message=handler)
 ```
 
-The returned `ModelSubscriptionHandle` has `pause`, `drain` and `stop`; awaiting the handle stops
+The returned `ModelSubscriptionHandle` has `pause`, `drain` and `stop`; `await handle()` stops
 it. Each message arrives as a `ModelEventMessage` with `topic`, `key`, `value`, `headers`,
 `offset` and `partition`. Several callbacks may subscribe to one topic; each receives every
 message. `required_for_readiness=True` makes the runtime report not-ready until that subscription
@@ -227,11 +239,11 @@ returns `EVENT`, and it returns `None` for a topic it cannot classify.
 the circuit opens and calls fail fast until `circuit_breaker_reset_timeout` (default 30 s)
 passes. See [the ONEX circuit breaker pattern](onex-circuit-breaker-pattern.md).
 
-**Dead-letter queue.** When a subscriber callback fails or runs past its dispatch deadline, the
-bus can quarantine the message, with failure details, on a dead-letter topic and counts it in
-`dlq_metrics`. The topic is
-`KAFKA_DEAD_LETTER_TOPIC` when that is set; otherwise it is derived from the category of the
-original topic, for example `onex.dlq.omnibase-infra.events.v1`. Deriving a dead-letter topic
+**Dead-letter queue.** When a subscriber callback keeps failing (once its retries are used up) or
+runs past its dispatch deadline, the bus can quarantine the message, with failure details, on a
+dead-letter topic and counts it in `dlq_metrics`. The topic is `KAFKA_DEAD_LETTER_TOPIC` when
+that is set; otherwise it is derived from the category of the original topic, for example
+`onex.dlq.omnibase-infra.events.v1`. Deriving a dead-letter topic
 from a topic that is already a dead-letter topic raises `DlqTopicFixedPointError`, so a failure on
 a dead-letter topic is not routed to another one. `register_dlq_callback` adds an
 alerting hook. The message shape is in [DLQ message format](dlq-message-format.md) and replay is
