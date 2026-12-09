@@ -22,9 +22,10 @@ refs: []
 The class is a Pydantic model in `omnibase_core`:
 
 ```python
-from omnibase_core.models.orchestrator import ModelAction
-# defined in omnibase_core/models/orchestrator/model_action.py
+from omnibase_core.models.orchestrator.model_action import ModelAction
 ```
+
+Import it from its own module. The package `omnibase_core.models.orchestrator` also exports a name `ModelAction`, but that is a different, simpler class (`type`, `payload`, `timestamp`; defined in `omnibase_core/models/infrastructure/model_protocol_action.py`), not the model this page describes.
 
 For the node archetypes themselves (orchestrator, compute, effect, reducer) see [ONEX Four-Node Architecture](onex-four-node-architecture.md). The reducer-side counterpart of an action, a declared side effect, is described in [ModelIntent Architecture](onex-model-intent-architecture.md).
 
@@ -59,9 +60,9 @@ For the node archetypes themselves (orchestrator, compute, effect, reducer) see 
 
 ## Payloads
 
-`payload` must satisfy `ProtocolActionPayload`, a runtime-checkable protocol whose only requirement is a read-only string `kind` used for routing. A plain dict has no `kind` and fails validation. The usual way to build one is a subclass of `ModelActionPayloadBase`, which derives `kind` from its `action_type.name`. The package `omnibase_core.models.orchestrator.payloads` exports the ready-made payloads (`ModelDataActionPayload`, `ModelTransformationActionPayload`, `ModelLifecycleActionPayload`, `ModelValidationActionPayload`, `ModelCustomActionPayload` and others) and a factory, `create_action_payload(action_type, semantic_action=None, **kwargs)`. The payload families are described in [ModelAction Typed Payloads](onex-modelaction-typed-payloads.md).
+`payload` must satisfy `ProtocolActionPayload`, a runtime-checkable protocol whose only requirement is a read-only string `kind` used for routing. A plain dict has no `kind` and fails validation. The usual way to build one is a subclass of `ModelActionPayloadBase`, which derives `kind` from its `action_type.name`. The package `omnibase_core.models.orchestrator.payloads` exports the ready-made payloads (`ModelDataActionPayload`, `ModelTransformationActionPayload`, `ModelLifecycleActionPayload`, `ModelValidationActionPayload`, `ModelCustomActionPayload` and others) and a factory, `create_action_payload(action_type, semantic_action=None, **kwargs)`.
 
-This is the example from the model's own docstring:
+This is the example from the model's own docstring, with the imports completed:
 
 ```python
 from uuid import uuid4
@@ -69,7 +70,7 @@ from uuid import uuid4
 from omnibase_core.enums.enum_workflow_execution import EnumActionType
 from omnibase_core.models.core.model_node_action_type import ModelNodeActionType
 from omnibase_core.models.core.model_predefined_categories import OPERATION
-from omnibase_core.models.orchestrator import ModelAction
+from omnibase_core.models.orchestrator.model_action import ModelAction
 from omnibase_core.models.orchestrator.payloads import ModelDataActionPayload
 
 action = ModelAction(

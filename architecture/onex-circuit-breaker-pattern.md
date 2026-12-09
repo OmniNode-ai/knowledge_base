@@ -51,7 +51,6 @@ The model holds its configuration and its live state in one object. Configuratio
 | `failure_rate_threshold` | 0.5 | 0.0 to 1.0 | Failure rate that also opens the circuit. |
 | `minimum_request_threshold` | 10 | 1 to 1000 | Calls needed before the circuit can open at all. |
 | `slow_call_duration_threshold_ms` | `None` | 100 to 60000 | When set, calls at least this slow count as failures. |
-| `slow_call_rate_threshold` | `None` | 0.0 to 1.0 | Declared on the model. |
 
 The live state is in `state` (default `closed`), `failure_count`, `success_count`, `total_requests`, `half_open_requests`, `last_failure_time` and `last_state_change`.
 
@@ -90,13 +89,13 @@ if breaker.should_allow_request():
         raise
 ```
 
-`omnibase_core/protocols/compute/protocol_circuit_breaker.py` defines `ProtocolCircuitBreaker` (`is_open`, `failure_count`, `record_success`, `record_failure`, `reset`) and an async twin, `ProtocolAsyncCircuitBreaker`, for code that should accept any breaker.
+`omnibase_core/protocols/compute/protocol_circuit_breaker.py` defines `ProtocolCircuitBreaker` (`is_open`, `failure_count`, `record_success`, `record_failure`, `reset`), which `ModelCircuitBreaker` has the members for, and an async twin, `ProtocolAsyncCircuitBreaker`.
 
 ### How the core effect path uses it
 
 `MixinEffectExecution` (`omnibase_core/mixins/mixin_effect_execution.py`), which `NodeEffect` composes, applies a breaker when the effect input sets `circuit_breaker_enabled=True` (field of `ModelEffectInput`, default `False`). It keeps one `ModelCircuitBreaker` per `operation_id`, created with `create_resilient()`. Before each attempt it asks `should_allow_request()`; if the circuit is open it raises a `ModelOnexError` with code `RESOURCE_UNAVAILABLE` and the message "Circuit breaker is open". After an attempt it records a success or a failure.
 
-The effect subcontract also has a circuit-breaker block, `ModelEffectCircuitBreaker` (`omnibase_core.models.contracts.subcontracts`), with `enabled` (default `False`), `failure_threshold` (5), `success_threshold` (2), `timeout_ms` (60000) and `half_open_requests` (3). It is used as the subcontract's `default_circuit_breaker` and as an optional per-operation `circuit_breaker`. The effect mixin's own documentation states that these per-operation settings are carried but not yet applied to the retry loop: only `circuit_breaker_enabled` on the input is honoured, with the `create_resilient()` settings.
+The effect subcontract also has a circuit-breaker block, `ModelEffectCircuitBreaker` (`omnibase_core.models.contracts.subcontracts`), with `enabled` (default `False`), `failure_threshold` (5), `success_threshold` (2), `timeout_ms` (60000) and `half_open_requests` (3). It is used as the subcontract's `default_circuit_breaker` and as an optional per-operation `circuit_breaker`. In `NodeEffect` only the `enabled` flag of `default_circuit_breaker` takes effect: when it is true and the caller left `circuit_breaker_enabled` at its default, the input is switched to `circuit_breaker_enabled=True`, and the breaker then uses the `create_resilient()` settings. The thresholds in that block and any per-operation `circuit_breaker` block are parsed but not applied; `NodeEffect` emits a `UserWarning` the first time it sees a per-operation one.
 
 ## In omnibase_infra: `MixinAsyncCircuitBreaker`
 
@@ -171,6 +170,6 @@ A value that cannot be parsed as a number raises `ProtocolConfigurationError`. A
 
 - Inside a contract-driven effect node, set `circuit_breaker_enabled` on the effect input and let the core effect path manage the breakers.
 - In an asynchronous infrastructure client, inherit `MixinAsyncCircuitBreaker`, configure it with `ModelCircuitBreakerConfig.from_env`, and handle `InfraUnavailableError` in callers.
-- To accept either kind in your own code, type against `ProtocolCircuitBreaker` or `ProtocolAsyncCircuitBreaker`.
+- `MixinAsyncCircuitBreaker` has none of the protocol members above (its methods are the underscore-prefixed ones described in the previous section), so the two protocols do not give you one type that covers both implementations.
 
-Neither implementation wraps a call for you, retries, or backs off: you check, call and record yourself, and retry policy lives elsewhere. For a longer walk-through of the infrastructure side, see the [Circuit Breaker Implementation Guide](../guides/omnibase-infra-circuit-breaker-implementation.md).
+Neither `ModelCircuitBreaker` nor `MixinAsyncCircuitBreaker` wraps a call for you, retries, or backs off: you check, call and record yourself. Only the core effect path, described above, adds a retry loop around its breakers.

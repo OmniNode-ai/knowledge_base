@@ -17,7 +17,7 @@ refs: []
 
 Some nodes must have exactly one writer at a time. An orchestrator that drives a workflow, or a reducer that owns a piece of state, gives wrong results if two copies on two machines act on the same input at once. The usual answer in distributed systems is a lease: a time-limited grant of ownership from a shared store, plus an epoch, a number that grows each time ownership changes hands, so that anyone receiving a command can refuse one sent by an owner that has since been replaced.
 
-In ONEX the word "lease" appears in three places. Only one of them is a working single-writer mechanism, and it is not yet wired into the production runtime. This page describes each so you know which to rely on.
+In ONEX the word "lease" appears in three places. Only one of them is a single-writer mechanism, and its own contract says it has no production construction site yet. This page describes each so you know which to rely on.
 
 ## 1. `lease_id` and `epoch` on actions and intents: labels only
 
@@ -36,7 +36,7 @@ Treat these fields as metadata you must fill in, not as protection.
 
 The real single-writer design is runtime placement, split between a contract declaration in `omnibase_core` and an etcd-backed implementation in `omnibase_infra`.
 
-**The contract says which nodes need one writer.** Every node contract has a `placement` block (`ModelContractPlacement`, `omnibase_core/models/contracts/model_contract_placement.py`) with a `mode` of `any` or `primary`. When the block is omitted, ORCHESTRATOR and REDUCER nodes default to `primary` and EFFECT and COMPUTE nodes to `any`. An `any` node may run on every runtime at once; a `primary` node may run on only one.
+**The contract says which nodes need one writer.** A node contract has a `placement` block (`ModelContractPlacement`, `omnibase_core/models/contracts/model_contract_placement.py`) with a `mode` of `any` or `primary`. When the block is omitted, ORCHESTRATOR and REDUCER nodes default to `primary` and every other node kind to `any`. An `any` node is meant to run on every runtime; a `primary` node only on the one elected runtime.
 
 **The runtime elects that one.** The handlers in `omnibase_infra/handlers/placement/` implement it in four parts:
 
@@ -47,24 +47,23 @@ The real single-writer design is runtime placement, split between a contract dec
 
 The timings come from the `placement_runtime.profiles` block of `omnibase_infra/nodes/node_placement_runtime_effect/contract.yaml` (for example `ttl_s: 4`, `margin_s: 1.5`, `fence_tick_s: 0.1` for the `inmemory` profile, and `ttl_s: 6`, `margin_s: 2.0` for `redpanda`).
 
-**Current limit.** That contract's own metadata says the runtime has no production construction site yet: `RegistryInfraPlacementRuntime` in the same node is the wiring point, and nothing else in `omnibase_infra` constructs the placement runtime or the epoch guard. Until it is wired, the elections and the epoch fence described above do not run in a deployed runtime.
+**Current limit.** That contract's own metadata says the runtime has no production construction site yet, with `RegistryInfraPlacementRuntime` in the same node as the wiring point. In the `omnibase_infra` source, only that registry's `build` method constructs `HandlerPlacementRuntime`, and nothing constructs `HandlerPlacementEpochGuard`. Do not assume the election and the epoch fence described above are running in a deployed runtime.
 
 ## 3. `leases` in a contract: declared lease kinds
 
 A node contract can also list lease kinds it uses, in `leases: list[ModelContractLease]` (`omnibase_core/models/contracts/model_contract_lease.py`):
 
-```python
-class ModelContractLease(BaseModel):
-    kind: str             # lease kind registered at contract load, at least 1 character
-    max_ttl_s: int        # maximum grant TTL in seconds, greater than 0
-    capacity: int | None = None
-    renewable: bool | None = None
-```
+| Field | Type | Limits |
+|---|---|---|
+| `kind` | `str` | required, at least 1 character |
+| `max_ttl_s` | `int` | required, greater than 0; the maximum grant TTL in seconds |
+| `capacity` | `int \| None` | optional, greater than 0 when set |
+| `renewable` | `bool \| None` | optional |
 
-The model is frozen and rejects unknown fields, so a malformed declaration fails when the contract is loaded. This is a declaration only; it is unrelated to the `lease_id` field on actions, and this page does not describe a service that grants these leases.
+The model is frozen and rejects unknown fields, so a malformed declaration fails when the contract is loaded. It is a declaration only: nothing in `omnibase_core` or `omnibase_infra` reads a contract's `leases` list, and it is unrelated to the `lease_id` field on actions.
 
 ## Summary for a node author
 
 - Declare `placement` (or rely on the default) for any node that needs a single writer; that is where single-writer intent is recorded.
 - Fill in `lease_id` and `epoch` on a hand-built `ModelAction` because the model requires them, but do not expect anything to check them.
-- Make effect handlers idempotent. A batch of intents that fails part-way is delivered again, so an intent can run more than once (see [ModelIntent Architecture](onex-model-intent-architecture.md)), and no lease prevents the repeat.
+- Make effect handlers idempotent. A batch of intents that fails part-way can be delivered again, so an intent can run more than once (see [ModelIntent Architecture](onex-model-intent-architecture.md)), and no lease prevents the repeat.

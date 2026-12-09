@@ -27,7 +27,7 @@ so when a state change should also cause a log line, a metric, a database write 
 
 `omnibase_core` has two kinds of intent:
 
-1. **Core intents**, in `omnibase_core.models.intents`. A closed set of typed classes (for example `ModelPersistStateIntent` and `ModelPostgresUpsertRegistrationIntent`, both built on `ModelCoreIntent`) used as a discriminated union, so a consumer can match on every variant exhaustively. They cover registration, persistence and lifecycle work inside the platform.
+1. **Core intents**, in `omnibase_core.models.intents`. A closed set of typed classes (for example `ModelPersistStateIntent` and `ModelPostgresUpsertRegistrationIntent`, both built on `ModelCoreIntent`) used as a discriminated union, so a consumer can match on every variant exhaustively. In the current source they cover node registration and state persistence.
 2. **Extension intents**, the generic `ModelIntent` this page describes, in `omnibase_core/models/reducer/model_intent.py`. It is the open-ended form for plugins and for intent kinds not known when the platform was built: routing is by a string `intent_type` and the payload is any object that satisfies a protocol.
 
 The orchestrator-side counterpart, a command sent to another node, is [ModelAction](onex-model-action-architecture.md).
@@ -48,10 +48,10 @@ from omnibase_core.models.reducer import ModelIntent
 | `lease_id` | `UUID \| None` | no | `None` |
 | `epoch` | `int \| None` | no | `None`, must be 0 or more when set |
 
-The model is frozen and rejects unknown fields (`frozen=True`, `extra="forbid"`), so an intent cannot be edited after it is built and its payload cannot be read or changed like a dictionary. Two checks warn but do not refuse:
+The model is frozen and rejects unknown fields (`frozen=True`, `extra="forbid"`), so an intent cannot be edited after it is built. Two checks warn but do not refuse:
 
 - if `intent_type` differs from `payload.intent_type`, a warning is logged, because the payload's value is the one used for routing (see below);
-- if `epoch` is set without `lease_id`, a `UserWarning` is raised. Nothing else reads these two fields.
+- if `epoch` is set without `lease_id`, a `UserWarning` is raised. No code in `omnibase_core` or `omnibase_infra` reads these two fields to accept or refuse an intent.
 
 ## Typed payloads
 
@@ -91,7 +91,7 @@ ModelIntent(
 
 A reducer returns its intents in `ModelReducerOutput.intents` (`omnibase_core.models.reducer.model_reducer_output`), a `tuple[ModelIntent, ...]` that defaults to empty. The output also requires `result`, `operation_id`, `reduction_type`, `processing_time_ms` and `items_processed`.
 
-The shipped reducer, `NodeReducer`, is driven by an FSM declared in the node's YAML contract rather than by hand-written Python, and it fills that tuple itself: warnings like the one above first, then the intents the FSM produced, then projection intents.
+The shipped reducer, `NodeReducer`, is driven by an FSM subcontract rather than by hand-written transition code, and it fills that tuple itself: warnings like the one above first, then the intents the FSM produced, then projection intents.
 
 ## How intents are executed
 
@@ -99,7 +99,7 @@ Execution is done by the runtime in `omnibase_infra`, not by a method on an effe
 
 1. A node's handler returns a result that carries intents. The runtime's `DispatchResultApplier` (`omnibase_infra/runtime/service_dispatch_result_applier.py`) passes them to the `IntentExecutor` (`omnibase_infra/runtime/service_intent_executor.py`).
 2. The executor reads the routing key from **`payload.intent_type`**. It never falls back to the outer `ModelIntent.intent_type`; a payload without an `intent_type` raises a `RuntimeHostError`.
-3. It looks the key up in its table of effect handlers. The table comes from the node contract's `intent_consumption.intent_routing_table`, which maps an intent type to the effect that executes it, for example:
+3. It looks the key up in its table of effect handlers. How that table is filled depends on the node. For a node whose contract declares `intent_consumption.intent_routing_table`, which maps an intent type to the effect node that executes it, the runtime derives the handlers from the routing table; the contract of the ledger projection node, for example, declares:
 
    ```yaml
    intent_consumption:
@@ -110,11 +110,9 @@ Execution is done by the runtime in `omnibase_infra`, not by a method on an effe
    An intent type with no registered handler raises a `RuntimeHostError` rather than being dropped. Runtime intent types use a short `{service}.{operation}` form such as `postgres.upsert_registration` or `ledger.append`.
 4. The handler is called as `await handler.execute(payload, correlation_id=...)`. Effect handlers satisfy `ProtocolIntentEffect`: `async def execute(self, payload: object, *, correlation_id: UUID | None = None) -> None`. The adapters shipped in `omnibase_infra/runtime/intent_effects/` include `IntentEffectPostgresUpsert`, `IntentEffectPostgresUpdate` and `IntentEffectDispatchBridge`.
 
-When the wiring loads a contract that declares an audit or projection consumer but has neither a result applier nor a resolvable routing table, it marks that contract's wiring as failed instead of skipping it.
-
 ## What you can rely on, and the current limits
 
 - **Order, not priority.** `IntentExecutor.execute_all` runs a batch's intents one after another in the order given, sharing one correlation id. It does not sort by `priority`.
-- **No rollback.** If one intent fails, the ones before it stay done and the exception propagates. The caller then does not commit the Kafka offset, so the message is delivered again. Effect handlers must therefore be idempotent.
+- **No rollback.** If one intent fails, the ones before it stay done and the exception propagates to the caller, which applies its own retry and dead-letter handling. The executor's own documentation says a failed batch can be delivered again, so effect handlers must be idempotent.
 - **Payload routing key.** Set `intent_type` on the `ModelIntent` to the same value as the payload's, or expect a warning; the payload's value is the one that routes.
 - **Leases.** `lease_id` and `epoch` on an intent are optional labels. See [Lease Management Pattern](onex-lease-management-pattern.md).
