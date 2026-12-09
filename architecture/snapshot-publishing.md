@@ -138,14 +138,14 @@ class ModelRegistrationSnapshot(BaseModel):
     """Compacted registration snapshot for read optimization."""
 
     # Identity (composite key: entity_id + domain)
-    entity_id: str                    # Node identifier (partition key)
+    entity_id: UUID                   # Node identifier (partition key)
     domain: str = "registration"      # Domain namespace
 
     # FSM State
     current_state: EnumRegistrationState  # Current FSM state
 
     # Node Information
-    node_type: str | None             # effect, compute, reducer, orchestrator
+    node_type: EnumNodeKind | None    # effect, compute, reducer, orchestrator
     node_name: str | None             # Human-readable node name
     capabilities: ModelNodeCapabilities | None  # Node capabilities
 
@@ -156,6 +156,9 @@ class ModelRegistrationSnapshot(BaseModel):
     snapshot_version: int             # Monotonic version for compaction
     snapshot_created_at: datetime     # When snapshot was created
 
+    # Schema Versioning
+    schema_version: str = "1.0.0"     # Wire-format version for consumers
+
     # Traceability
     source_projection_sequence: int | None  # Source projection sequence
 ```
@@ -164,15 +167,16 @@ class ModelRegistrationSnapshot(BaseModel):
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `entity_id` | `str` | Node identifier, used as partition key for ordering |
+| `entity_id` | `UUID` | Node identifier, used as partition key for ordering |
 | `domain` | `str` | Domain namespace for multi-domain support (default: `"registration"`) |
 | `current_state` | `EnumRegistrationState` | Current FSM state (ACTIVE, PENDING_REGISTRATION, etc.) |
-| `node_type` | `str \| None` | ONEX node type: `effect`, `compute`, `reducer`, `orchestrator` |
+| `node_type` | `EnumNodeKind \| None` | ONEX node type: `effect`, `compute`, `reducer`, `orchestrator` (serialized as `"effect"` etc. in JSON) |
 | `node_name` | `str \| None` | Human-readable node name from introspection |
 | `capabilities` | `ModelNodeCapabilities \| None` | Node capabilities at registration time |
 | `last_state_change_at` | `datetime` | Timestamp of most recent state transition |
 | `snapshot_version` | `int` | Monotonically increasing version for conflict resolution |
 | `snapshot_created_at` | `datetime` | When this snapshot was created |
+| `schema_version` | `str` | Wire-format version for consumers (default `1.0.0`) |
 | `source_projection_sequence` | `int \| None` | Source projection sequence for traceability |
 
 ### Registration States
@@ -200,13 +204,14 @@ Snapshots capture the following FSM states:
   "node_type": "effect",
   "node_name": "PostgresAdapter",
   "capabilities": {
-    "supported_operations": ["query", "insert", "update", "delete"],
-    "protocols": ["ProtocolDatabaseAdapter", "ProtocolHealthCheck"],
-    "max_concurrent_requests": 100
+    "postgres": true,
+    "read": true,
+    "write": true
   },
   "last_state_change_at": "2025-01-15T10:30:00Z",
   "snapshot_version": 42,
   "snapshot_created_at": "2025-01-15T10:31:00Z",
+  "schema_version": "1.0.0",
   "source_projection_sequence": 12345
 }
 ```
@@ -270,7 +275,7 @@ from aiokafka import AIOKafkaConsumer
 import json
 
 consumer = AIOKafkaConsumer(
-    "onex.registration.snapshots",
+    "onex.evt.platform.registration-snapshots.v1",
     bootstrap_servers="localhost:19092",
     auto_offset_reset="earliest",
     group_id="snapshot-reader",
@@ -406,7 +411,7 @@ config = ModelSnapshotTopicConfig.from_yaml(Path("config/snapshot_topic.yaml"))
 
 | Setting | Default | Description |
 |---------|---------|-------------|
-| `topic` | `onex.registration.snapshots` | ONEX topic naming |
+| `topic` | `onex.evt.platform.registration-snapshots.v1` | Default registration snapshot topic (generated from the platform topic contract) |
 | `partition_count` | 12 | Match projection partitioning |
 | `replication_factor` | 3 | High durability |
 | `cleanup_policy` | `compact` | Required for snapshots |
@@ -432,17 +437,13 @@ Compaction Timeline:
 
 ### ONEX Topic Naming Convention
 
-Snapshot topics follow ONEX topic taxonomy:
+The default snapshot topic follows the ONEX topic taxonomy, `onex.<kind>.<producer>.<name>.v<N>` (here kind `evt`, producer `platform`):
 
 ```
-Standard:     onex.<domain>.snapshots
-Environment:  <env>.<domain>.snapshots.v<version>
-
-Examples:
-  - onex.registration.snapshots
-  - dev.registration.snapshots.v1
-  - prod.discovery.snapshots.v1
+Default:  onex.evt.platform.registration-snapshots.v1
 ```
+
+Custom topic names are accepted; a name that does not contain the word "snapshot" is accepted with a warning. When `KAFKA_TOPIC_NAMESPACE` is set, the publisher prefixes the physical topic name with that namespace.
 
 ### Environment Variable Overrides
 
@@ -543,7 +544,7 @@ The `SnapshotPublisherRegistration` includes a circuit breaker:
 
 # When circuit is open, InfraUnavailableError is raised
 try:
-    await publisher.publish_snapshot(snapshot)
+    await publisher.publish_from_projection(projection=projection)
 except InfraUnavailableError as e:
     logger.warning(f"Circuit breaker open: {e}")
     # Wait for circuit to reset or use fallback
@@ -571,7 +572,7 @@ kafka-consumer-groups.sh --bootstrap-server localhost:19092 \
 
 # Monitor topic size (should stabilize after compaction)
 kafka-log-dirs.sh --bootstrap-server localhost:19092 \
-    --describe --topic-list onex.registration.snapshots
+    --describe --topic-list onex.evt.platform.registration-snapshots.v1
 ```
 
 ## Error Handling
@@ -592,7 +593,7 @@ from omnibase_infra.errors import (
 )
 
 try:
-    await publisher.publish_snapshot(snapshot)
+    await publisher.publish_from_projection(projection=projection)
 except InfraUnavailableError:
     # Circuit open - wait for reset
     logger.warning("Kafka unavailable, snapshot publish deferred")
@@ -609,7 +610,7 @@ except InfraConnectionError:
 
 ### Topic Name and Config Source
 
-**Topic Name**: `onex.snapshot.platform.registration-snapshots.v1`
+**Topic Name**: `onex.evt.platform.registration-snapshots.v1`
 
 **Programmatic Config Source**: `src/omnibase_infra/models/projection/model_snapshot_topic_config.py` (`ModelSnapshotTopicConfig`)
 
@@ -628,7 +629,7 @@ This means compaction retains exactly one record per node. The key format is def
 **Production (multi-broker cluster)**:
 
 ```bash
-rpk topic create onex.snapshot.platform.registration-snapshots.v1 \
+rpk topic create onex.evt.platform.registration-snapshots.v1 \
   --brokers localhost:19092 \
   --partitions 12 \
   --replicas 3 \
@@ -643,7 +644,7 @@ rpk topic create onex.snapshot.platform.registration-snapshots.v1 \
 **Development (single-node Redpanda)**:
 
 ```bash
-rpk topic create onex.snapshot.platform.registration-snapshots.v1 \
+rpk topic create onex.evt.platform.registration-snapshots.v1 \
   --brokers localhost:19092 \
   --partitions 12 \
   --replicas 1 \
@@ -673,11 +674,11 @@ Single-node Redpanda cannot honor `replication_factor > 1` or `min.insync.replic
 rpk topic list --brokers localhost:19092
 
 # Describe topic configuration (full)
-rpk topic describe onex.snapshot.platform.registration-snapshots.v1 \
+rpk topic describe onex.evt.platform.registration-snapshots.v1 \
   --brokers localhost:19092
 
 # Describe topic configuration only
-rpk topic describe onex.snapshot.platform.registration-snapshots.v1 \
+rpk topic describe onex.evt.platform.registration-snapshots.v1 \
   --brokers localhost:19092 \
   -c
 ```
@@ -688,27 +689,27 @@ Verify that `cleanup.policy=compact`, `min.compaction.lag.ms=60000`, `max.compac
 
 ```bash
 # Read all current snapshots
-rpk topic consume onex.snapshot.platform.registration-snapshots.v1 \
+rpk topic consume onex.evt.platform.registration-snapshots.v1 \
   --brokers localhost:19092 \
   --offset start \
   --format '%k\t%v\n'
 
 # Read a limited number of messages
-rpk topic consume onex.snapshot.platform.registration-snapshots.v1 \
+rpk topic consume onex.evt.platform.registration-snapshots.v1 \
   --brokers localhost:19092 \
   --offset start \
   --num 10 \
   --format '%k\t%v\n'
 
 # Read messages with full metadata (partition, offset, timestamp)
-rpk topic consume onex.snapshot.platform.registration-snapshots.v1 \
+rpk topic consume onex.evt.platform.registration-snapshots.v1 \
   --brokers localhost:19092 \
   --offset start \
   --num 10 \
   --format 'partition:%p offset:%o timestamp:%d{ms} key:%k value:%v\n'
 
 # Read from a specific partition
-rpk topic consume onex.snapshot.platform.registration-snapshots.v1 \
+rpk topic consume onex.evt.platform.registration-snapshots.v1 \
   --brokers localhost:19092 \
   --partitions 0 \
   --offset start \
@@ -738,7 +739,7 @@ Output columns: `CURRENT-OFFSET` (last committed), `LOG-END-OFFSET` (latest), `L
 
 | Environment Variable | Config Field | Default |
 |---------------------|--------------|---------|
-| `SNAPSHOT_TOPIC` | `topic` | `onex.snapshot.platform.registration-snapshots.v1` |
+| `SNAPSHOT_TOPIC` | `topic` | `onex.evt.platform.registration-snapshots.v1` |
 | `SNAPSHOT_PARTITION_COUNT` | `partition_count` | `12` |
 | `SNAPSHOT_REPLICATION_FACTOR` | `replication_factor` | `3` |
 | `SNAPSHOT_MIN_COMPACTION_LAG_MS` | `min_compaction_lag_ms` | `60000` |
@@ -760,13 +761,13 @@ SNAPSHOT_MIN_INSYNC_REPLICAS=1
 
 ```bash
 # Adjust compaction lag on existing topic
-rpk topic alter-config onex.snapshot.platform.registration-snapshots.v1 \
+rpk topic alter-config onex.evt.platform.registration-snapshots.v1 \
   --brokers localhost:19092 \
   --set min.compaction.lag.ms=120000 \
   --set max.compaction.lag.ms=600000
 
 # Increase partition count (can never be decreased)
-rpk topic add-partitions onex.snapshot.platform.registration-snapshots.v1 \
+rpk topic add-partitions onex.evt.platform.registration-snapshots.v1 \
   --brokers localhost:19092 \
   --num 24
 ```
@@ -774,7 +775,7 @@ rpk topic add-partitions onex.snapshot.platform.registration-snapshots.v1 \
 ### Deleting the Topic
 
 ```bash
-rpk topic delete onex.snapshot.platform.registration-snapshots.v1 \
+rpk topic delete onex.evt.platform.registration-snapshots.v1 \
   --brokers localhost:19092
 ```
 
@@ -783,12 +784,6 @@ Snapshots can always be rebuilt from projections, so deleting the snapshot topic
 ---
 
 ## Related Documentation
-
-### Tickets
-
-- ** (F2)**: Snapshot Publishing (this feature)
-- ** (F1)**: Implement Registration Projection Schema
-- ** (F0)**: Define Projector Execution Model
 
 ### Implementation Files
 
@@ -799,10 +794,10 @@ Snapshots can always be rebuilt from projections, so deleting the snapshot topic
 
 ### Related Architecture Docs
 
-- **Message Dispatch Engine**: `docs/architecture/MESSAGE_DISPATCH_ENGINE.md`
-- **Circuit Breaker Thread Safety**: `docs/architecture/CIRCUIT_BREAKER_THREAD_SAFETY.md`
-- **Error Handling Patterns**: `docs/patterns/error_handling_patterns.md`
-- **Error Recovery Patterns**: `docs/patterns/error_recovery_patterns.md`
+- **Message Dispatch Engine**: [message-dispatch-engine.md](message-dispatch-engine.md)
+- **Circuit Breaker Implementation**: [omnibase-infra-circuit-breaker-implementation.md](../guides/omnibase-infra-circuit-breaker-implementation.md)
+- **Error Handling Best Practices**: [onex-error-handling-best-practices.md](../guides/onex-error-handling-best-practices.md)
+- **Kafka reconnect and broker recovery**: [kafka-reconnect-and-broker-recovery.md](../runbooks/kafka-reconnect-and-broker-recovery.md)
 
 ### ONEX Standards
 

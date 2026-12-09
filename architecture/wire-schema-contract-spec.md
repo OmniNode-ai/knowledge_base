@@ -76,11 +76,14 @@ ci_gate:                  # optional
 4. Field `type` must be one of: uuid, string, float, integer, datetime, boolean, array, object.
 5. `producer` and `consumer` sections are required.
 6. `topic` and `schema_version` are required.
+7. Among `renamed_fields` entries whose `shim_status` is `active`, no two may share a `producer_name`.
 
 ## Pydantic Model
 
 The contract is validated by `ModelWireSchemaContract` in
 `onex_change_control.models.model_wire_schema_contract`.
+The same model is also available as `omnibase_core.models.governance.ModelWireSchemaContract`.
+The model forbids extra keys (`extra="forbid"`), so any key not in the structure above fails validation.
 
 ## Precedent
 

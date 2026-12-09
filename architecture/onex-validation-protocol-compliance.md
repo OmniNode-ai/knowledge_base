@@ -15,8 +15,7 @@ refs: []
 
 # Validation Protocol Compliance
 
-**Version**: 1.1.0
-**Updated**: 2025-12-18
+Reviewed against `omnibase_core` 0.47.
 
 This document describes the validation domain's protocol compliance with Core-native validation protocols.
 
@@ -33,7 +32,7 @@ This document describes the validation domain's protocol compliance with Core-na
 The omnibase_core validation domain implements two key protocols (now Core-native):
 
 1. **ProtocolComplianceValidator** - Implemented by `ServiceContractValidator`
-2. **ProtocolQualityValidator** - Implemented by `ServiceProtocolAuditor`
+2. **ProtocolQualityValidator** - Core-native protocol for quality validation. `ServiceProtocolAuditor` offers the quality-validation methods listed below, but does not yet provide the `validate_quality` method the protocol declares (see the note under ServiceProtocolAuditor).
 
 This provides standardized interfaces for validation operations across the ONEX ecosystem while maintaining backward compatibility with existing functionality.
 
@@ -56,16 +55,16 @@ This provides standardized interfaces for validation operations across the ONEX 
 
 | Method | Status | Description |
 |--------|--------|-------------|
-| `validate_file_compliance()` | Stub | Validate file compliance with ONEX standards |
-| `validate_repository_compliance()` | Stub | Validate entire repository compliance |
-| `validate_onex_naming()` | Stub | Validate ONEX naming conventions |
-| `validate_architecture_compliance()` | Stub | Validate architecture compliance |
-| `validate_directory_structure()` | Stub | Validate repository directory structure |
-| `validate_dependency_compliance()` | Stub | Validate dependency compliance |
-| `aggregate_compliance_results()` | Stub | Aggregate compliance results |
+| `validate_file_compliance()` | ✅ Implemented | Validate file compliance with ONEX standards |
+| `validate_repository_compliance()` | ✅ Implemented | Validate entire repository compliance |
+| `validate_onex_naming()` | ✅ Implemented | Validate ONEX naming conventions |
+| `validate_architecture_compliance()` | ✅ Implemented | Validate architecture compliance |
+| `validate_directory_structure()` | ✅ Implemented | Validate repository directory structure |
+| `validate_dependency_compliance()` | ✅ Implemented | Validate dependency compliance |
+| `aggregate_compliance_results()` | ✅ Implemented | Aggregate compliance results |
 | `add_custom_rule()` | ✅ Implemented | Add custom compliance rule |
 | `configure_onex_standards()` | ✅ Implemented | Configure ONEX standards |
-| `get_compliance_summary()` | Stub | Get compliance summary |
+| `get_compliance_summary()` | ✅ Implemented | Get compliance summary |
 
 #### Existing Methods (Backward Compatible)
 
@@ -79,7 +78,7 @@ All existing methods remain unchanged and fully functional:
 
 **File**: `src/omnibase_core/services/service_protocol_auditor.py`
 
-**Implements**: `ProtocolQualityValidator` (Core-native in `omnibase_core.protocols`)
+**Related protocol**: `ProtocolQualityValidator` (Core-native in `omnibase_core.protocols`). The protocol currently declares a single method, `async validate_quality(file_path, content=None)`, which `ServiceProtocolAuditor` does not define, so an `isinstance()` check against the protocol is false. Use the auditor's own methods listed below rather than the protocol type.
 
 #### Protocol Attributes
 
@@ -92,23 +91,23 @@ All existing methods remain unchanged and fully functional:
 
 | Method | Status | Description |
 |--------|--------|-------------|
-| `validate_file_quality()` | Stub | Validate file quality metrics |
-| `validate_directory_quality()` | Stub | Validate directory quality |
-| `calculate_quality_metrics()` | Stub | Calculate quality metrics |
-| `detect_code_smells()` | Stub | Detect code smells |
-| `check_naming_conventions()` | Stub | Check naming conventions |
-| `analyze_complexity()` | Stub | Analyze code complexity |
-| `validate_documentation()` | Stub | Validate documentation quality |
-| `suggest_refactoring()` | Stub | Suggest refactoring opportunities |
+| `validate_file_quality()` | ✅ Implemented | Validate file quality metrics |
+| `validate_directory_quality()` | ✅ Implemented | Validate directory quality |
+| `calculate_quality_metrics()` | ✅ Implemented | Calculate quality metrics |
+| `detect_code_smells()` | ✅ Implemented | Detect code smells |
+| `check_naming_conventions()` | ✅ Implemented | Check naming conventions |
+| `analyze_complexity()` | ✅ Implemented | Analyze code complexity |
+| `validate_documentation()` | ✅ Implemented | Validate documentation quality |
+| `suggest_refactoring()` | ✅ Implemented | Suggest refactoring opportunities |
 | `configure_standards()` | ✅ Implemented | Configure quality standards |
-| `get_validation_summary()` | Stub | Get validation summary |
+| `get_validation_summary()` | ✅ Implemented | Get validation summary |
 
 #### Existing Methods (Backward Compatible)
 
 All existing methods remain unchanged and fully functional:
 
 - `check_current_repository()` - Audit current repository
-- `check_against_spi()` - Check against Core-native protocols for duplicates (historical name retained for backward compatibility; SPI dependency was removed in v0.3.6)
+- `check_against_spi()` - Compare this repository's protocols with those in a local checkout of the SPI repository (default path `../omnibase_spi`); it reads files and does not import SPI
 - `audit_ecosystem()` - Comprehensive ecosystem audit
 
 ## Usage Examples
@@ -130,11 +129,11 @@ compliance_validator: ProtocolComplianceValidator = validator
 result = validator.validate_contract_yaml(yaml_content, "effect")
 print(f"Valid: {result.is_valid}, Score: {result.score}")
 
-# Add custom rules (protocol method implemented)
+# Add custom rules
 # validator.add_custom_rule(custom_rule)
 
-# Protocol methods (stubs - will be implemented in future versions)
-# await validator.validate_file_compliance("path/to/file.py")
+# Protocol methods are implemented; validate_file_compliance is async
+report = await validator.validate_file_compliance("path/to/file.py")
 ```
 
 ### Using ServiceProtocolAuditor
@@ -142,38 +141,28 @@ print(f"Valid: {result.is_valid}, Score: {result.score}")
 ```python
 from omnibase_core.services.service_protocol_auditor import ServiceProtocolAuditor
 # v0.3.6+: Core-native protocol imports
-from omnibase_core.protocols import ProtocolQualityValidator
 
-# Create auditor with protocol compliance
+# Create auditor
 auditor = ServiceProtocolAuditor(
     enable_complexity_analysis=True,
     enable_duplication_detection=True
 )
-
-# Use as protocol type
-quality_validator: ProtocolQualityValidator = auditor
 
 # Use existing methods (backward compatible)
 result = auditor.check_current_repository()
 print(f"Protocols found: {result.protocols_found}")
 print(f"Duplicates: {result.duplicates_found}")
 
-# Protocol methods (stubs - will be implemented in future versions)
-# await auditor.validate_file_quality("path/to/file.py")
+# Quality methods are implemented; validate_file_quality is async
+report = await auditor.validate_file_quality("path/to/file.py")
 ```
 
 ## Protocol Compliance Testing
 
 > **Note (v0.3.6+)**: The protocol compliance tests were updated in v0.3.6 when
 > protocol definitions moved from `omnibase_spi` to `omnibase_core.protocols`.
-> Tests now verify compliance against Core-native protocols:
-> - Protocol implementation verification (`isinstance()` checks against Core protocols)
-> - Required attributes presence and types
-> - Required methods presence and callability
-> - Backward compatibility verification
-> - Optional parameter handling
-> - Stub method behavior (NotImplementedError with helpful messages)
-> - Polymorphic usage validation
+> The unit tests for the validation domain are in `tests/unit/validation/`
+> (`test_contract_validator.py` and `test_protocol_auditor.py`).
 
 ### Running Tests
 
@@ -190,30 +179,7 @@ uv run pytest tests/unit/validation/ -v
 - Protocol attributes added
 - Configuration methods implemented
 - Backward compatibility maintained
-- Comprehensive tests added
-- Protocol methods are stubs (NotImplementedError) -- implementations will be
-  added incrementally in future releases
-
-### Future Enhancements
-
-Protocol method implementations will be added incrementally:
-
-1. **Phase 1**: ONEX naming validation
-   - `validate_onex_naming()`
-   - Integration with existing naming patterns
-
-2. **Phase 2**: File compliance validation
-   - `validate_file_compliance()`
-   - Quality metrics integration
-
-3. **Phase 3**: Repository-level validation
-   - `validate_repository_compliance()`
-   - `validate_directory_structure()`
-
-4. **Phase 4**: Full protocol compliance
-   - Complete all stub implementations
-   - Enhanced quality metrics
-   - Advanced compliance reporting
+- All protocol methods are implemented; `validate_file_compliance` and `validate_file_quality` are async and return report objects
 
 ## Migration Guide
 
@@ -236,28 +202,12 @@ from omnibase_core.protocols import ProtocolComplianceValidator
 
 def validate_with_protocol(validator: ProtocolComplianceValidator) -> None:
     """Works with any ProtocolComplianceValidator implementation."""
-    # Use existing methods
-    result = validator.validate_contract_yaml(content)
-
-    # Or future protocol methods
-    # await validator.validate_file_compliance("file.py")
+    # Protocol methods (validate_contract_yaml is on the concrete
+    # ServiceContractValidator, not on the protocol)
+    report = await validator.validate_file_compliance("file.py")
 ```
 
 ## Design Decisions
-
-### Stub Methods with NotImplementedError
-
-Protocol methods that are not yet implemented raise `NotImplementedError` with clear messages indicating:
-
-1. The method is a protocol stub
-2. What existing methods can be used instead
-3. That implementation is pending
-
-This approach:
-- ✅ Satisfies protocol interface requirements
-- ✅ Provides clear error messages to users
-- ✅ Allows incremental implementation
-- ✅ Maintains backward compatibility
 
 ### Backward Compatibility
 
@@ -265,7 +215,6 @@ All changes are purely additive:
 - No existing methods modified
 - No existing signatures changed
 - Optional parameters added with defaults
-- New methods are additional protocol implementations
 
 ### Type Annotations
 
