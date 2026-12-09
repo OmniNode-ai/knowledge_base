@@ -127,7 +127,7 @@ User Request (correlation_id: abc-123)
 ModelDispatchResult
   dispatch_id: def-456
   correlation_id: abc-123
-  outputs: <events/intents from A, B, C>
+  outputs: <topics the dispatchers published to>
 ```
 
 ### Code Example
@@ -281,7 +281,7 @@ async def dispatch(
 ### Backward Compatibility
 
 - `dispatch_id` is optional (`UUID | None`) for backward compatibility
-- When executing via `MessageDispatchEngine.dispatch()`, `dispatch_id` is always non-None
+- `MessageDispatchEngine.dispatch()` always sets a non-None `dispatch_id` on the returned `ModelDispatchResult`; a handler context carries it only if the code that builds the context sets it
 - Legacy or custom execution paths may have `dispatch_id = None`
 - Code should handle `None` gracefully:
 

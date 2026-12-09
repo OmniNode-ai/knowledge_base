@@ -161,7 +161,7 @@ Verify your environment:
 python --version  # Should be 3.12+
 
 # Check uv
-uv --version  # Should be 1.0+
+uv --version  # Prints the installed uv version
 
 # Install the ONEX runtime (if not already installed)
 uv pip install omninode-onex

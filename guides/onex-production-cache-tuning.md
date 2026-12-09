@@ -99,7 +99,7 @@ container = await create_model_onex_container(
 **Characteristics:**
 - Evicts items not accessed recently
 - Good balance between simplicity and effectiveness
-- Constant-time `get` and `put`; once the cache is full, each insert scans all entries to pick a victim (true of every eviction policy)
+- Constant-time `get`; once the cache is full, each `put` scans all entries to pick a victim (true of every eviction policy)
 
 **When to Use:**
 - Default choice for most applications
