@@ -44,7 +44,7 @@ one mode or one task. For each task run the runner:
 The runner records two metrics: `latency_ms`, the time spent on setup and criteria, and, when the
 task has criteria, `success_rate`, the share of criteria that passed.
 
-Helpers in the same directory, `src/omnibase_infra/services/eval/`, cover the other steps:
+Helpers in the same directory, `src/omnibase_infra/services/eval/`:
 
 - `baseline_passthrough.py` reports whether the same three flags are all off.
 - `metric_collector.py` provides `MetricCollector`, which keeps the metric events of one

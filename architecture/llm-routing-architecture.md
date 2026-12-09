@@ -9,9 +9,6 @@ refs: []
 
 # LLM Routing Architecture
 
-This page covers one feature of the omniclaude Claude Code plugin: optional agent routing by a
-local language model.
-
 This page is not about delegation. Delegation
 routing is described in [Delegation dispatch](delegation-dispatch.md) and
 [Delegation routing contract](delegation-routing-contract.md). The wider agent routing pipeline is
