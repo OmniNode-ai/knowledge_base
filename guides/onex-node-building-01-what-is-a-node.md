@@ -16,13 +16,11 @@ refs:
 
 <!-- Migrated from omnibase_core:docs/guides/node-building/01_WHAT_IS_A_NODE.md on 2026-09-02; rewritten 2026-11-24 for the definition-B handler shape -->
 
-> **Note**: For authoritative coding standards, see CLAUDE.md.
-
 # What is a Node?
 
 **Reading Time**: 5 minutes
 **Prerequisites**: None
-**Next**: Node Types
+**Next**: [Node Types](onex-node-building-02-node-types.md)
 
 The code in this guide was executed against `omnibase-core` 0.47.78 installed into a clean virtual environment.
 
@@ -251,7 +249,7 @@ handler_routing:
 
 **Notice**:
 
-- The node directory holds the contract, the handler and the models. The public [omnimarket node tree](https://github.com/OmniNode-ai/omnimarket/tree/v0.4.320/src/omnimarket/nodes) uses the same layout for every node, one `node_<name>_<kind>/` directory each.
+- The node directory holds the contract, the handler and the models. The public [omnimarket node tree](https://github.com/OmniNode-ai/omnimarket/tree/v0.4.320/src/omnimarket/nodes) has one `node_<name>/` directory per node (most carry a `_compute`, `_effect`, `_reducer` or `_orchestrator` suffix), each with a `contract.yaml` and, for most, a `handlers/` package and a `models/` package.
 - The node class `node_my_first_node_compute.py` is a stub; the runtime resolves the handler from the contract.
 - Typed request and response models, no envelope.
 
@@ -295,7 +293,7 @@ Don't create a node when:
 
 Now that you understand what nodes are, learn about the **four node types** and when to use each:
 
-→ Next: Node Types
+→ Next: [Node Types](onex-node-building-02-node-types.md)
 
 ## Quick Reference
 
@@ -308,10 +306,12 @@ onex new node my-first-node --type compute   # contract, handler, two models
 onex validate .                              # passes on the fresh scaffold
 ```
 
+The `onex` command ships with omnibase-core 0.47.78 but not with 0.47.90 or later; keep the pin shown here.
+
 **Essential imports** for a handler:
 
 - `from omnibase_core.errors.model_onex_error import ModelOnexError` - structured errors
 - `from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode` - error codes
 - your own request and response models (Pydantic `BaseModel`, `extra="forbid"`)
 
-**Next step**: Learn about the four node types -->
+**Next step**: Learn about the four [node types](onex-node-building-02-node-types.md)

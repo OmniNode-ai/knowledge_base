@@ -17,7 +17,7 @@ refs: []
 
 **Version**: 1.0.0
 
-This document provides comprehensive security guidance for developers implementing ONEX contracts based on these examples. The example contracts in this directory are designed for demonstration purposes and contain patterns that require careful security consideration before production use.
+This document provides comprehensive security guidance for developers implementing ONEX contracts based on these examples. The example contracts in omnibase_core under `examples/contracts/` are designed for demonstration purposes and contain patterns that require careful security consideration before production use.
 
 ---
 
@@ -37,16 +37,16 @@ This document provides comprehensive security guidance for developers implementi
 
 ### Personally Identifiable Information in Examples
 
-The example contracts in this directory contain fields that represent Personally Identifiable Information (PII) for demonstration purposes only. These include:
+The example contracts in omnibase_core under `examples/contracts/` contain fields that represent Personally Identifiable Information (PII) for demonstration purposes only. These include:
 
 | Field | Contract(s) | Risk Level |
 |-------|-------------|------------|
 | `email` | user_profile_normalizer, http_api_call, db_query, kafka_produce | High |
 | `user_id` | All contracts | Medium |
-| `display_name` | user_profile_normalizer, http_api_call, db_query | Medium |
+| `display_name` | user_profile_normalizer, http_api_call, db_query, kafka_produce | Medium |
 | `phone` | user_profile_normalizer | High |
-| `ip_address` | kafka_produce, resilient_effect | Medium |
-| `user_agent` | kafka_produce, resilient_effect | Low |
+| `ip_address` | kafka_produce | Medium |
+| `user_agent` | kafka_produce | Low |
 | `password_hash` | db_query | Critical |
 | `customer_email` | resilient_effect | High |
 | `payment_method_token` | resilient_effect | Critical |
@@ -72,7 +72,8 @@ The example contracts in this directory contain fields that represent Personally
 
 3. **Implement data classification** to identify and protect sensitive fields:
    ```yaml
-   # Add metadata to track sensitive fields
+   # Illustrative convention, not a core schema field; keep this in your
+   # own tooling or documentation
    field_classifications:
      email: PII
      phone: PII
@@ -107,21 +108,9 @@ Template variables allow arbitrary field access from input data. Without proper 
 
 #### Secure Template Patterns
 
-#### 1. Limit Field Extraction Depth
+#### 1. Built-in Field Extraction Protections
 
-The `_extract_field()` function should enforce a maximum depth limit:
-
-```python
-# RECOMMENDED: Maximum depth of 5 levels
-MAX_FIELD_DEPTH = 5
-
-def _extract_field(data: dict, path: str) -> Any:
-    """Extract field with depth limiting."""
-    parts = path.split('.')
-    if len(parts) > MAX_FIELD_DEPTH:
-        raise ValueError(f"Field path exceeds maximum depth of {MAX_FIELD_DEPTH}")
-    # ... extraction logic
-```
+`_extract_field` rejects paths with characters outside `[a-zA-Z0-9_.]`, rejects Python built-in and dunder names (deny-list in `constants_effect.DENIED_BUILTINS`), and returns nothing for paths deeper than 10 segments. Add application-level whitelisting on top.
 
 #### 2. Whitelist Allowed Fields
 
@@ -134,7 +123,8 @@ body_template: |
     "data": "${input.arbitrary_field}"
   }
 
-# SECURE - Explicit field whitelist in contract
+# SECURE - Explicit field whitelist (illustrative convention: allowed_input_fields
+# is not a core schema field; enforce it in your own validation layer)
 allowed_input_fields:
   - email
   - display_name
@@ -150,17 +140,7 @@ body_template: |
 
 #### 3. Validate Field Names
 
-Reject field names with suspicious patterns:
-
-```python
-import re
-
-SAFE_FIELD_PATTERN = re.compile(r'^[a-zA-Z][a-zA-Z0-9_]*$')
-
-def validate_field_name(field_name: str) -> bool:
-    """Validate field name contains only safe characters."""
-    return bool(SAFE_FIELD_PATTERN.match(field_name))
-```
+`_extract_field` already enforces `SAFE_FIELD_PATTERN` (`^[a-zA-Z0-9_.]+$`) and the `DENIED_BUILTINS` deny-list, so suspicious field names are rejected before extraction. See subsection 1.
 
 #### 4. Sanitize Template Output
 
@@ -235,7 +215,7 @@ auth_token: "${input.auth_token}"  # Retrieved from secure storage
 password_hash: "$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/X4..."
 
 # SECURE - Reference secure storage
-password_hash: "${secrets.password_hash}"  # From secure vault
+password_hash: "${secret.password_hash}"  # From secure vault
 ```
 
 #### Database Connection Strings
@@ -279,13 +259,12 @@ headers:
 1. **Never log authentication tokens**:
    ```yaml
    observability:
-     log_requests: true
-     log_response_body: false  # May contain tokens
-     # Explicitly mask sensitive headers
-     masked_headers:
-       - Authorization
-       - X-API-Key
+     log_request: true
+     log_response: false  # May contain tokens
+     emit_metrics: true
+     trace_propagation: true
    ```
+   `log_response` defaults to false because responses may contain sensitive data. Masking of Authorization headers is the responsibility of your logging layer; core has no `masked_headers` option.
 
 2. **Use short-lived tokens** with automatic refresh
 3. **Validate token scope** before operation execution
@@ -322,11 +301,13 @@ The example contracts include observability configuration. In production:
 
 ```yaml
 observability:
-  log_requests: true
-  log_responses: true
-  log_response_body: false  # CRITICAL: May contain sensitive data
-  log_parameters: false     # CRITICAL: May contain PII or secrets
+  log_request: true
+  log_response: false  # CRITICAL: May contain sensitive data
+  emit_metrics: true
+  trace_propagation: true
 ```
+
+The observability block accepts only these four keys; unknown keys are rejected. Keep request parameters that may contain PII or secrets out of your own log output.
 
 ### Sensitive Field Masking
 
@@ -390,7 +371,7 @@ headers:
 | Pattern | Insecure | Secure |
 |---------|----------|--------|
 | Field access | Arbitrary path traversal | Whitelisted fields only |
-| Template depth | Unlimited nesting | Max 5 levels |
+| Template depth | Unlimited nesting | Built-in max 10 levels; tighten if needed |
 | Token logging | Log full requests | Mask Authorization header |
 | Example data | Realistic PII | Obvious placeholders |
 | Secrets | Inline in YAML | Environment/vault reference |
@@ -417,26 +398,26 @@ Before deploying contracts to production:
 
 ### Overview
 
-ONEX contracts support a **secret resolution mechanism** that allows sensitive values (API keys, tokens, credentials) to be referenced in YAML contracts without hardcoding them. This mechanism ensures secrets are resolved at runtime from secure storage backends.
+ONEX contracts support a **secret resolution mechanism** that allows sensitive values (API keys, tokens, credentials) to be referenced in YAML contracts without hardcoding them. This mechanism ensures secrets are resolved at runtime from a secret service that you provide.
 
 ### Secret Reference Syntax
 
-Secrets are referenced using the `${secrets.<key>}` template syntax:
+Secrets are referenced using the `${secret.<key>}` template syntax:
 
 ```yaml
 # Reference a secret by key
 headers:
-  Authorization: "Bearer ${secrets.api_token}"
-  X-API-Key: "${secrets.external_api_key}"
+  Authorization: "Bearer ${secret.api_token}"
+  X-API-Key: "${secret.external_api_key}"
 
-# Database credentials
+# Database credentials belong to the connection configuration that
+# connection_name points at, not the contract
 io_config:
   handler_type: db
   connection_name: "user_db"
-  credentials:
-    username: "${secrets.db_username}"
-    password: "${secrets.db_password}"
 ```
+
+The template resolver supports exactly `${input.*}`, `${env.*}` (with `${env.VAR:default}`) and `${secret.KEY}` (singular; resolved through the container's `ProtocolSecretService.get_secret(key)`). Other prefixes raise `ModelOnexError` ("Unknown template prefix").
 
 ### Resolution Flow
 
@@ -444,8 +425,8 @@ The secret resolution follows this flow:
 
 ```text
 ┌─────────────────┐     ┌──────────────────┐     ┌─────────────────┐
-│  YAML Contract  │────▶│  Template Engine │────▶│  Secret Backend │
-│  ${secrets.key} │     │  _resolve_secret │     │  (Vault/Env/KMS)│
+│  YAML Contract  │────▶│  Template Engine │────▶│  Secret Service │
+│  ${secret.key}  │     │                  │     │ (you implement) │
 └─────────────────┘     └──────────────────┘     └─────────────────┘
                                  │
                                  ▼
@@ -455,82 +436,37 @@ The secret resolution follows this flow:
                         └──────────────────┘
 ```
 
-1. **Parse**: Template engine identifies `${secrets.*}` patterns
-2. **Resolve**: Secret backend is queried for the value
+1. **Parse**: Template engine identifies `${secret.*}` patterns
+2. **Resolve**: The `ProtocolSecretService` registered in the container is queried with `get_secret(key)`
 3. **Inject**: Value is substituted in memory (never persisted)
 4. **Clear**: Value is cleared from memory after use
 
-### Supported Secret Backends
+### Secret Backends
 
-#### 1. Environment Variables (Default)
-
-The simplest backend, suitable for development and containerized deployments:
-
-```python
-# Resolution: ${secrets.api_key} → os.environ.get("ONEX_SECRET_API_KEY")
-# Prefix: ONEX_SECRET_ is prepended to the key name (uppercase)
-```
-
-Configuration:
-```yaml
-secret_backend:
-  type: environment
-  prefix: "ONEX_SECRET_"  # Optional, default: "ONEX_SECRET_"
-```
-
-#### 2. HashiCorp Vault (Production)
-
-For production deployments with centralized secret management:
-
-```yaml
-secret_backend:
-  type: vault
-  address: "https://vault.internal:8200"
-  auth_method: kubernetes  # or token, approle, aws
-  mount_path: "secret"
-  secret_path: "onex/effects"
-  # Token/credentials resolved from environment or mounted files
-```
-
-Resolution: `${secrets.api_key}` → `vault.read("secret/onex/effects").data["api_key"]`
-
-#### 3. AWS Secrets Manager
-
-For AWS-native deployments:
-
-```yaml
-secret_backend:
-  type: aws_secrets_manager
-  region: "us-east-1"
-  secret_name: "onex/effect-secrets"
-  # AWS credentials from instance profile, environment, or config
-```
-
-#### 4. Kubernetes Secrets
-
-For Kubernetes deployments using mounted secrets:
-
-```yaml
-secret_backend:
-  type: kubernetes
-  secret_mount_path: "/var/run/secrets/onex"
-  # Secrets mounted as files: /var/run/secrets/onex/<key>
-```
+Core does not ship secret backends. `${secret.KEY}` is resolved by calling `get_secret(key)` on the service registered in the container under `ProtocolSecretService`; it returns the value or `None` (`None` raises a configuration error). Implement that protocol on top of your own store (environment, vault, cloud secret manager, mounted files).
 
 ### Implementation Pattern
 
 To implement secret resolution in an effect handler:
 
 ```python
-from omnibase_core.protocols.protocol_secret_resolver import ProtocolSecretResolver
+import os
+
+from omnibase_core.protocols.services.protocol_secret_service import ProtocolSecretService
+
+class EnvSecretService:
+    """Implements ProtocolSecretService on top of environment variables."""
+
+    def get_secret(self, key: str) -> str | None:
+        return os.environ.get(key)
 
 class MyEffectHandler:
-    def __init__(self, secret_resolver: ProtocolSecretResolver):
-        self._secret_resolver = secret_resolver
+    def __init__(self, secret_service: ProtocolSecretService):
+        self._secret_service = secret_service
 
     async def execute(self, operation_data: dict) -> dict:
         # Resolve secrets before use
-        api_key = await self._secret_resolver.resolve("api_key")
+        api_key = self._secret_service.get_secret("api_key")
 
         # Use the secret
         response = await self._call_api(api_key=api_key)
@@ -573,8 +509,6 @@ return {"result": data}
 ```python
 # WARNING: This technique is NOT reliable in Python due to string interning
 # and memory management. Use bytearray or dedicated secret handling instead.
-from typing import Union
-
 def secure_clear_bytearray(secret: bytearray) -> None:
     """Clear a bytearray secret (more reliable than str)."""
     for i in range(len(secret)):
@@ -607,48 +541,26 @@ Secret resolution errors should be handled gracefully without exposing details:
 from omnibase_core.errors import ModelOnexError
 from omnibase_core.enums import EnumCoreErrorCode
 
-try:
-    secret = await resolver.resolve("api_key")
-except SecretNotFoundError:
+value = service.get_secret("api_key")
+if value is None:
     raise ModelOnexError(
         error_code=EnumCoreErrorCode.CONFIGURATION_ERROR,
         message="Required secret not configured",
         # DO NOT include secret name in user-facing error
-        context={"hint": "Check secret backend configuration"}
+        context={"hint": "Check secret service configuration"}
     )
-except SecretAccessDeniedError:
-    raise ModelOnexError(
-        error_code=EnumCoreErrorCode.AUTHORIZATION_ERROR,
-        message="Secret access denied",
-        context={"hint": "Check secret backend permissions"}
-    )
+
+# In your ProtocolSecretService implementation, when the store refuses access:
+raise ModelOnexError(
+    error_code=EnumCoreErrorCode.PERMISSION_DENIED,
+    message="Secret access denied",
+    context={"hint": "Check secret store permissions"}
+)
 ```
 
 ### Audit and Compliance
 
-Secret access should be auditable:
-
-```yaml
-secret_backend:
-  type: vault
-  audit:
-    enabled: true
-    log_access: true      # Log when secrets are accessed
-    log_resolution: false  # Don't log resolved values
-    include_requester: true  # Include node_id in audit log
-```
-
-Audit log format:
-```json
-{
-  "timestamp": "2025-12-09T17:00:00Z",
-  "event": "secret_access",
-  "secret_name": "api_key",
-  "node_id": "effect-user-api-123",
-  "correlation_id": "abc-123",
-  "result": "success"
-}
-```
+Core does not emit secret-access audit records. If you need them, record each access (the secret name and requester, never the resolved value) in your `ProtocolSecretService` implementation.
 
 ### Migration from Inline Secrets
 
@@ -662,13 +574,13 @@ headers:
 
 # AFTER (secure - secret reference)
 headers:
-  Authorization: "Bearer ${secrets.stripe_api_key}"
+  Authorization: "Bearer ${secret.stripe_api_key}"
 ```
 
 Migration steps:
 1. Identify all inline secrets in contracts
-2. Add secrets to your backend (Vault, AWS, etc.)
-3. Replace inline values with `${secrets.<key>}` references
+2. Add secrets to the store behind your `ProtocolSecretService`
+3. Replace inline values with `${secret.<key>}` references
 4. Test resolution in staging environment
 5. Deploy updated contracts
 

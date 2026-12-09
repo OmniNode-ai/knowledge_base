@@ -20,19 +20,21 @@ refs: []
 
 **Version**: 1.0.0 (Interface Locked)
 **Location**: `omnibase_core.models.contracts.subcontracts.ModelIntrospectionSubcontract`
-**Stability**: Interface locked for code generation - safe for production use
+**Stability**: Interface version 1.0.0 (`INTERFACE_VERSION`). Unknown keys are ignored, so check spelling against the tables below.
+
+> **Status**: `ModelIntrospectionSubcontract` is a validated configuration schema. In the current omnibase_core source, no runtime component (including `MixinNodeIntrospection`) reads it, so setting `redact_sensitive_info`, `exclude_field_patterns`, `cache_*`, `depth_limit` or `require_authentication` does not by itself change what a node exposes. Treat the fields as the contract vocabulary for tooling and for future wiring.
 
 ---
 
 ## Features
 
-- **Metadata Exposure**: Control what metadata is included in introspection responses
+- **Metadata Exposure**: Declare what metadata is included in introspection responses
 - **Contract Retrieval**: Enable/disable contract and schema information
 - **Capability Discovery**: Expose node capabilities and dependencies
-- **Security Controls**: Redact sensitive information and restrict access
-- **Performance Optimization**: Cache introspection responses with configurable TTL
-- **Field Filtering**: Exclude specific fields or patterns from introspection
-- **Depth Control**: Limit introspection depth for nested objects
+- **Security Controls**: Declare redaction of sensitive information and access restrictions
+- **Performance Optimization**: Declare caching of introspection responses with configurable TTL
+- **Field Filtering**: Declare fields or patterns to exclude from introspection
+- **Depth Control**: Declare a limit on introspection depth for nested objects
 
 ---
 
@@ -43,6 +45,7 @@ refs: []
 ```yaml
 # contract.yaml
 introspection:
+  version: {major: 1, minor: 0, patch: 0}
   introspection_enabled: true
   include_metadata: true
   include_contract: true
@@ -54,6 +57,7 @@ introspection:
 ```yaml
 introspection:
   # Core settings
+  version: {major: 1, minor: 0, patch: 0}
   introspection_enabled: true
 
   # Metadata controls
@@ -118,12 +122,16 @@ introspection:
 
 ```python
 from omnibase_core.models.contracts.subcontracts import ModelIntrospectionSubcontract
+from omnibase_core.models.primitives.model_semver import ModelSemVer
 
-# Minimal configuration
-introspection = ModelIntrospectionSubcontract()
+# Minimal configuration (version is the only required field)
+introspection = ModelIntrospectionSubcontract(
+    version=ModelSemVer(major=1, minor=0, patch=0),
+)
 
 # Custom configuration
 introspection = ModelIntrospectionSubcontract(
+    version=ModelSemVer(major=1, minor=0, patch=0),
     introspection_enabled=True,
     include_metadata=True,
     include_capabilities=True,
@@ -134,6 +142,7 @@ introspection = ModelIntrospectionSubcontract(
 
 # From YAML/JSON
 config_dict = {
+    'version': {'major': 1, 'minor': 0, 'patch': 0},
     'introspection_enabled': True,
     'include_metadata': True,
     'depth_limit': 10
@@ -147,6 +156,7 @@ introspection = ModelIntrospectionSubcontract(**config_dict)
 from omnibase_core.infrastructure.node_core_base import NodeCoreBase
 from omnibase_core.mixins.mixin_introspection import MixinNodeIntrospection
 from omnibase_core.models.container.model_onex_container import ModelONEXContainer
+from omnibase_core.models.primitives.model_semver import ModelSemVer
 
 class MyNode(NodeCoreBase, MixinNodeIntrospection):
     """Node with declarative introspection configuration."""
@@ -161,6 +171,7 @@ class MyNode(NodeCoreBase, MixinNodeIntrospection):
         """Load introspection config from contract."""
         # Contract loading logic here
         return ModelIntrospectionSubcontract(
+            version=ModelSemVer(major=1, minor=0, patch=0),
             introspection_enabled=True,
             include_metadata=True
         )
@@ -180,6 +191,7 @@ class MyNode(NodeCoreBase, MixinNodeIntrospection):
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
+| `version` | `ModelSemVer` | None (required) | Model version; set it in the contract |
 | `introspection_enabled` | `bool` | `true` | Enable/disable all introspection |
 | `correlation_id` | `UUID` | Auto-generated | Correlation ID for tracing |
 
@@ -258,38 +270,46 @@ class MyNode(NodeCoreBase, MixinNodeIntrospection):
 |-------|------|---------|-------------|
 | `redact_sensitive_info` | `bool` | `true` | Redact sensitive data |
 | `require_authentication` | `bool` | `false` | Require auth |
-| `allowed_introspection_sources` | `list[str]` | `[]` | Allowed IP addresses |
+| `allowed_introspection_sources` | `list[str]` | `[]` | Allowed IP addresses or sources |
 
 ---
 
 ## Validators
 
+The snippets in this section reuse one required `version` value:
+
+```python
+version = ModelSemVer(major=1, minor=0, patch=0)
+```
+
 ### Depth Limit Validation
 
 ```python
 # Valid: depth_limit <= 30
-introspection = ModelIntrospectionSubcontract(depth_limit=15)
+introspection = ModelIntrospectionSubcontract(version=version, depth_limit=15)
 
-# Warning: depth_limit > 30 raises ModelOnexError
-introspection = ModelIntrospectionSubcontract(depth_limit=35)
+# Rejected: 30 < depth_limit <= 50 raises ModelOnexError (above 50, field validation rejects it first)
+introspection = ModelIntrospectionSubcontract(version=version, depth_limit=35)
 # ❌ Error: depth_limit exceeding 30 may cause performance issues
 ```
 
 ### Cache TTL Validation
 
 ```python
-# Valid: cache_ttl_seconds >= 60
+# Valid: cache_ttl_seconds is 60-3600
 introspection = ModelIntrospectionSubcontract(
+    version=version,
     cache_introspection_response=True,
     cache_ttl_seconds=300
 )
 
-# Warning: cache_ttl_seconds < 60 raises ModelOnexError
+# Rejected: values outside 60-3600 fail field validation (pydantic ValidationError)
 introspection = ModelIntrospectionSubcontract(
+    version=version,
     cache_introspection_response=True,
     cache_ttl_seconds=30
 )
-# ❌ Error: cache_ttl_seconds below 60 seconds may cause excessive cache churn
+# ❌ Error: Input should be greater than or equal to 60
 ```
 
 ### Introspection Consistency Validation
@@ -297,12 +317,14 @@ introspection = ModelIntrospectionSubcontract(
 ```python
 # Valid: introspection enabled with features
 introspection = ModelIntrospectionSubcontract(
+    version=version,
     introspection_enabled=True,
     include_metadata=True
 )
 
 # Invalid: introspection disabled but features enabled
 introspection = ModelIntrospectionSubcontract(
+    version=version,
     introspection_enabled=False,
     include_metadata=True  # Will have no effect
 )
@@ -314,12 +336,14 @@ introspection = ModelIntrospectionSubcontract(
 ```python
 # Valid: authentication with redaction
 introspection = ModelIntrospectionSubcontract(
+    version=version,
     require_authentication=True,
     redact_sensitive_info=True
 )
 
-# Warning: authentication without redaction
+# Rejected: authentication without redaction, when allowed_introspection_sources is empty
 introspection = ModelIntrospectionSubcontract(
+    version=version,
     require_authentication=True,
     redact_sensitive_info=False
 )
@@ -334,6 +358,7 @@ introspection = ModelIntrospectionSubcontract(
 
 ```yaml
 introspection:
+  version: {major: 1, minor: 0, patch: 0}
   introspection_enabled: true
   include_metadata: true
   include_contract: false           # Don't expose contract details
@@ -348,6 +373,7 @@ introspection:
 
 ```yaml
 introspection:
+  version: {major: 1, minor: 0, patch: 0}
   introspection_enabled: true
   include_metadata: true
   include_contract: true
@@ -364,6 +390,7 @@ introspection:
 
 ```yaml
 introspection:
+  version: {major: 1, minor: 0, patch: 0}
   introspection_enabled: true
   enable_auto_discovery: true
   enable_health_check: true
@@ -376,6 +403,7 @@ introspection:
 
 ```yaml
 introspection:
+  version: {major: 1, minor: 0, patch: 0}
   introspection_enabled: true
   redact_sensitive_info: true
   require_authentication: true
@@ -438,9 +466,10 @@ class MyNode(MixinNodeIntrospection):
 ```yaml
 # contract.yaml
 introspection:
+  version: {major: 1, minor: 0, patch: 0}
   introspection_enabled: true
   include_metadata: true
-  include_contract: ${ENABLE_FULL_INTROSPECT}
+  include_contract: false  # use separate contracts or overlays per environment
 ```
 
 ```python
@@ -456,10 +485,11 @@ class MyNode(MixinNodeIntrospection):
 
 ## Related Documentation
 
-- Mixin Architecture
-- Node Building Guide
-- Contract System Overview
-- ONEX Four-Node Architecture
+- [Mixin architecture](../architecture/onex-mixin-architecture.md)
+- [Node building overview](onex-node-building-overview.md)
+- [Contract system](../architecture/onex-contract-system.md)
+- [Four-node architecture](../architecture/onex-four-node-architecture.md)
+- [Mixin to subcontract mapping](onex-mixin-subcontract-mapping.md)
 
 ---
 

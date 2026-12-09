@@ -19,7 +19,7 @@ summary: "Sets error handling standards for the ONEX Four-Node Architecture acro
 
 ## Overview
 
-This document establishes comprehensive error handling standards for the ONEX Four-Node Architecture introduced in PR #36. It provides patterns, practices, and implementation guidelines for robust error handling across all contract models, subcontracts, and node implementations with complete correlation tracking and recovery mechanisms.
+This document establishes comprehensive error handling standards for the ONEX Four-Node Architecture. It provides patterns, practices, and implementation guidelines for robust error handling across all contract models, subcontracts, and node implementations with complete correlation tracking and recovery mechanisms.
 
 ## Error Handling Philosophy
 
@@ -381,7 +381,7 @@ class RoutingError(SubcontractExecutionError):
 
 #### Declarative Node Errors
 
-These error classes support the declarative node validation system introduced alongside PR #150. They provide structured error handling for YAML contract binding, purity constraints, runtime execution, and capability validation.
+These error classes support the declarative node validation system. They provide structured error handling for YAML contract binding, purity constraints, runtime execution, and capability validation.
 
 ```python
 from omnibase_core.errors import (

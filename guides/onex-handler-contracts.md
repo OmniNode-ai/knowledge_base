@@ -48,15 +48,15 @@ refs: []
 - **What it accepts and returns**: Input/output model references
 
 ```python
-from omnibase_core.models.contracts import ModelHandlerContract
+from omnibase_core.models.contracts.model_handler_contract import ModelHandlerContract
 from omnibase_core.models.primitives import ModelSemVer
-from omnibase_core.models.runtime import ModelHandlerBehaviorDescriptor
+from omnibase_core.models.runtime import ModelHandlerBehavior
 
 contract = ModelHandlerContract(
     handler_id="compute.json.transformer",
     name="JSON Transformer",
     contract_version=ModelSemVer(major=1, minor=0, patch=0),
-    descriptor=ModelHandlerBehaviorDescriptor(
+    descriptor=ModelHandlerBehavior(
         node_archetype="compute",
         purity="pure",
         idempotent=True,
@@ -79,7 +79,7 @@ Handlers return `ModelHandlerOutput`, which enforces strict field constraints ba
 | `intents[]` | Forbidden | Forbidden | Forbidden | **Allowed** |
 | `projections[]` | Forbidden | Forbidden | **Allowed** | Forbidden |
 
-**Enforcement**: `ModelHandlerOutput` Pydantic validator at construction time + CI `node-purity-check` job.
+**Enforcement**: `ModelHandlerOutput` Pydantic validator at construction time (the CI node-purity job checks node purity separately).
 
 **Example** -- returning the correct output for a COMPUTE handler:
 
@@ -151,45 +151,45 @@ The `handler_id` field uses dot-notation with at least 2 segments. The first seg
 # Generic prefixes - any node_archetype allowed
 ModelHandlerContract(
     handler_id="node.user.processor",
-    descriptor=ModelHandlerBehaviorDescriptor(node_archetype="compute"),
+    descriptor=ModelHandlerBehavior(node_archetype="compute"),
     ...
 )  # OK - "node" is generic
 
 ModelHandlerContract(
     handler_id="handler.email.sender",
-    descriptor=ModelHandlerBehaviorDescriptor(node_archetype="effect"),
+    descriptor=ModelHandlerBehavior(node_archetype="effect"),
     ...
 )  # OK - "handler" is generic
 
 # Kind-specific prefixes - must match node_archetype
 ModelHandlerContract(
     handler_id="compute.json.transformer",
-    descriptor=ModelHandlerBehaviorDescriptor(node_archetype="compute"),
+    descriptor=ModelHandlerBehavior(node_archetype="compute"),
     ...
 )  # OK - "compute" matches node_archetype="compute"
 
 ModelHandlerContract(
     handler_id="effect.db.writer",
-    descriptor=ModelHandlerBehaviorDescriptor(node_archetype="effect"),
+    descriptor=ModelHandlerBehavior(node_archetype="effect"),
     ...
 )  # OK - "effect" matches node_archetype="effect"
 
 ModelHandlerContract(
     handler_id="reducer.order.state",
-    descriptor=ModelHandlerBehaviorDescriptor(node_archetype="reducer"),
+    descriptor=ModelHandlerBehavior(node_archetype="reducer"),
     ...
 )  # OK - "reducer" matches node_archetype="reducer"
 
 ModelHandlerContract(
     handler_id="orchestrator.workflow.manager",
-    descriptor=ModelHandlerBehaviorDescriptor(node_archetype="orchestrator"),
+    descriptor=ModelHandlerBehavior(node_archetype="orchestrator"),
     ...
 )  # OK - "orchestrator" matches node_archetype="orchestrator"
 
 # Custom prefixes - no constraints
 ModelHandlerContract(
     handler_id="myapp.custom.handler",
-    descriptor=ModelHandlerBehaviorDescriptor(node_archetype="effect"),
+    descriptor=ModelHandlerBehavior(node_archetype="effect"),
     ...
 )  # OK - "myapp" is not a reserved prefix
 ```
@@ -200,7 +200,7 @@ ModelHandlerContract(
 # ERROR: prefix implies wrong node_archetype
 ModelHandlerContract(
     handler_id="compute.json.transformer",
-    descriptor=ModelHandlerBehaviorDescriptor(node_archetype="effect"),
+    descriptor=ModelHandlerBehavior(node_archetype="effect"),
     ...
 )
 # Raises: ModelOnexError
@@ -209,7 +209,7 @@ ModelHandlerContract(
 
 ModelHandlerContract(
     handler_id="reducer.state.machine",
-    descriptor=ModelHandlerBehaviorDescriptor(node_archetype="orchestrator"),
+    descriptor=ModelHandlerBehavior(node_archetype="orchestrator"),
     ...
 )
 # Raises: ModelOnexError
@@ -272,7 +272,7 @@ contract_version:
 ### Behavior Configuration
 
 ```python
-descriptor: ModelHandlerBehaviorDescriptor  # Runtime behavior (required)
+descriptor: ModelHandlerBehavior  # Runtime behavior (required)
 ```
 
 The descriptor defines:
@@ -313,7 +313,7 @@ supports_provisioning: bool   # Can be provisioned dynamically
 
 ```python
 tags: list[str]           # Categorization tags
-metadata: dict[str, Any]  # Extensibility metadata
+metadata: dict[str, object]  # Extensibility metadata
 ```
 
 ---
@@ -323,15 +323,15 @@ metadata: dict[str, Any]  # Extensibility metadata
 ### Minimal Contract
 
 ```python
-from omnibase_core.models.contracts import ModelHandlerContract
+from omnibase_core.models.contracts.model_handler_contract import ModelHandlerContract
 from omnibase_core.models.primitives import ModelSemVer
-from omnibase_core.models.runtime import ModelHandlerBehaviorDescriptor
+from omnibase_core.models.runtime import ModelHandlerBehavior
 
 contract = ModelHandlerContract(
     handler_id="node.my.handler",
     name="My Handler",
     contract_version=ModelSemVer(major=1, minor=0, patch=0),
-    descriptor=ModelHandlerBehaviorDescriptor(node_archetype="compute"),
+    descriptor=ModelHandlerBehavior(node_archetype="compute"),
     input_model="myapp.models.Input",
     output_model="myapp.models.Output",
 )
@@ -340,15 +340,17 @@ contract = ModelHandlerContract(
 ### Full Contract Example
 
 ```python
-from omnibase_core.models.contracts import (
-    ModelHandlerContract,
+from omnibase_core.models.contracts.model_handler_contract import ModelHandlerContract
+from omnibase_core.models.contracts.model_contract_capability_dependency import (
     ModelCapabilityDependency,
-    ModelExecutionConstraints,
-    ModelRequirementSet,
 )
+from omnibase_core.models.contracts.model_execution_constraints import (
+    ModelExecutionConstraints,
+)
+from omnibase_core.models.capabilities import ModelRequirementSet
 from omnibase_core.models.primitives import ModelSemVer
 from omnibase_core.models.runtime import (
-    ModelHandlerBehaviorDescriptor,
+    ModelHandlerBehavior,
     ModelDescriptorRetryPolicy,
     ModelDescriptorCircuitBreaker,
 )
@@ -361,7 +363,7 @@ contract = ModelHandlerContract(
     description="Sends emails via SMTP with retry and circuit breaker protection",
 
     # Behavior
-    descriptor=ModelHandlerBehaviorDescriptor(
+    descriptor=ModelHandlerBehavior(
         node_archetype="effect",
         purity="side_effecting",
         idempotent=True,  # Can safely retry
@@ -492,14 +494,14 @@ handler_id="node.json.parser"
 # CORRECT: Prefix matches archetype
 ModelHandlerContract(
     handler_id="compute.transform",
-    descriptor=ModelHandlerBehaviorDescriptor(node_archetype="compute"),
+    descriptor=ModelHandlerBehavior(node_archetype="compute"),
 )
 
 # ERROR: Prefix doesn't match
 ModelHandlerContract(
     handler_id="compute.transform",
-    descriptor=ModelHandlerBehaviorDescriptor(node_archetype="effect"),
-)  # Raises ValidationError
+    descriptor=ModelHandlerBehavior(node_archetype="effect"),
+)  # Raises ModelOnexError
 ```
 
 ### 3. Use Generic Prefixes When Evolving
@@ -538,15 +540,15 @@ If using custom prefixes, document them in your project:
 ```python
 # Option 1: Change prefix
 handler_id="effect.email.sender"  # Changed from compute.*
-descriptor=ModelHandlerBehaviorDescriptor(node_archetype="effect")
+descriptor=ModelHandlerBehavior(node_archetype="effect")
 
 # Option 2: Change node_archetype
 handler_id="compute.email.sender"
-descriptor=ModelHandlerBehaviorDescriptor(node_archetype="compute")  # Changed
+descriptor=ModelHandlerBehavior(node_archetype="compute")  # Changed
 
 # Option 3: Use generic prefix
 handler_id="handler.email.sender"  # No constraint
-descriptor=ModelHandlerBehaviorDescriptor(node_archetype="effect")
+descriptor=ModelHandlerBehavior(node_archetype="effect")
 ```
 
 ### Error: handler_id must have at least 2 segments
@@ -585,9 +587,9 @@ handler_id="node.handler_123"
 
 ## Related Documentation
 
-- ONEX Four-Node Architecture
-- Contract Profile Guide
-- Node Building Guide
+- [ONEX Four-Node Architecture](../architecture/onex-four-node-architecture.md)
+- [Contract Profile Guide](onex-contract-profiles.md)
+- [Node Building Guide](onex-node-building-overview.md)
 - Handler Contract Model & YAML Schema
 
 ---
@@ -602,7 +604,7 @@ handler_id="node.handler_123"
 | `name` | `str` | Yes | Human-readable name |
 | `contract_version` | `ModelSemVer` | Yes | Structured semantic version with `major`, `minor`, `patch` |
 | `description` | `str` | No | Detailed description |
-| `descriptor` | `ModelHandlerBehaviorDescriptor` | Yes | Runtime behavior |
+| `descriptor` | `ModelHandlerBehavior` | Yes | Runtime behavior |
 | `capability_inputs` | `list[ModelCapabilityDependency]` | No | Required capabilities |
 | `capability_outputs` | `list[str]` | No | Provided capabilities |
 | `input_model` | `str` | Yes | Input model reference |
@@ -612,22 +614,30 @@ handler_id="node.handler_123"
 | `supports_health_check` | `bool` | No | Health check support |
 | `supports_provisioning` | `bool` | No | Dynamic provisioning |
 | `tags` | `list[str]` | No | Categorization tags |
-| `metadata` | `dict[str, Any]` | No | Extension metadata |
+| `handler_class` | `str` | No | Fully qualified class path for dynamic import (dot-separated, at least two segments) |
+| `priority` | `int` | No | Resolution priority (default 0; lower number wins) |
+| `golden_path` | `list[str]` | No | Ordered verification steps for end-to-end correctness |
+| `dod_evidence` | `list[ModelDodEvidence]` | No | Structured definition-of-done evidence items |
+| `metadata` | `dict[str, object]` | No | Extension metadata |
+
+The contract is immutable (`frozen=True`) and rejects unknown fields (`extra="forbid"`). Optional `context_integrity`, `trust_domains`, `handler_routing`, `yaml_consumed_events` and `yaml_published_events` fields also exist.
 
 ### Import Paths
 
 ```python
-from omnibase_core.models.contracts import (
-    ModelHandlerContract,
+from omnibase_core.models.contracts.model_handler_contract import ModelHandlerContract
+from omnibase_core.models.contracts.model_contract_capability_dependency import (
     ModelCapabilityDependency,
-    ModelExecutionConstraints,
-    ModelRequirementSet,
 )
+from omnibase_core.models.contracts.model_execution_constraints import (
+    ModelExecutionConstraints,
+)
+from omnibase_core.models.capabilities import ModelRequirementSet
 
 from omnibase_core.models.primitives import ModelSemVer
 
 from omnibase_core.models.runtime import (
-    ModelHandlerBehaviorDescriptor,
+    ModelHandlerBehavior,
     ModelDescriptorRetryPolicy,
     ModelDescriptorCircuitBreaker,
 )
