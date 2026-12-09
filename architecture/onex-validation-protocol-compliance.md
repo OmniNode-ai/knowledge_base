@@ -15,8 +15,6 @@ refs: []
 
 # Validation Protocol Compliance
 
-Reviewed against `omnibase_core` 0.47.
-
 This document describes the validation domain's protocol compliance with Core-native validation protocols.
 
 > **Note (v0.3.6+)**: The `omnibase_spi` dependency was removed in v0.3.6 as part of
@@ -140,8 +138,6 @@ report = await validator.validate_file_compliance("path/to/file.py")
 
 ```python
 from omnibase_core.services.service_protocol_auditor import ServiceProtocolAuditor
-# v0.3.6+: Core-native protocol imports
-
 # Create auditor
 auditor = ServiceProtocolAuditor(
     enable_complexity_analysis=True,
@@ -200,7 +196,7 @@ result = validator.validate_contract_yaml(yaml_content)
 # v0.3.6+: Core-native protocol imports
 from omnibase_core.protocols import ProtocolComplianceValidator
 
-def validate_with_protocol(validator: ProtocolComplianceValidator) -> None:
+async def validate_with_protocol(validator: ProtocolComplianceValidator) -> None:
     """Works with any ProtocolComplianceValidator implementation."""
     # Protocol methods (validate_contract_yaml is on the concrete
     # ServiceContractValidator, not on the protocol)
