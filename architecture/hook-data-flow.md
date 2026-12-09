@@ -32,8 +32,8 @@ The rest of this page is about the full plugin.
 
 ## What is registered
 
-`plugins/onex/hooks/hooks.json` is the single registration surface. It registers scripts on 30
-Claude Code hook events. The registrations that do work of their own are:
+`plugins/onex/hooks/hooks.json` is the single registration surface. The registrations that do work
+of their own are:
 
 | Event | Scripts | Kind |
 |-------|---------|------|
@@ -62,9 +62,10 @@ walks through the steps.
 When the user submits a prompt, Claude Code runs `user_prompt_submit_bus_mirror.sh` with the hook
 input as JSON on stdin. The script:
 
-1. Exits 0 at once, reading and discarding stdin, when the plugin runs in lite mode, when the working
-   directory is not an OmniNode repository (unless `ONEX_LANE` is set), or when the
-   `USER_PROMPT_SUBMIT` bit of `ONEX_HOOKS_MASK` is cleared.
+1. Exits 0 at once, reading and discarding stdin, when the plugin runs in lite mode or when the
+   working directory is not an OmniNode repository (unless `ONEX_LANE` is set). The script also
+   calls `onex_hook_gate USER_PROMPT_SUBMIT`, but `hooks/lib/hook_bits.sh` defines no bit of that
+   name, so the gate never closes and `ONEX_HOOKS_MASK` cannot switch this hook off.
 2. Reads `session_id` (or `sessionId`), `agent_id`, `transcript_path`, `cwd` and `turn_id` from the
    input with `jq`, and builds a metadata payload that carries the prompt's length but never its text:
 
@@ -73,7 +74,9 @@ input as JSON on stdin. The script:
    ```
 
 3. Appends that payload as a `prompt.submitted` event to the local hook journal by running
-   `hooks/lib/hook_emit_append.py` through `onex_emit_bounded` (see below).
+   `hooks/lib/hook_emit_append.py` through `onex_emit_bounded` (see below). The appender drops an
+   event that the plugin's declared developer admission policy excludes; a refusal drops the event
+   and never blocks the prompt.
 4. Pipes the hook input to `hooks/lib/hook_content_capture.py --kind prompt`, which journals the
    prompt text as a `content.captured` record. The text is captured raw. Setting
    `OMNICLAUDE_CONTENT_CAPTURE` to `0`, `off`, `false` or `no` turns this capture off, and it also
@@ -100,8 +103,9 @@ appends `session.ended`, and `stop_content_capture.sh` journals the reply with `
 
 ## From the journal to the bus
 
-The hook process never talks to Kafka. `hook_emit_append.py` imports only the standard library and
-writes one record to `$ONEX_STATE_DIR/hook_emit_journal` (or `~/.onex_state/hook_emit_journal`).
+The hook process never talks to Kafka. `hook_emit_append.py` is written to use only the standard
+library and writes one record to `$ONEX_STATE_DIR/hook_emit_journal` (or
+`~/.onex_state/hook_emit_journal`).
 A separate, long-running drainer process, `hooks/lib/hook_emit_drainer.py`, publishes the backlog
 through omnimarket's `HandlerEventEmitEffect` to the bus lane declared in
 `plugins/onex/hooks/contracts/hook_edge_lane.yaml`. The journal, the drainer and the older socket
@@ -131,7 +135,7 @@ setting, off by default, that seals both payloads when a key is configured.
 
 | Failure | What happens |
 |---------|--------------|
-| Lite mode, a non-OmniNode directory or a cleared mask bit | The script exits 0 and records nothing |
+| Lite mode or a non-OmniNode directory | The script exits 0 and records nothing |
 | `jq` missing | The script exits 0 and records nothing |
 | A journal append misses its budget or fails | The script exits 2 and the prompt is blocked with the cause on stderr |
 | Content or lineage capture turned off or not possible | No `content.captured` or `hook.event` record; the metadata record is still written |
@@ -144,17 +148,22 @@ setting, off by default, that seals both payloads when a key is configured.
 lists it as dormant: nothing registers it and no script runs it. The same is true of
 `session-start.sh` and `session-end.sh`. In a standard install none of the steps below run.
 
-Read as code, the script runs these steps in order, each through `run_with_timeout`:
+Read as code, the script runs these steps in order:
 
-1. Agent detection with `hooks/lib/agent_detector.py`.
-2. Agent routing with `hooks/lib/route_via_events_wrapper.py` (5-second limit).
-3. Pattern injection with `hooks/lib/context_injection_wrapper.py` (1 second).
-4. Pending pattern advisories with `hooks/lib/pattern_advisory_formatter.py load` (1 second).
-5. Intent classification with `hooks/lib/intent_classifier.py` (1 second).
-6. A poll for finished agentic work.
-7. Context enrichment with `hooks/lib/context_enrichment_runner.py` (1 second); see
+1. Automated-workflow detection with `hooks/lib/agent_detector.py`.
+2. Agent routing with `hooks/lib/route_via_events_wrapper.py`.
+3. Pattern injection with `hooks/lib/context_injection_wrapper.py`.
+4. Pending pattern advisories with `hooks/lib/pattern_advisory_formatter.py load`.
+5. Intent classification with `hooks/lib/intent_classifier.py`.
+6. A poll of the delegation socket for finished background jobs from earlier prompts.
+7. Context enrichment with `hooks/lib/context_enrichment_runner.py`, only when both
+   `ENABLE_LOCAL_INFERENCE_PIPELINE` and `ENABLE_LOCAL_ENRICHMENT` are `true`; see
    [Context Enrichment Pipeline Architecture](context-enrichment-pipeline.md).
-8. On the first prompt of a session, ticket context with `hooks/lib/ticket_context_injector.py`.
+8. On the first prompt of a session that names a ticket key, ticket context with
+   `hooks/lib/ticket_context_injector.py`, unless `OMNICLAUDE_TICKET_INJECTION_ENABLED` is false.
+
+The routing, pattern, advisory, intent and enrichment steps run through a `run_with_timeout`
+helper in the script, so a slow step is cut off rather than awaited.
 
 Its output is a `hookSpecificOutput.additionalContext` block assembled from those steps. All of
 these modules remain on disk, so registering the script again would be a configuration change plus

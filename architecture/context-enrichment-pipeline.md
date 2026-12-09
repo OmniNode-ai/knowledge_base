@@ -11,9 +11,9 @@ refs: []
 
 Context enrichment is a hook step, in the OmniNode Claude Code plugin, that would add short
 project-specific notes to a prompt before the model sees it: a summary of long context, an analysis
-of the current code changes, and similar past sessions, each produced by a model the user runs. Its
-runner lives in the public `omniclaude` repository; the three enrichment implementations live in
-`omnibase_infra`.
+of the current code changes, and similar past sessions, each produced by a model endpoint the user
+configures. Its runner lives in the public `omniclaude` repository; the three enrichment
+implementations live in `omnibase_infra`.
 
 ## Status: present in the repository, not run
 
@@ -26,7 +26,7 @@ Read this section before relying on anything below.
   hook is `user_prompt_submit_bus_mirror.sh`, which records the prompt and adds no context (see
   [Hook Data Flow Architecture](hook-data-flow.md)).
 - **Called by hand, the runner returns no enrichment.** It imports three handler classes from
-  module paths that do not exist in `omnibase_infra`
+  module paths that do not exist in the current `omnibase_infra` source
   (`omnibase_infra.nodes.node_llm_inference_effect.handlers.handler_summarization_enrichment` and
   its siblings). Each import is wrapped in `try/except ImportError` and leaves the class as `None`,
   so the runner finds no handler and prints its empty output.
@@ -52,9 +52,9 @@ exits 0.
    for all of them under a 200 ms total timeout. Tasks still pending at 200 ms are cancelled; a task
    that raised or timed out counts as an empty result.
 4. **Token cap.** It keeps successful, non-empty results. If their total exceeds 2,000 tokens
-   (estimated as `int(len(text.split()) * 1.3) + 1`), it keeps results in the priority order
-   summarization, code analysis, similarity while they fit, and keeps the highest-priority result
-   alone if none fits.
+   (estimated as `int(len(text.split()) * 1.3) + 1`), it walks the results in the priority order
+   summarization, code analysis, similarity and keeps each one that still fits under the cap. If
+   none fits, it keeps the highest-priority result alone.
 5. **Observability.** For every result, kept or dropped, `enrichment_observability_emitter.py`
    sends a `context.enrichment` event (topic `onex.evt.omniclaude.context-enrichment.v1`) through
    `emit_event()`, with fields such as `channel`, `model_name`, `outcome`, `latency_ms`,

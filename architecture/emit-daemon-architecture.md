@@ -40,11 +40,11 @@ hook script
   the bus lane declared in plugins/onex/hooks/contracts/hook_edge_lane.yaml
 ```
 
-**Append.** `hook_emit_append.py` and `hook_emit_journal.py` import only the Python standard
-library, so an append costs no package imports and makes no network call. The reason is cost: the
-publishing handler pulls in a large dependency chain on import, and paying that once per tool call
-is what the split avoids. A test (`test_append_imports_nothing_heavy`) keeps the append module free
-of heavy imports.
+**Append.** `hook_emit_append.py` and `hook_emit_journal.py` are written to use only the Python
+standard library, so an append loads no heavy packages and makes no network call. The reason is
+cost: the publishing handler pulls in a large dependency chain on import, and paying that once per
+tool call is what the split avoids. The appender drops an event that the plugin's declared
+developer admission policy excludes.
 
 **Bounded, foreground emits.** Hook scripts run the append through `onex_emit_bounded`
 (`hooks/lib/emit_bounded.sh`, which calls `hooks/lib/hook_emit_bounded.py`). It gives the append
@@ -54,25 +54,29 @@ stderr, raises one operator alarm per failure episode and returns 2. The script 
 There is no spool and no fail-open branch on this step. `SessionEnd` is the one detached emit,
 because Claude Code ignores that hook's exit code.
 
-**The journal bound.** `hook_emit_journal.DEFAULT_MAX_RECORDS` is 50,000. When the journal is full
-the oldest records are dropped, and each drop is written to `hook_emit_journal_losses.jsonl` in the
-journal directory.
+**The journal bound.** The journal holds a bounded number of records (`DEFAULT_MAX_RECORDS` in
+`hook_emit_journal.py`, 50,000 at the time of writing). When it is full the oldest records are
+dropped, except work-ledger rows, which the drop passes over. Each drop is written to a
+`hook_emit_journal_losses.jsonl` file beside the journal directory.
 
 **The drainer.** `hook_emit_drainer.py` is a plain script whose lifecycle belongs to the operating
 system: `scripts/launchd/ai.omninode.hook-emit-drainer.plist` (KeepAlive) on macOS and
 `scripts/systemd/ai.omninode.hook-emit-drainer.service` on Linux, installed by
-`scripts/install-hook-emit-drainer.sh`. A lock keeps it a singleton. It:
+`scripts/install-hook-emit-drainer.sh`. The installer is a manual step: nothing in the plugin
+starts the drainer, and a session start prints an alarm when the journal holds records and the
+service definition is missing. A lock keeps the drainer a singleton. It:
 
-- polls the journal (every 2 seconds, 10 seconds when idle) and publishes up to 200 records per
-  cycle through omnimarket's `HandlerEventEmitEffect` (`node_event_emit_effect`);
+- polls the journal in cycles and publishes a batch of records per cycle through omnimarket's
+  `HandlerEventEmitEffect` (`node_event_emit_effect`);
 - reuses one bus connection across records (`hooks/lib/hook_emit_bus.py`, `PersistentBus`), and
   discards it after any failure;
 - deletes a record only after a confirmed publish, so delivery is at least once: a drainer killed
   mid-publish replays the record on restart;
-- backs off 30 seconds after a failed cycle and moves a record that fails 5 times in a row to a
-  `quarantine` directory, so one bad record cannot hold up the rest;
-- exits with code 75 to be restarted when the capture-redaction contract, the event registry or
-  the omnimarket version changes;
+- backs off after a failed cycle. A record at the head of the journal that has failed five times in
+  a row is moved to a `quarantine` directory, but only when a record behind it publishes, so a broker
+  outage quarantines nothing;
+- exits with code 75, so that its supervisor restarts it, when the capture-redaction contract, the
+  event registry or the omnimarket version changes on disk;
 - takes the broker address and transport settings from `hook_edge_lane.yaml` before its first
   publish. `scripts/validation/validate_hook_edge_lane.py` is a merge gate that checks the drainer
   and the bus-mirror scripts against that contract.
@@ -80,8 +84,9 @@ system: `scripts/launchd/ai.omninode.hook-emit-drainer.plist` (KeepAlive) on mac
 **Health.** `hooks/lib/hook_emit_health.py` reads two facts off this path: the backlog depth of the
 journal and the drainer's status file, which records its last cycle and its last confirmed
 publish. A running drainer that cannot publish shows a rising backlog with a frozen last-publish
-time; a dead drainer shows a frozen last-cycle time. The check reports an alert only while records
-are queued, so a machine with an empty journal and no drainer is not reported.
+time; a dead drainer shows a frozen last-cycle time. The check prints a JSON verdict, exits 1 when
+it alerts, and alerts only while records are queued, so a machine with an empty journal and no
+drainer is not reported.
 
 ## Path 2: the socket client and `node_emit_daemon`
 
@@ -139,20 +144,16 @@ options. Without `--socket-path` the socket is `ONEX_EMIT_SOCKET_PATH`, else
 default differs from the client's `~/.claude/emit.sock`, so point the two at the same path
 (`--socket-path` or `ONEX_EMIT_SOCKET_PATH` on the daemon, `OMNICLAUDE_EMIT_SOCKET` on the client).
 
-Its settings are `ModelEmitDaemonConfig` (`models/model_emit_daemon_config.py`). The defaults:
+Its settings are `ModelEmitDaemonConfig` (`models/model_emit_daemon_config.py`). Its defaults are
+bounded: a memory queue of 100 events, a disk spool of up to 1,000 events or 10 MiB (`spool_dir`,
+`ONEX_EMIT_SPOOL_DIR`), 1 MiB per payload, 3 publish attempts with backoff, and a circuit breaker
+that opens after 5 consecutive failures.
 
-| Setting | Default |
-|---------|---------|
-| `max_memory_queue` | 100 events |
-| `max_spool_messages` / `max_spool_bytes` | 1,000 events / 10 MiB on disk (`spool_dir`, `ONEX_EMIT_SPOOL_DIR`) |
-| `max_payload_bytes` | 1 MiB |
-| `max_retry_attempts` | 3, with backoff from 1 s up to 60 s |
-| `circuit_breaker_failure_threshold` / `circuit_breaker_recovery_timeout` | 5 failures / 30 s |
-| `socket_permissions` | `0o660` |
-| `kafka_timeout_seconds` | 30 s |
-
-So when the broker is down the daemon keeps a short memory queue, then spools to disk up to the
-spool limits, and opens its circuit breaker after repeated failures.
+How the daemon keeps an event while the broker is down depends on the topic's durability tier,
+which `registries/topics.yaml` declares for every topic (`telemetry` or `duty_critical`). The
+topics named on this page are all `telemetry`: the daemon holds them in the bounded memory queue,
+spools to disk up to the spool limits and drops the oldest on overflow. `duty_critical` topics go
+to an append-only durable outbox instead.
 
 ## The event registry and redaction
 
@@ -180,9 +181,9 @@ replaced in place) or `never_capture`, and a field the contract does not name fa
 | Append misses its budget or fails | Hook exits 2; the action is blocked and the cause shown | — |
 | No daemon listening | — | `emit_event()` logs a warning and returns `False`; event dropped |
 | Socket timeout or broken pipe | — | Same as above |
-| Unknown event type | Drainer cannot resolve it; the record is quarantined after 5 failures | Rejected before connecting; returns `False` |
-| Broker unreachable | Records stay queued; the drainer backs off | Daemon queues, spools to disk, then opens its circuit breaker |
-| Drainer not running | Backlog grows up to 50,000, then oldest records drop and are logged | — |
+| Unknown event type | Drainer cannot resolve it; the record holds the journal head until it is quarantined | Rejected before connecting; returns `False` |
+| Broker unreachable | Records stay queued; the drainer backs off | For telemetry topics the daemon queues, spools to disk, then opens its circuit breaker |
+| Drainer not running | Backlog grows to the journal bound, then the oldest records drop and are logged | — |
 
 ## Diagnostic commands
 
