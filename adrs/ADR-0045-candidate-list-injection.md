@@ -14,6 +14,8 @@ superseded_by: []
 
 # ADR-0045: Remove YAML Loading from Synchronous Hook Path
 
+> **Status note.** The candidate-list output is the part still in force. The per-prompt agent-YAML parse was reintroduced inside the router's registry build (`_build_registry_from_configs` in `agent_router.py`), so the YAML loading is no longer absent from the hook's synchronous path.
+
 **Date**: 2026-02-19
 **Status**: Accepted
 **PR**: #138

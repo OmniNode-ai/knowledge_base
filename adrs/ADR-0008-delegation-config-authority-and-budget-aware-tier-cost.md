@@ -1,6 +1,6 @@
 ---
 type: adr
-status: proposed
+status: accepted
 date: "2026-06-18"
 title: "ADR-0008: Delegation Config Authority and Budget-Aware Tier Cost"
 adr_id: ADR-0008
@@ -14,6 +14,8 @@ superseded_by: []
 ---
 
 # ADR-0008: Delegation Config Authority and Budget-Aware Tier Cost
+
+> **Status note.** Typed tier cost and the removal of the vendor-specific ceiling default are in the current routing contract. The store-backed overlay is not yet the default: the local overlay file is still the mechanism. The evidence file paths below have moved; see the [delegation routing contract](../architecture/delegation-routing-contract.md).
 
 > **Current navigation (2026-10-20):** this ADR preserves its dated reasoning and status.
 > For current installation and credential registration, use the [quickstart](../guides/onex-plugin-quickstart.md);

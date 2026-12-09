@@ -14,6 +14,8 @@ superseded_by: []
 
 # ADR-0050: AI-Slop Checker Rule Set v1.0
 
+> **Status note.** The rule set is unchanged. The checker's home is now `omnibase_core` (`node_ai_slop_check_compute`), which the other repositories consume by hook id, so the byte-identical script policy below no longer applies.
+
 **Date**: 2026-03-02
 **Status**: Accepted
 **Author**: Pipeline (omniclaude)

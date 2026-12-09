@@ -1,6 +1,6 @@
 ---
 type: adr
-status: proposed
+status: accepted
 date: "2026-07-06"
 title: "ADR-0024: Merge Stall Root Cause = Merge-Sweep Tooling Miss, Not a Capacity Deadlock"
 adr_id: ADR-0024
@@ -11,6 +11,8 @@ superseded_by: []
 ---
 
 # ADR-0024: Merge Stall Root Cause = Merge-Sweep Tooling Miss, Not a Capacity Deadlock
+
+> **Status note.** This records a root-cause ruling that was acted on; the skill-based `merge_sweep` and its bounded verify timeout remain in `omniclaude`.
 
 ## Context
 
