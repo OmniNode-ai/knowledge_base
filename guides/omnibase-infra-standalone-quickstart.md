@@ -9,46 +9,116 @@ refs: []
 
 <!-- Migrated from omnibase_infra:docs/getting-started/standalone-quickstart.md on 2026-09-02. -->
 
-<!-- GENERATED FROM canonical.yaml -- DO NOT EDIT MANUALLY -->
-
 # Standalone Quickstart
 
-## Check Python Installation
+This quickstart installs the ONEX core library, `omnibase_core`, scaffolds a node and runs
+it in-process, with no Docker, Kafka or Postgres. It is for developers who want to build
+on the library. It is not the product install: to use delegation with your own model,
+follow the [Delegation quickstart](onex-plugin-quickstart.md), which installs the `onex`
+command with `uv tool install --python 3.12 --no-build omninode-onex`.
 
-Verify Python 3.12+ is available
+## 1. Check Python
 
-- [ ] **Check Python Installation**
-  - Verify: `python3 --version` (command_exit_0)
-  - Estimated time: 5s
+Python 3.12 or later.
 
-## Install uv Package Manager
+```bash
+python3 --version
+```
 
-Install uv for dependency management
+## 2. Install uv
 
-- [ ] **Install uv Package Manager**
-  - Verify: `uv --version` (command_exit_0)
-  - Estimated time: 30s
+Install [uv](https://docs.astral.sh/uv/), then:
 
-## Install omnibase_core
+```bash
+uv --version
+```
 
-Install the core ONEX package with uv
+## 3. Install omnibase_core
 
-- [ ] **Install omnibase_core**
-  - Verify: `omnibase_core` (python_import)
-  - Estimated time: 1m 0s
+The package on PyPI is `omnibase-core`. To check that it installs and imports without
+creating a project:
 
-## Create First Node
+```bash
+uv run --no-project --python 3.12 --with omnibase-core python -c "import omnibase_core; print('ok')"
+```
 
-Scaffold a minimal ONEX node using the CLI
+The `omnibase-core` package does not put an `onex` command on your `PATH`; the
+`omninode-onex` package does, and it runs the same command group. With the library alone,
+run that group as `python -m omnibase_core.cli.cli_commands`, as below.
 
-- [ ] **Create First Node**
-  - Verify: `my_first_node/node.py` (file_exists)
-  - Estimated time: 30s
+The `standalone_quickstart` onboarding policy ends here: its only target is the
+`core_installed` capability.
 
-## Run Standalone Node
+## 4. Scaffold a node
 
-Execute the node in standalone mode (no infrastructure)
+```bash
+uv run --no-project --python 3.12 --with omnibase-core \
+  python -m omnibase_core.cli.cli_commands init my_project
+cd my_project
+uv run --no-project --python 3.12 --with omnibase-core \
+  python -m omnibase_core.cli.cli_commands new node my_first_node --type compute
+```
 
-- [ ] **Run Standalone Node**
-  - Verify: `uv run python -m my_first_node.node --dry-run` (command_exit_0)
-  - Estimated time: 15s
+With `omninode-onex` installed these are `onex init my_project` and
+`onex new node my_first_node --type compute`. `--type` takes `compute`, `effect`,
+`reducer` or `orchestrator`. `init` writes `pyproject.toml`, `src/my_project/`,
+`tests/` and `contracts/`. `new node` writes the node under
+`src/my_project/nodes/my_first_node/`. Run as a module, Python may print a `RuntimeWarning`
+from `runpy` about `omnibase_core.cli.cli_commands` already being imported; the commands
+still succeed. The node files are:
+
+```text
+contract.yaml
+node_my_first_node_compute.py
+handlers/handler_my_first_node.py
+models/model_my_first_node_input.py
+models/model_my_first_node_output.py
+```
+
+## 5. Run the node in-process
+
+`RuntimeLocal` loads the contract, binds the handler it names and runs it on the in-memory
+bus. From `my_project`:
+
+```bash
+PYTHONPATH=src uv run --no-project --python 3.12 --with omnibase-core python -c "
+from pathlib import Path
+from omnibase_core.runtime.runtime_local import RuntimeLocal
+print(RuntimeLocal(Path('src/my_project/nodes/my_first_node/contract.yaml'),
+                   state_root=Path('.onex_state')).run())"
+```
+
+It prints `EnumWorkflowResult.COMPLETED`. It also prints a `RuntimeLocal DEGRADED BUS`
+notice: the contract declares no bus binding, so the run uses the in-memory bus and its
+event is recorded but not delivered anywhere. That is expected for a standalone run.
+
+`onex run` is a different command: it runs one of a fixed set of built-in workflows, not a
+contract you pass it.
+
+## Where this is defined and tested
+
+- **The onboarding graph.** `src/omnibase_infra/onboarding/graphs/canonical.yaml` in
+  `omnibase_infra` lists the steps. The policy
+  `onboarding/policies/standalone_quickstart.yaml` targets `core_installed`, and
+  `tests/unit/onboarding/test_policy_resolver.py`
+  (`test_standalone_quickstart_produces_3_steps`) asserts it resolves to exactly
+  `check_python`, `install_uv` and `install_core`.
+- **The graph's scaffold steps.** The graph also holds `create_first_node` and
+  `run_standalone_node`, reached only by the `first_node_running` capability. Their checks
+  look for `my_first_node/node.py` and run `uv run python -m my_first_node.node --dry-run`.
+  The current scaffold produces neither a `node.py` nor a `--dry-run` entry point, so use
+  steps 4 and 5 above instead.
+- **The scaffold.** `omnibase_core` registers `init` (`cli/cli_init.py`) and `new`
+  (`cli/cli_new.py`) in `cli/cli_commands.py`. The test
+  `tests/unit/cli/test_cli_new_scaffold_runnable.py` in `omnibase_core` runs `init`, then
+  `new node`, for each of the four node types, executes the result through `RuntimeLocal`
+  and requires `EnumWorkflowResult.COMPLETED` with no hand edits. It also checks that the
+  generated contract binds its handler as `handler_routing.default_handler` in
+  `module:ClassName` form and declares a `terminal_event`, and that the generated handler
+  has the canonical `handle(self, request: Model...Input) -> Model...Output` signature.
+
+## Related
+
+- [Contributor Local Setup](omnibase-infra-contributor-local-setup.md): the policy that
+  adds Docker services and the event bus.
+- [Delegation quickstart](onex-plugin-quickstart.md): the product install.

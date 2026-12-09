@@ -9,54 +9,140 @@ refs: []
 
 <!-- Migrated from omnibase_infra:docs/getting-started/contributor-local.md on 2026-09-02. -->
 
-<!-- GENERATED FROM canonical.yaml -- DO NOT EDIT MANUALLY -->
-
 # Contributor Local Setup
 
-## Check Python Installation
+This is the setup for working on the `omnibase_infra` repository itself: a clone with its
+dependencies installed, the core Docker services running, and an event bus a node can
+reach. It is not the product install. To use delegation with your own model, follow the
+[Delegation quickstart](onex-plugin-quickstart.md) instead.
 
-Verify Python 3.12+ is available
+The six steps below are the `contributor_local` onboarding policy. They are kept by hand
+here; the source they come from is described under
+[Where these steps are defined](#where-these-steps-are-defined).
 
-- [ ] **Check Python Installation**
-  - Verify: `python3 --version` (command_exit_0)
-  - Estimated time: 5s
+## 1. Check Python
 
-## Install uv Package Manager
+Python 3.12 or later. `omnibase_infra` declares `requires-python = ">=3.12"` in its
+`pyproject.toml`.
 
-Install uv for dependency management
+```bash
+python3 --version
+```
 
-- [ ] **Install uv Package Manager**
-  - Verify: `uv --version` (command_exit_0)
-  - Estimated time: 30s
+## 2. Install uv
 
-## Install omnibase_core
+Install [uv](https://docs.astral.sh/uv/), then check it is on your `PATH`:
 
-Install the core ONEX package with uv
+```bash
+uv --version
+```
 
-- [ ] **Install omnibase_core**
-  - Verify: `omnibase_core` (python_import)
-  - Estimated time: 1m 0s
+## 3. Install the repository and omnibase_core
 
-## Start Docker Infrastructure
+In a clone of `omnibase_infra`:
 
-Start PostgreSQL, Redpanda, and Valkey via Docker Compose
+```bash
+uv sync && pre-commit install
+```
 
-- [ ] **Start Docker Infrastructure**
-  - Verify: `localhost:5436` (tcp_probe)
-  - Estimated time: 2m 0s
+`omnibase_infra` lists `omnibase-core` as a dependency, so `uv sync` installs it; you do not
+install it separately. Check that it imports:
 
-## Start Event Bus
+```bash
+uv run python -c "import omnibase_core; print('ok')"
+```
 
-Verify Redpanda/Kafka event bus is running
+## 4. Start the core Docker services
 
-- [ ] **Start Event Bus**
-  - Verify: `localhost:19092` (tcp_probe)
-  - Estimated time: 30s
+The core bundle is Postgres, Redpanda, Valkey, Keycloak and a secrets-store service
+(`docker/catalog/bundles.yaml`, bundle `core`). Docker must be installed and running; the
+Makefile's `_check-docker` step stops with an install hint if it is not.
 
-## Connect Node to Event Bus
+1. Copy `.env.example` at the repository root to `.env`. Set `POSTGRES_PASSWORD` and the
+   secrets store's encryption key and auth secret; the comments beside those two keys give
+   the `openssl rand` command that generates each. The core bundle lists the two keys in
+   its `inject_required_env`.
+2. List anything still missing:
 
-Configure node to publish/consume events via Kafka
+   ```bash
+   uv run python -m omnibase_infra.docker.catalog.cli validate core
+   ```
 
-- [ ] **Connect Node to Event Bus**
-  - Verify: `uv run python -c "from omnibase_infra.event_bus import get_bus; print('ok')"` (command_exit_0)
-  - Estimated time: 1m 0s
+3. Start the bundle and look at what is running:
+
+   ```bash
+   make up
+   make status
+   ```
+
+`make up` runs `uv run python -m omnibase_infra.docker.catalog.cli up core`. The catalog
+command reads `~/.omnibase/.env` and then the repository `.env`, renders a compose project
+holding only the bundle's services, and refuses to start while a required variable is
+unset. Running `docker compose -f docker/docker-compose.infra.yml up -d` directly is
+harder: Compose interpolates every service in that file, the profile-gated runtime
+services included, so it stops on dozens of required variables the core services never
+use.
+
+Postgres listens on host port `5436` (`${POSTGRES_EXTERNAL_PORT:-5436}` in
+`docker/docker-compose.infra.yml`); containers reach it as `postgres:5432`.
+
+## 5. Check the event bus
+
+Redpanda listens on host port `19092` (`${REDPANDA_EXTERNAL_PORT:-19092}`); containers use
+`redpanda:9092`. A quick check from the host:
+
+```bash
+uv run python -c "import socket; socket.create_connection(('localhost', 19092), 3); print('ok')"
+```
+
+The same check against port `5436` confirms Postgres from step 4.
+
+## 6. Check the node's event bus client
+
+```bash
+uv run python -c "from omnibase_infra.event_bus.event_bus_kafka import EventBusKafka; print('ok')"
+```
+
+This proves the Kafka event bus client imports in your environment. It does not open a
+connection; step 5 does that.
+
+The onboarding graph's own check for this step,
+`from omnibase_infra.event_bus import get_bus`, fails with `ImportError`: no `get_bus`
+exists, and `omnibase_infra.event_bus` resolves only the names in its `__all__` list. Use
+the command above until the graph is corrected.
+
+## Where these steps are defined
+
+- **The graph.** `src/omnibase_infra/onboarding/graphs/canonical.yaml` in `omnibase_infra`
+  declares each step with the capabilities it needs and produces, an estimated duration,
+  and a `verification` block (`check_type` and `target`).
+- **The policy.** `src/omnibase_infra/onboarding/policies/contributor_local.yaml` targets the
+  single capability `event_bus_connected`. `resolve_policy` in
+  `onboarding/policy_resolver.py` walks back from that target and returns these six steps
+  in dependency order: `check_python`, `install_uv`, `install_core`, `check_docker_infra`,
+  `check_event_bus`, `check_node_bus_connection`.
+- **The checks.** `src/omnibase_infra/probes/verification_executor.py` runs each
+  verification. It supports `command_exit_0`, `file_exists`, `tcp_probe`, `http_health`,
+  `python_import` and `gateway_attach`, and expands `${VAR}` in a target from the
+  environment. The graph's Postgres and Redpanda probes target
+  `${POSTGRES_HOST}:${POSTGRES_PORT}` and `${REDPANDA_HOST}:${REDPANDA_PORT}`, so set those
+  four variables (`localhost`, `5436`, `localhost`, `19092`) before you run the probes; an
+  unset variable raises `KeyError`.
+- **The node.** `node_onboarding_orchestrator` (`ORCHESTRATOR_GENERIC`) runs the graph. With
+  no `policy_name` its handler takes the graph path: resolve the target capabilities, run
+  each verification, and report `verified_capabilities` and `unmet_capabilities`. It
+  subscribes to `onex.cmd.omnibase-infra.onboarding-start.v1`.
+- **The tests.** `tests/unit/onboarding/test_policy_resolver.py`
+  (`test_contributor_local`) asserts that the policy includes `check_python` and
+  `check_node_bus_connection` and leaves out `check_omnidash`.
+
+`scripts/generate_onboarding_docs.py` can render the policies to markdown, and has a
+`--check` mode, but no CI job or pre-commit hook runs it, and the files it wrote are no
+longer in the repository. That is why this page is maintained by hand, and why a fault in
+the graph, such as the `get_bus` check, is not caught by any test.
+
+## Related
+
+- [Standalone Quickstart](omnibase-infra-standalone-quickstart.md): the three-step policy
+  that stops after `omnibase_core` is installed.
+- [Delegation quickstart](onex-plugin-quickstart.md): the product install.
