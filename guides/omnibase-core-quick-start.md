@@ -1,6 +1,6 @@
 ---
 type: guide
-status: current
+status: stale
 date: "2026-09-02"
 title: "Quick Start Guide"
 topics:
@@ -15,6 +15,8 @@ refs: []
 > **Note**: For authoritative coding standards, see CLAUDE.md.
 
 # Quick Start Guide
+
+> **Stale: this page describes the `omnibase_core` handler and contract shapes as they were, and is kept for reference.** Its handlers take an envelope and return `ModelHandlerOutput`, and its contracts use keys the code no longer reads; the current shape, a handler class with `handle(self, request)` and a scaffolded contract, is in [Build Your First Node](omnibase-core-first-node.md).
 
 **Estimated Time**: 10 minutes
 
