@@ -13,11 +13,16 @@ refs:
   - reference/omnimemory-memory-data-ownership.md
 ---
 
-> **Last verified:** 2026-08-26 — migrated from the `omnimemory` repository. Triage verdict `CORRECT_THEN_MIGRATE`, verified field-by-field against `src/omnimemory/settings.py`: the field names, types, defaults and constraints for `MemoryServiceSettings`, `PostgresSettings`, `QdrantSettings` and the single-underscore `OMNIMEMORY_DB_URL` exception all matched the source. **One correction was applied on migration:** `OMNIMEMORY__QDRANT__URL` was documented with a default of `http://localhost:6333`; the live field is declared with no default and is therefore required whenever `qdrant_enabled` is true. The same stale default is also asserted in the settings module's own docstring, so the error was not unique to this document.
+> **Last verified:** 2026-12-08, against `omnimemory` `dev`. The field names, types, defaults and constraints for `MemoryServiceSettings`, `PostgresSettings`, `QdrantSettings`, `EmbeddingSettings` and the single-underscore `OMNIMEMORY_DB_URL` exception match `src/omnimemory/settings.py`. `OMNIMEMORY__QDRANT__URL` is declared with no default and is therefore required whenever the Qdrant backend is active. Activation of the runtime plugin, which variables are required, and which variables exist outside the settings module were checked against the runtime plugin and the node contracts.
 
 # OmniMemory Environment Variables
 
-This document describes all environment variables used to configure OmniMemory.
+This document describes the environment variables read by the OmniMemory settings module (`MemoryServiceSettings` and its nested settings classes) and the archive handler. The runtime plugin and some nodes read further variables that are not part of the settings module:
+
+- `OMNIMEMORY_MEMGRAPH_HOST` and `OMNIMEMORY_MEMGRAPH_PORT` (default `7687`) — Memgraph host and port; see the activation row under Service-Level Configuration.
+- `OMNIMEMORY_PG_DSN` — PostgreSQL DSN read by the runtime plugin and the navigation-history reducer.
+- `QDRANT_HOST`, `QDRANT_PORT` and `LLM_EMBEDDING_URL` (no prefix) — read by the memory retrieval node's vector store settings; its embedding endpoint comes from `LLM_EMBEDDING_URL`, not from `OMNIMEMORY__EMBEDDING__SERVER_URL`.
+- `${env.NAME:default}` overrides declared in node `contract.yaml` files, for example `OMNIMEMORY_MEMGRAPH_PROBE_TIMEOUT_SECONDS` (`5.0`) and `OMNIMEMORY_HEARTBEAT_INTERVAL_SECONDS` (`30.0`) in the memory storage node; read each default from the contract.
 
 ## Overview
 
@@ -44,7 +49,7 @@ MemoryServiceSettings (top-level)
 |   |-- enable_compression
 |   +-- buffer_size_bytes
 |
-|-- postgres (optional, requires postgres_enabled=true)
+|-- postgres (optional; active when OMNIMEMORY_DB_URL is set or the legacy postgres_enabled flag is true)
 |   |-- OMNIMEMORY_DB_URL (required if enabled, top-level env var)
 |   |-- pool_size
 |   |-- pool_timeout_seconds
@@ -54,7 +59,7 @@ MemoryServiceSettings (top-level)
 |   |-- ssl_mode
 |   +-- schema_name
 |
-|-- qdrant (optional, requires qdrant_enabled=true)
+|-- qdrant (optional; active when OMNIMEMORY__QDRANT__URL is set or the legacy qdrant_enabled flag is true)
 |   |-- url
 |   |-- api_key
 |   |-- collection_name
@@ -87,7 +92,7 @@ Variables used by `HandlerMemoryArchive` for cold-storage archival.
 
 ## Required Variables (Phase 1 Minimal)
 
-These variables MUST be set for OmniMemory to start:
+These variables are required only if you load `MemoryServiceSettings` (`load_settings()`) or call `bootstrap()`. The ONEX runtime plugin does not read them:
 
 | Variable | Type | Description | Example |
 |----------|------|-------------|---------|
@@ -99,9 +104,10 @@ Top-level settings that control service behavior.
 
 | Variable | Type | Default | Description |
 |----------|------|---------|-------------|
-| `OMNIMEMORY_ENABLED` | bool | unset (disabled) | Activate the OmniMemory plugin in the ONEX kernel. When set to `true`, the `PluginMemory` domain plugin initializes and subscribes to Kafka topics. When unset or `false`, the plugin is skipped entirely, allowing graceful degradation in kernels that do not require the memory domain. Expected values: `true` or `false`. See also: [OmniMemory Runtime Plugin System](omnimemory-runtime-plugins.md). |
-| `OMNIMEMORY__POSTGRES_ENABLED` | bool | `false` | Enable PostgreSQL backend |
-| `OMNIMEMORY__QDRANT_ENABLED` | bool | `false` | Enable Qdrant vector backend |
+| `OMNIMEMORY_MEMGRAPH_HOST` | str | unset | Memgraph host. When set, the `PluginMemory` domain plugin activates, and the startup handshake probes TCP reachability of this host and `OMNIMEMORY_MEMGRAPH_PORT` (default `7687`) before subscribing to Kafka topics. When unset, the plugin is inactive unless the legacy `OMNIMEMORY_ENABLED` flag is set. See also: [OmniMemory Runtime Plugin System](omnimemory-runtime-plugins.md). |
+| `OMNIMEMORY_ENABLED` | str | unset | Legacy activation flag. The check is for presence, so any non-empty value activates the plugin, including `false`. Prefer `OMNIMEMORY_MEMGRAPH_HOST`. |
+| `OMNIMEMORY__POSTGRES_ENABLED` | bool | `false` | Legacy switch for the PostgreSQL backend; setting `OMNIMEMORY_DB_URL` turns the backend on by itself |
+| `OMNIMEMORY__QDRANT_ENABLED` | bool | `false` | Legacy switch for the Qdrant vector backend; setting `OMNIMEMORY__QDRANT__URL` turns the backend on by itself |
 | `OMNIMEMORY__EMBEDDING_ENABLED` | bool | `false` | Enable real embedding server (requires `EMBEDDING__SERVER_URL`) |
 | `OMNIMEMORY__SERVICE_NAME` | str | `omnimemory` | Name of the memory service instance |
 | `OMNIMEMORY__ENABLE_METRICS` | bool | `true` | Enable performance metrics collection |
@@ -123,7 +129,7 @@ Filesystem backend is **required** for Phase 1. All memory operations use filesy
 
 ## PostgreSQL Configuration (Optional)
 
-Set `OMNIMEMORY__POSTGRES_ENABLED=true` to enable PostgreSQL backend for persistent memory storage.
+Setting `OMNIMEMORY_DB_URL` enables the PostgreSQL backend for persistent memory storage on its own. `OMNIMEMORY__POSTGRES_ENABLED=true` is a legacy explicit switch (the URL is then required).
 
 **Connection URL** (required when enabled):
 
@@ -169,7 +175,7 @@ OMNIMEMORY_DB_URL=postgresql://postgres:secret@<db-host>:<db-port>/omnimemory
 
 ## Qdrant Configuration (Optional)
 
-Set `OMNIMEMORY__QDRANT_ENABLED=true` to enable Qdrant vector backend for semantic memory storage.
+Setting `OMNIMEMORY__QDRANT__URL` enables the Qdrant vector backend for semantic memory storage on its own. `OMNIMEMORY__QDRANT_ENABLED=true` is a legacy explicit switch (the URL is then required).
 
 | Variable | Type | Default | Constraints | Description |
 |----------|------|---------|-------------|-------------|
@@ -187,7 +193,7 @@ Set `OMNIMEMORY__QDRANT_ENABLED=true` to enable Qdrant vector backend for semant
 
 ## Embedding Configuration (Optional)
 
-Set `OMNIMEMORY__EMBEDDING_ENABLED=true` to enable the real embedding server for semantic search operations. This is used by the memory retrieval handlers when `use_real_embeddings=True`.
+Set `OMNIMEMORY__EMBEDDING_ENABLED=true` to enable the real embedding server for semantic search operations. `EmbeddingSettings` is a standalone settings class; the memory retrieval node itself reads its embedding endpoint from `LLM_EMBEDDING_URL`.
 
 **IMPORTANT**: The `SERVER_URL` has NO default value and MUST be provided explicitly. This prevents accidental use of wrong/hardcoded URLs.
 
@@ -206,7 +212,7 @@ export OMNIMEMORY__EMBEDDING_ENABLED=true
 export OMNIMEMORY__EMBEDDING__SERVER_URL=${LLM_EMBEDDING_URL:-http://localhost:8100}
 ```
 
-**Note**: When using `ModelHandlerQdrantMockConfig` with `use_real_embeddings=True`, the `embedding_server_url` must be provided explicitly (typically loaded from this environment variable). The handler will fail fast with a clear error if the URL is missing or invalid.
+**Note**: `ModelHandlerQdrantConfig` requires `embedding_server_url` to be provided explicitly. The retrieval node's vector store settings read it from `LLM_EMBEDDING_URL`.
 
 ## Example Configurations
 
@@ -262,9 +268,9 @@ OMNIMEMORY__ENABLE_METRICS=true
 OMNIMEMORY__ENABLE_LOGGING=true
 OMNIMEMORY__DEBUG_MODE=false
 
-# PostgreSQL (credentials via Vault in production - see Secrets Management)
+# PostgreSQL (inject the credential from your secret store)
 OMNIMEMORY__POSTGRES_ENABLED=true
-OMNIMEMORY_DB_URL=postgresql://omnimemory:<from-vault>@db.prod.internal:5432/omnimemory
+OMNIMEMORY_DB_URL=postgresql://omnimemory:<from-vault>@db.example.com:5432/omnimemory
 OMNIMEMORY__POSTGRES__POOL_SIZE=20
 OMNIMEMORY__POSTGRES__POOL_TIMEOUT_SECONDS=10
 OMNIMEMORY__POSTGRES__POOL_RECYCLE_SECONDS=1800
@@ -274,7 +280,7 @@ OMNIMEMORY__POSTGRES__SCHEMA_NAME=omnimemory
 
 # Qdrant
 OMNIMEMORY__QDRANT_ENABLED=true
-OMNIMEMORY__QDRANT__URL=https://qdrant.prod.internal:6333
+OMNIMEMORY__QDRANT__URL=https://qdrant.example.com:6333
 OMNIMEMORY__QDRANT__API_KEY=<from-vault>
 OMNIMEMORY__QDRANT__COLLECTION_NAME=omnimemory_prod
 OMNIMEMORY__QDRANT__VECTOR_SIZE=1024
@@ -377,7 +383,7 @@ The `SecretStr` type ensures that:
 
 ### Future: Vault Integration
 
-OmniMemory is designed to support HashiCorp Vault via `ProtocolSecretsProvider`. The interface is defined in `src/omnimemory/protocols/secrets_provider.py`.
+OmniMemory is designed to support HashiCorp Vault via `ProtocolSecretsProvider`. The interface is defined in `src/omnimemory/protocols/protocol_secrets_provider.py`.
 
 ```python
 from omnimemory.protocols import ProtocolSecretsProvider
@@ -410,21 +416,17 @@ OMNIMEMORY__FILESYSTEM__BASE_PATH
   Field required [type=missing, input_value={}, input_type=dict]
 ```
 
-### Extra Variables Rejected
+### Misspelt Variables Are Ignored
 
-Unknown environment variables with the relevant prefix are rejected (`extra="forbid"`):
+Each settings class declares `extra="forbid"`, but pydantic-settings does not collect undeclared process environment variables, so a misspelt variable name is silently ignored rather than rejected:
 
 ```python
-# This will raise ValidationError
+# These do NOT raise; the variables are simply never read
 OMNIMEMORY__UNKNOWN_SETTING=value
-# Error: extra fields not permitted
-
-# Typos are also caught
 OMNIMEMORY__FILESYTEM__BASE_PATH=/data  # Note: FILESYTEM vs FILESYSTEM
-# Error: extra fields not permitted
 ```
 
-This prevents typos from silently being ignored and ensures configuration correctness.
+Check variable names against this document; a misspelt required variable surfaces as a missing-field error instead.
 
 ### Constraint Validation
 
@@ -501,16 +503,6 @@ OMNIMEMORY__FILESYSTEM__BASE_PATH
 export OMNIMEMORY__FILESYSTEM__BASE_PATH=/data/omnimemory
 ```
 
-### "extra fields not permitted" Error
-
-```
-pydantic.ValidationError: 1 validation error for MemoryServiceSettings
-OMNIMEMORY__TYPO_SETTING
-  extra fields not permitted [type=extra_forbidden]
-```
-
-**Solution**: Check for typos in environment variable names. Use the exact variable names documented in this file.
-
 ### "Invalid URL" Error
 
 ```
@@ -557,12 +549,12 @@ omnimemory.bootstrap.BootstrapError: Bootstrap failed [filesystem]: base_path '/
 
 If you set PostgreSQL environment variables but they seem to have no effect:
 
-**Solution**: Ensure you enable the backend:
+**Solution**: Ensure the backend is active. Setting `OMNIMEMORY_DB_URL` activates it; the legacy explicit switch is:
 ```bash
 export OMNIMEMORY__POSTGRES_ENABLED=true
 ```
 
-Without this flag, PostgreSQL settings are not loaded.
+Without either, PostgreSQL settings are not loaded.
 
 ### Qdrant Warning About Missing API Key
 
@@ -587,9 +579,8 @@ export OMNIMEMORY__FILESYSTEM__BASE_PATH=/tmp/omnimemory
 
 ```bash
 export OMNIMEMORY__FILESYSTEM__BASE_PATH=/data/omnimemory
-export OMNIMEMORY__POSTGRES_ENABLED=true
 export OMNIMEMORY_DB_URL=postgresql://user:secret@localhost:5432/omnimemory
-export OMNIMEMORY__QDRANT_ENABLED=true
+export OMNIMEMORY__QDRANT__URL=http://localhost:6333
 ```
 
 ### Verify Configuration

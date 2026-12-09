@@ -9,8 +9,6 @@ refs: []
 
 # PR Validation Path
 
-<!-- Migrated from omniclaude:docs/reference/PR_VALIDATION_PATH.md on 2026-09-01 -->
-
 > Corrected against the live `.github/workflows/ci.yml` and `.github/required-checks.yaml` at migration time — the original table had drifted from the shipped workflow.
 
 The complete ordered list of checks a PR in `omniclaude` goes through, local and CI. Every REQUIRED context on the `dev` branch is tracked in `.github/required-checks.yaml`, which fails closed if it and live branch protection diverge.
@@ -29,7 +27,9 @@ The complete ordered list of checks a PR in `omniclaude` goes through, local and
 
 Aggregates the following jobs (all REQUIRED to pass, `if: always()` triage):
 
-Code Quality (ruff + mypy) · Pyright Type Checking · Architecture Handshake (vs `omnibase_core`) · Canonical Handler-Shape Ratchet · Enum Governance · Exports Validation · Env Var Registry · Cross-Repo Boundary Parity (validation leg) · Migration Freeze · ONEX Compliance (naming, contracts, signatures) · 14 "Arch:" architecture-invariant checks (no DB in orchestrator/compute, no git/gh outside effects, no LinearClient outside effects, no repo-adapter imports in orchestrator/compute, no direct adapter imports in business logic, no direct EventBus instantiation, no raw `sqlite3.connect` in handlers, no localhost/env fallbacks, cost-ledger isolation + structure, `onex.*` topic naming, omnidash DB role provisioning, no direct Kafka producer outside publisher, no `datetime.utcnow()`, no hardcoded internal IPs) · F5.1 No compact cmd topic · Architecture Invariants (CDQA-07) · Version Pin Compliance · Skill Hygiene · Mode Metadata Integrity · Merge-Sweep Contract · Skill Contract Validation · Golden Chain Integrity · Aislop Sweep · Agent Contract Validation · Skill Monorepo-Ref Gate · No-Polymorphic-Agent guard.
+Code Quality (ruff + mypy) · Pyright Type Checking · Architecture Handshake (vs `omnibase_core`) · Canonical Handler-Shape Ratchet · Enum Governance · Exports Validation · Env Var Registry · Kafka Import Guard · Migration Freeze · ONEX Compliance (naming, contracts, signatures) · 15 "Arch:" architecture-invariant checks (no DB in orchestrator/compute, no git/gh outside effects, no LinearClient outside effects, no repo-adapter imports in orchestrator/compute, no direct adapter imports in business logic, no direct EventBus instantiation, no raw `sqlite3.connect` in handlers, no localhost/env fallbacks, cost-ledger isolation + structure, `onex.*` topic naming, omnidash DB role provisioning, no direct Kafka producer outside publisher, no `datetime.utcnow()`, no hardcoded internal IPs) · F5.1 No compact cmd topic · Architecture Invariants (CDQA-07) · Skill Hygiene · Mode Metadata Integrity · Merge-Sweep Contract · Skill Contract Validation · Golden Chain Integrity · Aislop Sweep · Agent Contract Validation · Skill Monorepo-Ref Gate · No-Polymorphic-Agent guard · Internal Sibling Pins · First-Party Ref.
+
+Pin integrity is checked by the separate `pypi-pin-resolvability` context. `Cross-Repo Boundary Parity` is not part of Quality Gate: it is a standalone job that CI Summary waits for and that is directly required.
 
 ### Tests Gate
 
@@ -53,7 +53,7 @@ Code Quality (ruff + mypy) · Pyright Type Checking · Architecture Handshake (v
 
 ### Other REQUIRED contexts feeding CI Summary
 
-DoD Evidence Check · Merge Test Coverage · Contract Compliance Check · OCC Companion Merged Gate · `no-noncanonical-lifecycle-classes` · Markdown Link Check.
+Contract Compliance · Pre-commit Suite · Runtime Profiles · Refusal Surface · PR Failure Citations · Comment Render Delegation · Runner Route · Skip Count Ratchet · Hook System Tests · Canonical File Shape · Plugin Validate · Public Runner Placement · Shape-Gate Independence · `no-noncanonical-lifecycle-classes` · Cross-Repo Boundary Parity.
 
 ### Omni Standards Gate — `omni-standards-compliance.yml`
 
@@ -66,14 +66,14 @@ DoD Evidence Check · Merge Test Coverage · Contract Compliance Check · OCC Co
 | 5 | PR Safety Mutation Surface Enforcement | — | Unauthorized PR mutations |
 | 6 | CI Naming Convention | — | Job/workflow naming drift |
 
-Aggregated into `Omni Standards Gate`.
+Checks 1-5 are aggregated into `Omni Standards Gate`; `CI Naming Convention` runs in the same workflow but is not one of the gate's aggregated jobs.
 
 ### Cross-Repo Checks
 
 | Order | Check | Workflow | What It Catches |
 |-------|-------|----------|----------------|
-| 1 | Contract Validation | `contract-validation.yml` | Invalid ticket contracts |
-| 2 | Schema Compatibility | `onex-schema-compat.yml` | Breaking schema changes |
+| 1 | Contract Validation | `contract-validation.yml` | Invalid ticket contracts (a REQUIRED context) |
+| 2 | Schema Compatibility | `onex-schema-compat.yml` | Breaking schema changes (not a REQUIRED context) |
 
 ## Branch Protection
 

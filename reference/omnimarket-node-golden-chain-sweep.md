@@ -10,8 +10,6 @@ topics:
 refs: []
 ---
 
-<!-- Migrated from omnimarket:src/omnimarket/nodes/node_golden_chain_sweep/SKILL.md on 2026-09-01 -->
-
 # golden_chain_sweep
 
 Validates field-level correctness of **pre-collected** projection rows against
@@ -46,6 +44,10 @@ includes it in sweep coverage without touching any Python code.
 | `tail_table` | yes | DB projection table that should receive the event |
 | `expected_fields` | no | Fields that must be present in the projected row |
 | `timestamp_field` | no | Tail-row column holding the row's event/ingest time (default `created_at`). Read only when `max_row_age_seconds` is set. |
+| `correlation_id` | no | Optional correlation id for the chain |
+| `proof_classification` | no | Default `diagnostic`; `proof-ready` only when the exact live code, bus and projection lane are traversed |
+| `replay_status` | no | Default `replay-not-applicable` |
+| `stages` | no | List of stage dicts |
 | `max_row_age_seconds` | no | Per-chain recency threshold. When set, a field-complete row older than this many seconds is downgraded to **STALE** (a distinct non-PASS tri-state) instead of reading green. Omit to disable the freshness check. |
 
 **Example:**
@@ -62,7 +64,7 @@ chains:
   - name: pattern_learning
     head_topic: onex.evt.omniintelligence.pattern-stored.v1
     tail_table: pattern_learning_artifacts
-    timestamp_field: created_at
+    timestamp_field: projected_at
     max_row_age_seconds: 86400   # STALE if the latest row is > 24h old
     expected_fields:
       - correlation_id
@@ -93,9 +95,11 @@ python -m omnimarket.nodes.node_golden_chain_sweep \
     --projected-rows '{"registration": {"correlation_id": "abc", "selected_agent": "x"}}'
 ```
 
+Other flags: `--timeout-ms` (per-chain timeout, default 15000), `--idle-gate` (chains with missing rows report `GATED`, which is non-blocking, instead of `TIMEOUT`) and `--now-iso` (the reference clock for the freshness check). A chain that sets `max_row_age_seconds`, such as `pattern_learning` and `evaluation` in the shipped registry, reports `ERROR` when the run has no `--now-iso`.
+
 ## Output
 
-JSON `GoldenChainSweepResult` to stdout. Exit code 0 on overall pass, 1 otherwise.
+JSON `GoldenChainSweepResult` to stdout. Exit code 0 when the overall status is `pass`, `gated` (idle, non-blocking) or `warn` (stale, non-blocking); 1 for any other status, including `not_collected`.
 
 ## CI census gate
 
