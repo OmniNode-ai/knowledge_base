@@ -56,8 +56,7 @@ through omnimarket's `HandlerEventEmitEffect` to the bus lane declared in
 each event type to its topics.
 
 Every registration must also be declared in the typed inventory
-`plugins/onex/hooks/contracts/hook_inventory.yaml`, and the `hook-inventory-gate` CI job fails on
-any difference between the inventory, `hooks.json` and the scripts on disk.
+`plugins/onex/hooks/contracts/hook_inventory.yaml`.
 [Adding a Hook Handler](../guides/adding-a-hook-handler.md) walks through the steps.
 
 ## Where it lives
