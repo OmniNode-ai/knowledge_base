@@ -58,10 +58,13 @@ The core bundle is Postgres, Redpanda, Valkey, Keycloak and a secrets-store serv
 (`docker/catalog/bundles.yaml`, bundle `core`). Docker must be installed and running; the
 Makefile's `_check-docker` step stops with an install hint if it is not.
 
-1. Copy `.env.example` at the repository root to `.env`. Set `POSTGRES_PASSWORD` and the
-   secrets store's encryption key and auth secret; the comments beside those two keys give
-   the `openssl rand` command that generates each. The core bundle lists the two keys in
-   its `inject_required_env`.
+1. Create the environment file. `scripts/generate-local-env.sh` writes one with generated
+   secrets to `~/.omnibase/.env`. To do it by hand, copy `.env.example` at the repository
+   root to `.env` and replace every placeholder: `POSTGRES_PASSWORD`, `VALKEY_PASSWORD`, and
+   the secrets store's encryption key, auth secret and Redis URL (the URL repeats the Valkey
+   password). The comments in the file give the `openssl rand` command for each. The core
+   bundle lists the encryption key and auth secret in its `inject_required_env`; the service
+   manifests under `docker/catalog/services/` require the others.
 2. List anything still missing:
 
    ```bash
@@ -83,13 +86,13 @@ harder: Compose interpolates every service in that file, the profile-gated runti
 services included, so it stops on dozens of required variables the core services never
 use.
 
-Postgres listens on host port `5436` (`${POSTGRES_EXTERNAL_PORT:-5436}` in
-`docker/docker-compose.infra.yml`); containers reach it as `postgres:5432`.
+Postgres listens on host port `5436` (`ports.external` in
+`docker/catalog/services/postgres.yaml`); containers reach it as `postgres:5432`.
 
 ## 5. Check the event bus
 
-Redpanda listens on host port `19092` (`${REDPANDA_EXTERNAL_PORT:-19092}`); containers use
-`redpanda:9092`. A quick check from the host:
+Redpanda listens on host port `19092` (`ports.external` in
+`docker/catalog/services/redpanda.yaml`); containers use `redpanda:9092`. A quick check from the host:
 
 ```bash
 uv run python -c "import socket; socket.create_connection(('localhost', 19092), 3); print('ok')"
@@ -107,9 +110,8 @@ This proves the Kafka event bus client imports in your environment. It does not 
 connection; step 5 does that.
 
 The onboarding graph's own check for this step,
-`from omnibase_infra.event_bus import get_bus`, fails with `ImportError`: no `get_bus`
-exists, and `omnibase_infra.event_bus` resolves only the names in its `__all__` list. Use
-the command above until the graph is corrected.
+`from omnibase_infra.event_bus import get_bus`, fails with `ImportError`: `omnibase_infra`
+defines no `get_bus`. Use the command above until the graph is corrected.
 
 ## Where these steps are defined
 
@@ -133,13 +135,16 @@ the command above until the graph is corrected.
   each verification, and report `verified_capabilities` and `unmet_capabilities`. It
   subscribes to `onex.cmd.omnibase-infra.onboarding-start.v1`.
 - **The tests.** `tests/unit/onboarding/test_policy_resolver.py`
-  (`test_contributor_local`) asserts that the policy includes `check_python` and
+  (`test_contributor_local`) resolves the `event_bus_connected` capability the policy
+  targets and asserts that the result includes `check_python` and
   `check_node_bus_connection` and leaves out `check_omnidash`.
 
 `scripts/generate_onboarding_docs.py` can render the policies to markdown, and has a
 `--check` mode, but no CI job or pre-commit hook runs it, and the files it wrote are no
-longer in the repository. That is why this page is maintained by hand, and why a fault in
-the graph, such as the `get_bus` check, is not caught by any test.
+longer in the repository. That is why this page is maintained by hand. The integration test
+`tests/integration/onboarding/test_onboarding_verification_semantics.py` resolves this
+policy with the check executor stubbed out and asserts the `get_bus` command as written, so
+it passes while the command fails.
 
 ## Related
 

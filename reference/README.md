@@ -23,10 +23,7 @@ platform, and which repositories make up the platform.
 ## ONEX kernel reference (omnibase_core)
 
 Conventions, the validation framework and its ownership map, node archetypes, and the
-hand-maintained API surface pages, migrated out of the `omnibase_core` repository. The
-"versioned API reference stays in its own repository" rule above is about reference that a
-release tag regenerates; these pages have no generator and were maintained by hand, so leaving
-them beside the code would not have kept them true to any tag.
+API surface pages, migrated out of the `omnibase_core` repository.
 
 - [`onex-capability-naming.md`](onex-capability-naming.md) — ONEX Capability Naming Conventions
 - [`onex-docstring-templates.md`](onex-docstring-templates.md) — ONEX Contract Model Docstring Templates
@@ -176,8 +173,7 @@ in this knowledge base's decision ledger in [`adrs/`](../adrs/README.md).
 
 ## How pages here are kept
 
-Every page in this section is written and corrected by hand: no script in this repository
-writes into `reference/`. A page's `status` is the label to read. `current` means it is
+No script in this repository writes into `reference/`; pages are edited by hand. A page's `status` is the label to read. `current` means it is
 meant to match the code today, `stale` that it is known to be out of date, and `deprecated`
 that what it describes no longer exists. When you add a page, add it to the matching
 group above; this list is maintained by hand too.

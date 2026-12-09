@@ -43,38 +43,38 @@ class conforms to `ProtocolPluginCompute` (`src/omnibase_infra/protocols/protoco
 
 ## Test Coverage
 
-`tests/unit/plugins/test_plugin_compute_base.py` (9 tests):
+`tests/unit/plugins/test_plugin_compute_base.py`:
 
-### Protocol Conformance (1 test)
+### Protocol Conformance
 - `test_protocol_conformance_with_base_class` — Verify base class conforms to protocol
 
-### Abstract Base Class Behavior (3 tests)
+### Abstract Base Class Behavior
 - `test_base_class_is_abstract` — Cannot instantiate base class directly
 - `test_execute_method_is_abstract` — Must override execute() method
 - `test_validation_hooks_are_optional` — Can use base class without validation hooks
 
-### Validation Hook Execution (3 tests)
+### Validation Hook Execution
 - `test_validate_input_called_before_execute` — Hook execution order
 - `test_validate_output_called_after_execute` — Hook execution order
 - `test_validation_errors_propagate` — Validation exceptions bubble up
 
-### Context Propagation (2 tests)
+### Context Propagation
 - `test_context_available_in_execute` — Context parameter in execute()
 - `test_context_available_in_validation_hooks` — Context in validation hooks
 
 Protocol conformance is checked by duck typing (the instance has a callable `execute`),
 not by `isinstance` against the protocol.
 
-### ONEX Architecture Compliance (17 tests)
+### ONEX Architecture Compliance
 
 `tests/unit/plugins/test_onex_architecture_compliance.py` holds two classes.
-`TestOnexArchitectureCompliance` (14 tests) covers what a compute plugin must not do:
-network, file or database I/O, global state, output that changes between identical calls,
-unseeded randomness, reading the clock
-instead of a time passed in the context, mutating its input or context, effect-layer
-work, multi-source aggregation and workflow coordination. It also covers what it may do:
-seeded randomness and a time value provided in the context. `TestArchitecturalBenefits`
-(3 tests) shows that plugins are testable, composable and safe to scale horizontally.
+`TestOnexArchitectureCompliance` covers what a compute plugin must not do: network, file or
+database I/O, global state, output that changes between identical calls, unseeded
+randomness, reading the clock instead of a time passed in the context, mutating its input
+or context, effect-layer work, multi-source aggregation and workflow coordination. It also
+covers what it may do: seeded randomness and a time value provided in the context.
+`TestArchitecturalBenefits` shows that plugins are testable, composable and safe to scale
+horizontally.
 
 These tests state the rules; they do not detect a violation in your plugin. Every one runs
 against plugin classes defined inside the test file, some deliberately violating and some

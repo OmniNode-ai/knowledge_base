@@ -19,7 +19,7 @@ stated hypothesis goes elsewhere:
 - an intended implementation path, with or without alternatives, is a plan in
   [`plans/`](../plans/README.md);
 - a core assumption found to be wrong, and the model that replaced it, is a pivot in
-  [`pivots/`](../pivots/README.md), which an experiment can feed;
+  [`pivots/`](../pivots/README.md);
 - a decision taken is an ADR in [`adrs/`](../adrs/README.md).
 
 The rule for placing any document is in [docs-taxonomy.md](../docs-taxonomy.md).
@@ -65,4 +65,4 @@ until the evidence artifact exists and is referenced.
   record lands with its regenerated indexes in the same change.
 
 The validator does not tie `outcome` to `status`: it accepts `outcome: refuted` on a
-`proposed` record. Keeping the two consistent is left to the author and the reviewer.
+`proposed` record.

@@ -88,9 +88,9 @@ print(RuntimeLocal(Path('src/my_project/nodes/my_first_node/contract.yaml'),
                    state_root=Path('.onex_state')).run())"
 ```
 
-It prints `EnumWorkflowResult.COMPLETED`. It also prints a `RuntimeLocal DEGRADED BUS`
-notice: the contract declares no bus binding, so the run uses the in-memory bus and its
-event is recorded but not delivered anywhere. That is expected for a standalone run.
+It prints `EnumWorkflowResult.COMPLETED`. It also writes a `RuntimeLocal DEGRADED BUS`
+notice to stderr: the call above passes no bus backend, so the run uses the in-memory bus and
+its event is recorded but not delivered anywhere. That is expected for a standalone run.
 
 `onex run` is a different command: it runs one of a fixed set of built-in workflows, not a
 contract you pass it.
@@ -101,10 +101,12 @@ contract you pass it.
   `omnibase_infra` lists the steps. The policy
   `onboarding/policies/standalone_quickstart.yaml` targets `core_installed`, and
   `tests/unit/onboarding/test_policy_resolver.py`
-  (`test_standalone_quickstart_produces_3_steps`) asserts it resolves to exactly
-  `check_python`, `install_uv` and `install_core`.
+  (`test_standalone_quickstart_produces_3_steps`) resolves the `core_installed` capability the
+  policy targets and asserts that the result is exactly `check_python`, `install_uv` and
+  `install_core`.
 - **The graph's scaffold steps.** The graph also holds `create_first_node` and
-  `run_standalone_node`, reached only by the `first_node_running` capability. Their checks
+  `run_standalone_node`. The `standalone_quickstart` policy does not reach them; the
+  `new_employee` policy does, through `first_node_running`. Their checks
   look for `my_first_node/node.py` and run `uv run python -m my_first_node.node --dry-run`.
   The current scaffold produces neither a `node.py` nor a `--dry-run` entry point, so use
   steps 4 and 5 above instead.
