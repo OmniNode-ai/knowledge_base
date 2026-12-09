@@ -40,7 +40,6 @@ State-transition logic lives in a node with the REDUCER archetype, not in an eff
 ## Current limits
 
 - In omnibase_core and omnimarket, the purity check does not see a reducer that applies every event it receives, so the node's own out-of-order tests must catch it.
-- In omnimarket, the `node-purity` hook excludes a list of grandfathered handler files.
 - In omnibase_infra, the registration projector contract (`src/omnibase_infra/projectors/contracts/registration_projector.yaml`) marks its state-transition update `skip_ordering_check: true` and relies on the event pipeline, not the write, for ordering.
 
 ## Related
