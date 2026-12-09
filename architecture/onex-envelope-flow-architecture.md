@@ -15,9 +15,9 @@ refs: []
 
 ## What this page covers
 
-Every message on the ONEX event bus travels inside an **envelope**: a wrapper that carries the message body (the *payload*) together with identifiers for tracing, correlation and attribution. This page explains which envelope model the platform uses, where in the system the envelope is handled, and what happens to it between the moment a node consumes a message and the moment it publishes the next one.
+Messages on the ONEX event bus travel inside an **envelope**: a wrapper that carries the message body (the *payload*) together with identifiers for tracing, correlation and attribution. This page explains which envelope model the platform uses, where in the system the envelope is handled, and what happens to it between the moment a node consumes a message and the moment it publishes the next one.
 
-The short version: the envelope is a transport concern. The shared runtime unwraps it before a handler runs and builds a new one after the handler returns. Handler code works with typed request and result models and never touches the envelope.
+The short version: the envelope is a transport concern. The shared runtime unwraps it before a handler runs and builds a new one after the handler returns. Handler code in the canonical shape works with typed request and result models and never touches the envelope.
 
 ## The event envelope: `ModelEventEnvelope[T]`
 
@@ -81,7 +81,7 @@ The runtime path described below does not use this model: no module under `src/`
 
 ## The envelope stays out of handlers
 
-A node's business logic lives in a **handler**: a class whose entry point is one method, `handle(self, request: ModelX) -> ModelY`. The handler receives a validated request model and returns a result model. It does not see the envelope.
+A node's business logic lives in a **handler**: a class whose entry point is one method, in the canonical shape `handle(self, request: ModelX) -> ModelY`. The handler receives a validated request model and returns a result model. It does not see the envelope.
 
 A real example is the ADR draft renderer in `omnimarket`, `src/omnimarket/nodes/node_adr_draft_generation_compute/`. The relevant part of its contract names the handler, its request model and its topics:
 
@@ -106,17 +106,17 @@ class HandlerADRGeneration:
         ...
 ```
 
-This boundary is checked mechanically. The handler-shape rules in `omnibase_core` (`src/omnibase_core/validation/contracts/handler_shape.validation.yaml`) include `envelope_in_core`, which rejects a `Handler*` class in a `handler_*.py` file that references `ModelEventEnvelope`, and `noncanonical_handle`, which requires a handler's `handle` to take no parameter, keyword arguments, or one typed request. In `omnimarket`, `scripts/ci/canonical_handler_shape_baseline.py` holds the list of nodes whose handlers do not yet have this shape; the list may only shrink.
+This boundary is checked mechanically. The handler-shape rules in `omnibase_core` (`src/omnibase_core/validation/contracts/handler_shape.validation.yaml`) include `envelope_in_core`, which rejects a handler module (a `handler_*.py` file, or a module with a `Handler*` class or a `handle` method) that references `ModelEventEnvelope`, and `noncanonical_handle`, which requires a handler's `handle` to take no parameter, keyword arguments, or one typed request. In `omnimarket`, `scripts/ci/canonical_handler_shape_baseline.py` holds the list of nodes whose handlers do not yet have this shape.
 
 ## How a message flows through the runtime
 
 The runtime that does this work lives in `omnibase_infra`, under `src/omnibase_infra/runtime/`. In the order a message meets it:
 
-1. **Subscription.** The runtime reads `event_bus.subscribe_topics` from each node's contract and subscribes on the node's behalf (`event_bus_subcontract_wiring.py`, and the contract auto-wiring in `auto_wiring/handler_wiring.py`). Nodes never create consumers or producers themselves. Topics follow the pattern `onex.{kind}.{producer}.{event-name}.v{n}` and carry no environment prefix. The consumer group name has the form `{environment}.{service}.{node_name}.{purpose}.{version}` (purpose is `consume` for a normal subscription).
+1. **Subscription.** The runtime reads `event_bus.subscribe_topics` from each node's contract and subscribes on the node's behalf (`event_bus_subcontract_wiring.py`, and the contract auto-wiring in `auto_wiring/handler_wiring.py`). Nodes never create consumers or producers themselves. Topics follow the pattern `onex.{kind}.{producer}.{event-name}.v{n}` and carry no environment prefix. The consumer group name has the form `{environment}.{service}.{node_name}.{purpose}.{version}` (purpose is `consume` for a normal subscription); `EventBusKafka` appends `.__t.{topic}`, so each topic gets its own group.
 2. **Dispatch.** Each received message goes to the `MessageDispatchEngine` (`message_dispatch_engine.py`), which routes it to the matching handler.
-3. **Unwrapping.** The dispatch callback built in `auto_wiring/handler_wiring.py` validates the payload into the request model the handler's `handle` method declares and calls the handler with that model alone. A handler whose `handle` still declares an envelope parameter receives an envelope instead; that is the older shape `envelope_in_core` flags.
+3. **Unwrapping.** The dispatch callback built in `auto_wiring/handler_wiring.py` validates the payload into the request model (the `event_model` of the contract's handler-routing entry, or else the type `handle` declares) and calls the handler with that model alone. A handler whose `handle` still declares an envelope parameter receives an envelope instead; that is the older shape the handler-shape rules flag.
 4. **Classifying the result.** The returned value is sorted by the node's archetype: a REDUCER's returned models become projections (writes to a read model) unless the model is one of the contract's declared published events, a single returned model becomes an output event, a returned sequence becomes several output events, and a `ModelHandlerOutput` is unpacked into its events, intents and projections.
-5. **Applying the result.** `DispatchResultApplier` (`service_dispatch_result_applier.py`) applies it in a fixed order: projections first, then intents (handed to the intent executor), then output events. If a projection write fails, nothing is published and the message is not acknowledged, so it is delivered again.
+5. **Applying the result.** `DispatchResultApplier` (`service_dispatch_result_applier.py`) applies it in a fixed order: projections first, then intents (handed to the intent executor), then output events. If a projection write fails, the applier raises and publishes nothing.
 6. **Wrapping and publishing.** For each output event the applier builds a new `ModelEventEnvelope`:
 
 ```python
@@ -131,7 +131,7 @@ output_envelope: ModelEventEnvelope[BaseModel] = ModelEventEnvelope(
 ```
 
    - `envelope_id` is `uuid5(correlation_id, "<event class name>:<index>")`, so a redelivered input produces the same output ids and consumers can de-duplicate.
-   - `correlation_id` is carried over from the consumed message. If none is available the applier generates a new one and logs a warning; the deterministic ids then no longer de-duplicate.
+   - `correlation_id` is carried over from the consumed message. If none is available a new one is generated; the deterministic ids then no longer de-duplicate.
    - `parent_envelope_id` is the `envelope_id` of the consumed envelope. The runtime sets it; no handler does. `None` means the event was not caused by a consumed message and starts a new chain.
    - `tenant_id` is copied from the consumed envelope, never invented.
    - The message key used for partitioning is the first of `entity_id`, `node_id`, `session_id` or `correlation_id` found on the payload, so events about the same entity stay in order.
@@ -139,7 +139,7 @@ output_envelope: ModelEventEnvelope[BaseModel] = ModelEventEnvelope(
 
 ## What you can rely on, and the current limits
 
-- A handler can be tested without a bus: build the request model, call `handle`, inspect the result.
+- A canonical handler can be tested without a bus: build the request model, call `handle`, inspect the result.
 - An envelope the runtime publishes in response to a consumed message carries that message's `correlation_id` and names the consumed envelope as its direct cause in `parent_envelope_id`.
 - Producers and consumers must run compatible `omnibase_core` releases, because unknown envelope fields are refused rather than ignored.
 - `ModelEnvelopeMetadata` silently drops unknown keys, unlike the envelope itself. Its tracing ids are strings, while the envelope's own `trace_id`, `span_id` and `request_id` are UUIDs.

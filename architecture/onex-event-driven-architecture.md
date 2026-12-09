@@ -15,7 +15,7 @@ refs: []
 
 ## What this page covers
 
-ONEX services do not call each other directly. A node publishes messages to the event bus and other nodes consume them. This page describes the parts that make that work: how topics are named and declared, the bus interfaces, which kinds of output each node archetype may produce, how intents reach the nodes that carry them out, and what happens when a message cannot be processed.
+ONEX nodes exchange messages through the event bus: a node publishes messages and other nodes consume them. This page describes the parts that make that work: how topics are named and declared, the bus interfaces, which kinds of output each node archetype may produce, how intents reach the nodes that carry them out, and what happens when a message cannot be processed.
 
 How a single message is unwrapped, handed to a handler and re-wrapped is covered in [Envelope Flow Architecture](onex-envelope-flow-architecture.md).
 
@@ -23,7 +23,7 @@ How a single message is unwrapped, handed to a handler and re-wrapped is covered
 
 | Part | What it does | Where |
 |------|--------------|-------|
-| `ModelEventEnvelope[T]` | Wraps every message on the bus with ids, correlation and attribution | `omnibase_core`, `models/events/model_event_envelope.py` |
+| `ModelEventEnvelope[T]` | Wraps messages on the bus with ids, correlation and attribution | `omnibase_core`, `models/events/model_event_envelope.py` |
 | Event bus protocols | Interfaces for publishing, subscribing and lifecycle | `omnibase_core`, `protocols/event_bus/` |
 | `EventBusKafka`, `EventBusInmemory` | Kafka-backed and in-memory bus implementations | `omnibase_infra`, `event_bus/event_bus_kafka.py`, `event_bus/event_bus_inmemory.py` |
 | Subscription wiring | Subscribes to the topics a contract declares and passes messages on | `omnibase_infra`, `runtime/event_bus_subcontract_wiring.py`, `runtime/auto_wiring/handler_wiring.py` |
@@ -32,7 +32,7 @@ How a single message is unwrapped, handed to a handler and re-wrapped is covered
 
 Paths are relative to each repository's `src/<package>/` directory.
 
-Node code does not use any of these directly. A node declares what it consumes and produces in its `contract.yaml`, and its handler is a typed method, `handle(self, request: ModelX) -> ModelY`. For a node, the Kafka consumers and producers are created by the runtime in `omnibase_infra`, not by the node.
+A node does not have to use any of these directly. A node declares what it consumes and produces in its `contract.yaml`, and a canonical handler is a typed method, `handle(self, request: ModelX) -> ModelY`. For a node, the Kafka consumers and producers are created by the runtime in `omnibase_infra`, not by the node.
 
 ## Topics
 
@@ -44,7 +44,7 @@ onex.{kind}.{producer}.{event-name}.v{n}
 
 `kind` is one of `cmd` (a command: a request for something to be done), `evt` (an event: a fact that happened), `intent` (a described side effect for another node to carry out), `snapshot`, or `dlq` (a dead-letter topic). Topic names carry no environment prefix; the environment is part of the consumer group name instead (see [Envelope Flow Architecture](onex-envelope-flow-architecture.md)).
 
-Topics are declared in the node's contract, never written into application code:
+A node declares its topics in its contract:
 
 ```yaml
 event_bus:
@@ -65,9 +65,9 @@ event_bus:
 | `ProtocolEventBusPublisher` | `publish(topic, key, value, headers=None)`, `publish_envelope(envelope, topic)`, `broadcast_to_environment(command, payload, target_environment=None)`, `send_to_group(command, payload, target_group)` |
 | `ProtocolEventBusSubscriber` | `subscribe(topic, node_identity, on_message, *, purpose=...)`, which returns an unsubscribe function, and `start_consuming()` |
 | `ProtocolEventBusLifecycle` | `start()`, `shutdown()`, `close()`, `health_check()` |
-| `ProtocolEventBus` | All three combined |
+| `ProtocolEventBus` | All three combined, plus the properties `adapter`, `environment` and `group` |
 
-`omnibase_infra` provides `EventBusKafka`, the Kafka-backed bus, and `EventBusInmemory`, an in-memory bus. Handlers never see the bus, so the same handler code runs on either.
+`omnibase_infra` provides `EventBusKafka`, the Kafka-backed bus, and `EventBusInmemory`, an in-memory bus.
 
 ## Message kinds and execution shapes
 
@@ -119,7 +119,7 @@ The applier always works in the same order: projections, then intents, then outp
 `EventBusSubcontractWiring` (`event_bus_subcontract_wiring.py`) sorts failures into two classes. The contract auto-wiring path (`auto_wiring/handler_wiring.py`) builds its own consume callback with separate retry and dead-letter handling, which this page does not describe.
 
 - **Content errors**: schema validation failures, malformed JSON, configuration errors. Retrying will not help. The default is `dlq_and_commit`: the message is written to a dead-letter topic and its offset is committed.
-- **Infrastructure errors**: timeouts, lost connections, unavailable services (`RuntimeHostError` and its subclasses). These may clear on retry. The wiring counts attempts per correlation id against its retry budget. Until the budget is spent, the error is raised and the offset is not committed, so the broker delivers the message again. When the budget is spent, the default is `fail_fast`: the same, without a dead-letter write.
+- **Infrastructure errors**: timeouts, lost connections, unavailable services (`RuntimeHostError` and its subclasses). These may clear on retry. The wiring counts attempts per correlation id against its retry budget and, until the budget is spent, re-raises the error without committing the offset. When the budget is spent, the default is `fail_fast`: the same, without a dead-letter write. A re-raised error does not by itself bring the message back: `EventBusKafka` logs it and commits the offset past the message, unless the message's `retry_count` header has reached its `max_retries` (default 3), in which case the bus dead-letters it.
 
 Both defaults come from `ModelDlqConfig` (`src/omnibase_infra/models/event_bus/model_dlq_config.py`, fields `on_content_error` and `on_infra_exhausted`), and the retry budget from `ModelConsumerRetryConfig` (`model_consumer_retry_config.py` in the same directory: `max_attempts`, `backoff_ms`, `backoff_multiplier`, `backoff_strategy`, `max_backoff_ms`, `jitter_enabled`).
 
@@ -134,7 +134,7 @@ By default a dead-letter topic is derived from the original topic by `get_dlq_to
 
 ## Testing
 
-A handler is tested without a bus: build the request model, call `handle`, check the result. For tests that need publishing and subscribing, `EventBusInmemory` implements the same protocols as the Kafka bus.
+A canonical handler can be tested without a bus: build the request model, call `handle`, check the result. For tests that need publishing and subscribing, `EventBusInmemory` implements the same protocols as the Kafka bus.
 
 ## Related
 

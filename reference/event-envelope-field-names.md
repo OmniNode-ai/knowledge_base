@@ -49,7 +49,7 @@ How the envelope is built and carried through the runtime is described in [Envel
 
 ## Compatibility between releases
 
-Because the envelope refuses undeclared fields, a consumer on an `omnibase_core` release that predates a field rejects an envelope that carries it. `envelope_version` is raised when a field is added so a reader can tell. Producers and consumers that share a bus must therefore run releases that declare the same fields.
+Because the envelope refuses undeclared fields, a consumer on an `omnibase_core` release that predates a field rejects an envelope that carries it. `envelope_version` is raised when a field is added so a reader can tell. A consumer must therefore run a release that declares every field its producers set.
 
 ## Names that belong to other models
 
