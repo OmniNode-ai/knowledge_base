@@ -12,7 +12,7 @@ refs: []
 
 # Handler Architecture
 
-A **handler** is the class that holds a node's logic. The node's contract (`contract.yaml`) names the handler; the runtime loads it, builds a typed request from the incoming message, calls it, and turns what it returns into events, intents or projections. This page describes the handler's shape, how the runtime finds and calls it, what it may return, and how the shape is checked. For a step-by-step walk-through, see the [handler authoring guide](../guides/handler-authoring-guide.md).
+A **handler** is the class that holds a node's logic. The node's contract (`contract.yaml`) names the handler; the runtime loads it, builds a typed request from the incoming message, calls it, and turns what it returns into the outputs the node's archetype allows. This page describes the handler's shape, how the runtime finds and calls it, what it may return, and how the shape is checked. For a step-by-step walk-through, see the [handler authoring guide](../guides/handler-authoring-guide.md).
 
 ## The shape
 
@@ -52,13 +52,9 @@ Handlers are called by the local runtime and by the bus runtime:
 
 ## What a handler may return
 
-A canonical handler returns its own typed response model. The bus runtime turns the return value into a dispatch result:
+A canonical handler returns its own typed response model. A handler that emits intents returns a `ModelHandlerOutput` (`omnibase_core.models.dispatch.model_handler_output`), the dispatch layer's output wrapper, which carries `events`, `intents`, `projections` and `result`. The runtime turns what the handler returns into the outputs of the node's archetype.
 
-- a typed model from a node whose contract `node_type` begins with `REDUCER` (in any case) and that declares no `state_io` block becomes **projections**, unless the returned model is one the contract's `published_events` declares as an event; a sequence of models from such a node becomes several projections;
-- a typed model from any other node, a COMPUTE node included, becomes an **event**, and a sequence of models fans out into several events;
-- a `ModelHandlerOutput` is taken apart into its events, intents and projections, and its `result` (a `ModelIntent` becomes an intent, any other model an event).
-
-A handler's own typed response model therefore becomes events or projections, never intents. A handler that emits intents returns a `ModelHandlerOutput` (`omnibase_core.models.dispatch.model_handler_output`), the dispatch layer's output wrapper. Its validator states what each archetype may produce, and checks it each time one is built:
+What each archetype may produce is stated by `ModelHandlerOutput`'s validator, which checks it each time one is built:
 
 | Archetype | events | intents | projections | result |
 |---|---|---|---|---|
