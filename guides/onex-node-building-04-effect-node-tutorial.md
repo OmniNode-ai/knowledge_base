@@ -33,7 +33,7 @@ class HandlerSomething:
         ...
 ```
 
-What makes it an EFFECT handler is that it does I/O, and that the contract says so (`descriptor.purity: impure`). Two rules follow from doing I/O:
+Two rules follow from doing I/O:
 
 - **Dependencies come in through the constructor.** A location, a client or a store is a constructor argument, so a test passes its own.
 - **Failures are raised as `ModelOnexError`** with an `EnumCoreErrorCode`, with the original exception chained by `from`.

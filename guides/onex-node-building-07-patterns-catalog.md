@@ -19,15 +19,6 @@ This catalog collects the patterns that come up again and again when building ON
 
 The [COMPUTE Node Tutorial](onex-node-building-03-compute-node-tutorial.md) builds a complete node step by step; this page assumes you have read it. The [EFFECT](onex-node-building-04-effect-node-tutorial.md), [REDUCER](onex-node-building-05-reducer-node-tutorial.md) and [ORCHESTRATOR](onex-node-building-06-orchestrator-node-tutorial.md) pages explain the other three kinds.
 
-## What every pattern shares
-
-- **A contract** (`contract.yaml`) classifies the node (`node_type: COMPUTE_GENERIC`, `EFFECT_GENERIC`, `REDUCER_GENERIC` or `ORCHESTRATOR_GENERIC`, plus `descriptor.node_archetype` and `descriptor.purity`), names the input and output models by dotted path, binds the handler through `handler` and `handler_routing.default_handler`, and declares the node's topics under `event_bus`.
-- **A handler class** with one method, `handle(self, request: ModelX) -> ModelY`. It takes no event envelope and returns no output wrapper. Its dependencies are constructor arguments.
-- **Models** that are frozen and `extra="forbid"`, one class per file.
-- **A node class** that holds no logic. The scaffold writes a stub; leave it.
-
-`onex new node <name> --type <kind>` lays these out under `src/<package>/nodes/<name>/` with `handlers/` and `models/` packages.
-
 What each kind may do:
 
 | Kind | Purity | Does |
@@ -136,7 +127,7 @@ A pure mapping from one model to another: a request goes in, a computed response
 
 ### Pattern 3: Storage behind an injected protocol
 
-The handler depends on a protocol, not on a database client. Production passes a real client; tests pass a fake.
+The handler depends on a protocol, not on a database client.
 
 **File**: `src/shop/protocols/protocol_user_repository.py`
 

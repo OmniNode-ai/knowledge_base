@@ -26,7 +26,7 @@ The node class is a stub the scaffold writes. Logic added to it is invisible to 
 
 ### 2. Mixing node kinds
 
-A COMPUTE handler that writes a file, a REDUCER that calls an API, or an ORCHESTRATOR that copies data itself. Each breaks a promise the contract makes: `purity: pure` for compute and reducer means the same input always gives the same output and nothing outside changes.
+A COMPUTE handler that writes a file, a REDUCER that calls an API, or an ORCHESTRATOR that copies data itself. `purity: pure` for compute and reducer means the same input always gives the same output and nothing outside changes.
 
 **Do instead**: split the work. I/O goes into an EFFECT node. A reducer that decides something should happen returns an intent (a `ModelIntent` with a typed payload from `omnibase_core.models.reducer.payloads`) for an EFFECT node to carry out. An orchestrator returns the work for other nodes and does none of it. See [Pattern 5](onex-node-building-07-patterns-catalog.md#pattern-5-order-state-machine) and [Pattern 6](onex-node-building-07-patterns-catalog.md#pattern-6-fan-out).
 
@@ -54,15 +54,15 @@ service = container.get_service(ProtocolUserRepository)
 
 ### 1. Leaving out `extra="forbid"`
 
-Pydantic's default ignores unknown fields, so a typo in a request field name is silently dropped and the handler sees the default. `onex validate` does not catch a model without `extra="forbid"`.
+Pydantic's default ignores unknown fields, so a typo in a request field name is silently dropped. `onex validate` does not catch a model without `extra="forbid"`.
 
 **Do instead**: `model_config = ConfigDict(frozen=True, extra="forbid")` on every request, response and state model.
 
 ### 2. Dicts where a typed payload is required
 
-`ModelIntent.payload` must implement `ProtocolIntentPayload`, and `ModelAction.payload` must implement `ProtocolActionPayload`. A plain `dict` is rejected.
+`ModelIntent.payload` must implement `ProtocolIntentPayload`. A plain `dict` is rejected.
 
-**Do instead**: use a payload class: `ModelPayloadLogEvent`, `ModelPayloadNotify`, `ModelPayloadExtension` and the others in `omnibase_core.models.reducer.payloads` for intents; `ModelDataActionPayload` and the others in `omnibase_core.models.orchestrator.payloads` for actions.
+**Do instead**: use a payload class: `ModelPayloadLogEvent`, `ModelPayloadNotify`, `ModelPayloadExtension` and the others in `omnibase_core.models.reducer.payloads` for intents.
 
 ## Error handling pitfalls
 
