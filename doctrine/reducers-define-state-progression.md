@@ -40,7 +40,7 @@ A developer therefore:
 
 ## Where it is enforced
 
-- **The REDUCER archetype.** The [repository map, Concept 2](../architecture/repository-map-and-runtime-concepts.md#concept-2--four-node-archetypes-with-enforced-output-purity), lists the four archetypes. In omnibase_core's `ModelHandlerOutput`, only a REDUCER may return projections; the other three archetypes are refused.
+- **The REDUCER archetype.** The [repository map, Concept 2](../architecture/repository-map-and-runtime-concepts.md#concept-2--four-node-archetypes-with-enforced-output-purity), lists the four archetypes. In omnibase_core's `ModelHandlerOutput`, a REDUCER is the one archetype of the four that may return projections; its validator refuses them from the other three.
 - **Purity, in omnibase_core.** `scripts/check_node_purity.py` checks that COMPUTE and REDUCER nodes stay free of I/O, networking, subprocesses and cached state. It runs as the `node-purity-check` job of omnibase_core's `.github/workflows/ci.yml`. The shared validator, `ValidatorNodePurity` in `src/omnibase_core/validation/validator_node_purity.py`, applies the rules `net-client`, `env-access` and `file-io`. omnimarket runs it as the `node-purity` pre-commit hook over every `node_*_compute` and `node_*_reducer` directory.
 - **The reducer models, in omnibase_core.** `src/omnibase_core/models/reducer/` holds `ModelReducerInput`, `ModelReducerOutput` (frozen; `result` is the new state, `intents` the side effects) and `ModelIntent`.
 
