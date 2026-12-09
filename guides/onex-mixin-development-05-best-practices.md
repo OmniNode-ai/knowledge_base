@@ -16,6 +16,8 @@ refs: []
 
 # Mixin Development Best Practices
 
+> **Note**: The YAML mixin-contract layer this guide describes is a planned feature (see the [Mixin Development overview](onex-mixin-development-overview.md)). Today, behavior comes from Python mixins in `omnibase_core.mixins` and configuration from Pydantic subcontract models in `omnibase_core.models.contracts.subcontracts`. `ModelErrorHandlingSubcontract` below is an illustrative class you write yourself, not part of `omnibase-core`.
+
 **Status**: Active
 **Type**: Best Practices Guide
 **Prerequisites**: Creating Mixins, Pydantic Models, Mixin Integration
@@ -423,9 +425,6 @@ description: |
   - Set circuit_failure_threshold based on your SLA
   - Configure retriable_error_types for your specific errors
   - Monitor circuit breaker metrics to tune thresholds
-
-  **Examples**:
-  See docs/guides/mixin-development/examples/error_handling_examples.md
 ```
 
 ### Inline Code Documentation
@@ -467,8 +466,8 @@ class ModelErrorHandlingSubcontract(BaseModel):
         ... )
 
     **See Also**:
-        - docs/guides/mixin-development/01_CREATING_MIXINS.md
-        - docs/guides/mixin-development/04_MIXIN_INTEGRATION.md
+        - onex-mixin-development-01-creating-mixins.md
+        - onex-mixin-development-04-mixin-integration.md
     """
 
     circuit_failure_threshold: int = Field(
@@ -581,64 +580,7 @@ class TestModelErrorHandlingSubcontract:
 
 ## Tools and Utilities
 
-### Contract Validator
-
-Use the enhanced contract validator:
-
-```
-# Validate mixin contract
-uv run onex run contract_validator \
-    --contract src/your_project/mixins/mixin_error_handling.yaml \
-    --verbose
-
-# Validate node contract with mixins
-uv run onex run contract_validator \
-    --contract src/your_project/nodes/api_client_effect/v1_0_0/contract.yaml \
-    --check-mixins \
-    --verbose
-```
-
-### Type Generation
-
-Generate Pydantic models from YAML contracts:
-
-```
-# Generate model skeleton
-uv run onex run generate_model \
-    --contract src/your_project/mixins/mixin_error_handling.yaml \
-    --output src/your_project/model/subcontracts/model_error_handling_subcontract.py
-
-# Note: Review and customize generated model
-```
-
-### Mixin Inspector
-
-Inspect mixin usage across project:
-
-```
-# Find all nodes using a specific mixin
-uv run onex run inspect_mixin \
-    --mixin mixin_error_handling \
-    --project-root src/your_project
-
-# Output:
-# Nodes using mixin_error_handling:
-# - api_client_effect (v1.0.0)
-# - database_connector_effect (v1.0.0)
-# - external_api_gateway_effect (v2.0.0)
-```
-
-### Documentation Generator
-
-Generate documentation from mixin contracts:
-
-```
-# Generate mixin documentation
-uv run onex run generate_mixin_docs \
-    --mixin src/your_project/mixins/mixin_error_handling.yaml \
-    --output docs/mixins/ERROR_HANDLING_MIXIN.md \
-    --include-examples
-```
+Validate a project with `onex validate [DIRECTORY ...] [--strict]`. The commands `contract_validator`, `generate_model`, `inspect_mixin` and `generate_mixin_docs` described in earlier drafts of this guide are not available; mixin dependency analysis is in `scripts/mixin_dependency_graph.py` in the omnibase_core repository.
 
 ## Performance Optimization
 
@@ -810,10 +752,9 @@ Use this checklist when creating mixins:
 - [ ] Added inline code documentation
 
 ### Validation Phase
-- [ ] Contract validator passes
+- [ ] `onex validate` passes
 - [ ] Type checking passes (mypy)
 - [ ] All tests pass
-- [ ] Link validator passes
 
 ## Next Steps
 

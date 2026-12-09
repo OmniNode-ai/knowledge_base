@@ -14,8 +14,6 @@ summary: "Introduces the four fundamental ONEX node types and the handler delega
 
 <!-- Migrated from omnibase_core:docs/guides/node-building/02_NODE_TYPES.md on 2026-09-02 -->
 
-> **Note**: For authoritative coding standards, see CLAUDE.md.
-
 # Node Types
 
 **Reading Time**: 10 minutes

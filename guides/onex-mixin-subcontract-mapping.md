@@ -686,7 +686,6 @@ Imperative mixins typically:
 | `MixinFSMExecution` | FSM execution (also has subcontract) | REDUCER | State machine execution |
 | `MixinHandlerRouting` | Route to appropriate handler | ALL | Handler selection |
 | `MixinHashComputation` | SHA256 hash for metadata | ALL | Content hashing |
-| `MixinIntentPublisher` | Publishes ModelIntent events | ALL | Intent emission |
 | `MixinIntrospectFromContract` | Load introspection from contract | ALL | Contract introspection |
 | `MixinIntrospectionPublisher` | Publish introspection events | ALL | Introspection events |
 | `MixinLazyEvaluation` | Lazy evaluation patterns | ALL | Deferred computation |

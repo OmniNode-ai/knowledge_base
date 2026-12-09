@@ -18,7 +18,7 @@ refs: []
 **Status**: Active
 **Target Audience**: Developers creating reusable ONEX mixins
 **Prerequisites**: Understanding of ONEX node types, YAML, Pydantic
-**Related**: Mixin Architecture, Node Building Guide
+**Related**: [Mixin Architecture](../architecture/onex-mixin-architecture.md), [Node Building Guide](onex-node-building-overview.md)
 
 ## Overview
 
@@ -49,11 +49,11 @@ This comprehensive guide teaches you how to create production-ready mixins (subc
 
 ### Step-by-Step Guides
 
-1. **Creating Mixins** - Complete step-by-step guide to creating a new mixin
-2. **Mixin YAML Schema** - Comprehensive YAML schema reference
-3. **Pydantic Models** - Creating and validating backing models
-4. **Mixin Integration** - Integrating mixins into nodes
-5. **Best Practices** - Patterns, tools, and utilities
+1. [**Creating Mixins**](onex-mixin-development-01-creating-mixins.md) - Complete step-by-step guide to creating a new mixin
+2. [**Mixin YAML Schema**](onex-mixin-development-02-mixin-yaml-schema.md) - Comprehensive YAML schema reference
+3. [**Pydantic Models**](onex-mixin-development-03-pydantic-models.md) - Creating and validating backing models
+4. [**Mixin Integration**](onex-mixin-development-04-mixin-integration.md) - Integrating mixins into nodes
+5. [**Best Practices**](onex-mixin-development-05-best-practices.md) - Patterns, tools, and utilities
 
 ## Quick Start
 
@@ -82,7 +82,7 @@ This comprehensive guide teaches you how to create production-ready mixins (subc
 
 ### Required Tools
 
-- **Poetry**: `poetry --version` (1.0+)
+- **uv**: `uv --version`
 - **omnibase_core**: Installed in your project
 - **Text editor**: VSCode, PyCharm, or similar with YAML support
 
@@ -121,12 +121,12 @@ ls ./src/omnibase_core/mixins/
 
 1. **Review Patterns** (20 min)
    - Read: Best Practices
-   - Study: Core mixins (`mixin_health_check`, `mixin_performance_monitoring`)
+   - Study: Core mixins (`mixin_health_check`, `mixin_metrics`)
 
 2. **Create Complex Mixin** (2-3 hours)
    - Design: Mixin with multiple actions
    - Implement: With dependencies and metrics
-   - Validate: Using enhanced contract validator
+   - Validate: Using `ServiceContractValidator`
 
 3. **Node Type Specialization** (1 hour)
    - Create: EFFECT-specific mixin (e.g., circuit breaker)
@@ -136,7 +136,7 @@ ls ./src/omnibase_core/mixins/
 ### Advanced Path (Mixin System Expert)
 
 1. **Deep Architecture** (1 hour)
-   - Study: `EnhancedContractValidator` implementation
+   - Study: `ServiceContractValidator` (`omnibase_core.services.service_contract_validator`) implementation
    - Understand: Contract loading and resolution
    - Review: Node type constraint enforcement
 
@@ -160,30 +160,30 @@ Applicable to all node types:
 |-------|---------|-----------------|
 | `mixin_health_check` | Health monitoring | Creating Mixins |
 | `mixin_introspection` | Node discovery | YAML Schema |
-| `mixin_event_handling` | Event bus integration | Integration |
-| `mixin_service_resolution` | Service discovery | Best Practices |
-| `mixin_performance_monitoring` | Metrics collection | Creating Mixins |
-| `mixin_request_response` | Request/response patterns | Integration |
+| `mixin_event_handler` | Event bus integration | Integration |
+| `mixin_service_registry` | Service discovery | Best Practices |
+| `mixin_metrics` | Metrics collection | Creating Mixins |
+| `mixin_request_response_introspection` | Request/response patterns | Integration |
 
 ### Node Type-Specific Mixins
 
 #### EFFECT Mixins
 
-- `mixin_external_dependencies`: External system integration
-- `mixin_circuit_breaker`: Fault tolerance
-- `mixin_retry_policy`: Retry strategies
+- `mixin_effect_execution`: Effect execution
 
 #### REDUCER Mixins
 
-- `mixin_state_management`: State persistence
-- `mixin_aggregation`: Data aggregation
+- `mixin_fsm_execution`: Finite state machine processing
+- `mixin_contract_state_reducer`: Contract-driven state reduction
 - `mixin_caching`: Caching strategies
 
 #### ORCHESTRATOR Mixins
 
-- `mixin_workflow_coordination`: Workflow management
-- `mixin_fsm`: Finite state machine processing
-- `mixin_routing`: Request routing
+- `mixin_workflow_execution`: Workflow management
+- `mixin_event_driven_node`: Event-driven node behavior
+- `mixin_handler_routing`: Request routing
+
+Retry, circuit-breaker and similar behaviors are declared in `mixin_metadata.yaml` but are not Python mixins today.
 
 ## Common Use Cases
 
@@ -194,7 +194,7 @@ Applicable to all node types:
 **Steps**:
 1. Define YAML contract with logging actions
 2. Create Pydantic model with log level configuration
-3. Integrate into nodes via `subcontracts` section
+3. Attach it through the contract field the node contract model defines (for example `caching` on compute, effect and reducer contracts)
 
 **See**: Creating Mixins for complete example
 
@@ -240,6 +240,8 @@ touch src/your_project/models/contracts/subcontracts/model_your_feature_subcontr
 
 ### Project Structure
 
+*Target workflow (not implemented): there is no loader for YAML mixin contracts yet.*
+
 ```text
 your_project/
 ├── pyproject.toml
@@ -268,12 +270,11 @@ your_project/
 
 ### Contract Validation
 
-```bash
-# Validate mixin contract
-uv run onex run contract_validator --contract src/your_project/mixins/mixin_your_feature.yaml
+*Target workflow (not implemented): validating YAML mixin contracts is part of the planned YAML layer. `onex validate` checks ONEX compliance of source directories.*
 
-# Validate complete node contract (with mixins)
-uv run onex run contract_validator --contract src/your_project/nodes/your_node/v1_0_0/contract.yaml
+```bash
+# Run ONEX compliance validation on your project source
+uv run onex validate src/your_project/
 ```
 
 ### Testing Mixins
@@ -281,7 +282,7 @@ uv run onex run contract_validator --contract src/your_project/nodes/your_node/v
 ```python
 # Test mixin Pydantic model
 import pytest
-from your_project.model.subcontracts import ModelYourFeatureSubcontract
+from your_project.models.contracts.subcontracts import ModelYourFeatureSubcontract
 
 def test_mixin_validation():
     """Test mixin model validation."""
@@ -329,6 +330,6 @@ Happy mixin development!
 ---
 
 **Related Documentation**:
-- Mixin Architecture - Architectural overview
-- Subcontract Architecture - Implementation patterns
-- Node Building Guide - Building nodes with mixins
+- [Mixin Architecture](../architecture/onex-mixin-architecture.md) - Architectural overview
+- [Subcontract Architecture](../architecture/onex-subcontract-architecture.md) - Implementation patterns
+- [Node Building Guide](onex-node-building-overview.md) - Building nodes with mixins

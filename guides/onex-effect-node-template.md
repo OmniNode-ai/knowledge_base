@@ -37,6 +37,8 @@ Template for building ONEX EFFECT nodes. EFFECT nodes handle **external I/O oper
 - Service discovery (Consul, Kubernetes)
 - Secret management (Vault)
 
+The built-in handler types are `http`, `db`, `kafka` and `filesystem`; anything else (for example RabbitMQ, Vault, Consul) needs a custom handler.
+
 ## Directory Structure
 
 ```
@@ -58,70 +60,25 @@ nodes/node_user_storage_effect/
 The contract is the **single source of truth** for node behavior.
 
 ```yaml
-contract_version:
-  major: 1
-  minor: 0
-  patch: 0
-node_version: "1.0.0"
-name: "node_user_storage_effect"
-node_type: "EFFECT_GENERIC"
+name: node_user_storage_effect
+node_type: EFFECT_GENERIC
+contract_version: {major: 1, minor: 0, patch: 0}
+node_version: {major: 0, minor: 1, patch: 0}
 description: "Storage operations for user records."
 
-input_model:
-  name: "ModelStorageRequest"
-  module: "myapp.nodes.node_user_storage_effect.models.model_storage_request"
+input_model: myapp.nodes.node_user_storage_effect.models.model_storage_request.ModelStorageRequest
+output_model: myapp.nodes.node_user_storage_effect.models.model_storage_result.ModelStorageResult
 
-output_model:
-  name: "ModelStorageResult"
-  module: "myapp.nodes.node_user_storage_effect.models.model_storage_result"
+handler:
+  module: myapp.nodes.node_user_storage_effect.handlers.handler_storage
+  class: HandlerStorage
+  input_model: myapp.nodes.node_user_storage_effect.models.model_storage_request.ModelStorageRequest
 
-# Capability-oriented naming (what it does, not what technology it uses)
-capabilities:
-  - name: "user.storage"
-    description: "Store, query, update, and delete user records"
-  - name: "user.storage.query"
-  - name: "user.storage.upsert"
-
-# External I/O operations
-io_operations:
-  - operation: "store_user"
-    description: "Persist a user record"
-    input_fields:
-      - record: "ModelUserRecord"
-      - correlation_id: "UUID | None"
-    output_fields:
-      - result: "ModelUpsertResult"
-    idempotent: true
-
-  - operation: "query_user"
-    description: "Query user by user_id"
-    input_fields:
-      - user_id: "str"
-    output_fields:
-      - record: "ModelUserRecord | None"
-    idempotent: true
-
-# Error handling configuration
-error_handling:
-  retry_policy:
-    max_retries: 3
-    exponential_base: 2
-    retry_on:
-      - "ConnectionError"
-      - "TimeoutError"
-  circuit_breaker:
-    enabled: true
-    failure_threshold: 5
-    reset_timeout_seconds: 60
-
-# Handler routing
 handler_routing:
-  routing_strategy: "payload_type_match"
-  handlers:
-    - handler:
-        name: "HandlerStorage"
-        module: "myapp.nodes.node_user_storage_effect.handlers.handler_storage"
+  default_handler: myapp.nodes.node_user_storage_effect.handlers.handler_storage:HandlerStorage
 ```
+
+Per-operation I/O settings, retry policies and circuit breakers are declared in an `effect_operations:` block; see [Effect Subcontracts](onex-effect-subcontracts.md). For a complete walkthrough of the current contract shape, see [Build an Extension Effect Node](build-an-extension-effect-node.md).
 
 ### 2. Node Implementation (`node.py`)
 
@@ -347,22 +304,24 @@ output = ModelHandlerOutput.for_effect(
     events=({"event_type": "user.stored", "user_id": "u123"},),
 )
 
-# WRONG -- EFFECT cannot return result (raises ModelOnexError)
+# WRONG -- for_effect() has no result parameter (raises TypeError)
 output = ModelHandlerOutput.for_effect(
     input_envelope_id=input_envelope_id,
     correlation_id=correlation_id,
     handler_id="handler-storage",
-    result={"user_id": "u123"},  # ModelOnexError!
+    result={"user_id": "u123"},  # TypeError!
 )
 
-# WRONG -- EFFECT cannot emit intents (raises ModelOnexError)
+# WRONG -- for_effect() has no intents parameter (raises TypeError)
 output = ModelHandlerOutput.for_effect(
     input_envelope_id=input_envelope_id,
     correlation_id=correlation_id,
     handler_id="handler-storage",
-    intents=(some_intent,),  # ModelOnexError!
+    intents=(some_intent,),  # TypeError!
 )
 ```
+
+`for_effect()` accepts only `events`, so passing `result=` or `intents=` is a `TypeError`; building `ModelHandlerOutput(node_kind=EnumNodeKind.EFFECT, ...)` directly with `result`, `intents` or `projections` raises `ModelOnexError`.
 
 ## Dependency Injection Pattern
 
@@ -399,7 +358,6 @@ The container resolves handlers based on the contract's `handler_routing` sectio
 7. **PEP 604 types**: Use `X | None` not `Optional[X]`, `list[str]` not `List[str]`.
 8. **Pydantic v2**: Use `model_config = ConfigDict(...)` not `class Config:`. Use `pattern=` not `regex=`.
 9. **`ModelONEXContainer`**: Always use `ModelONEXContainer` for DI, never `ModelContainer`.
-10. **No backwards compatibility**: This repo has no external consumers.
 
 ## Testing
 
@@ -453,10 +411,9 @@ class TestHandlerStorage:
 
 | Topic | Document |
 |-------|----------|
-| Node archetypes reference | Node Archetypes |
-| Handler contract guide | Handler Contract Guide |
-| Four-node architecture | ONEX Four-Node Architecture |
-| Execution shapes | Canonical Execution Shapes |
-| Container types | Container Types |
-| Dependency injection | Dependency Injection |
-| Coding standards | CLAUDE.md |
+| Node archetypes reference | [Node Archetypes](../reference/onex-node-archetypes.md) |
+| Handler contract guide | [Handler Contract Guide](onex-handler-contracts.md) |
+| Four-node architecture | [ONEX Four-Node Architecture](../architecture/onex-four-node-architecture.md) |
+| Execution shapes | [Canonical Execution Shapes](../architecture/onex-canonical-execution-shapes.md) |
+| Container types | [Container Types](../architecture/onex-container-types.md) |
+| Dependency injection | [Dependency Injection](../architecture/onex-dependency-injection.md) |
