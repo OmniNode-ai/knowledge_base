@@ -142,8 +142,9 @@ defines no `get_bus`. Use the command above until the graph is corrected.
   targets and asserts that the result includes `check_python` and
   `check_node_bus_connection` and leaves out `check_omnidash`.
 
-`scripts/generate_onboarding_docs.py` can render the policies to markdown, and has a
-`--check` mode, but no CI job or pre-commit hook runs it, and the files it wrote are no
+`scripts/generate_onboarding_docs.py` was written to render the policies to markdown, with
+a `--check` mode, but it now stops with `UnsatisfiableTargetError` on a policy whose target
+no graph step produces. No CI job or pre-commit hook runs it, and the files it wrote are no
 longer in the repository. That is why this page is maintained by hand. The integration test
 `tests/integration/onboarding/test_onboarding_verification_semantics.py` runs the
 `event_bus_connected` target this policy names with the check executor stubbed out and
