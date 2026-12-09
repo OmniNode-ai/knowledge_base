@@ -24,10 +24,10 @@ one authoritative place.
 
 | Capability | Canonical home |
 | --- | --- |
-| Tier ladder, per-tier budgets | `configs/routing_tiers.yaml` + the task-class overlay `configs/task_class_contracts.v1.yaml` + the bifrost endpoint overlay. Parsed by `node_delegation_routing_reducer.models.model_delegation_config.parse_delegation_config_yaml`. Tiers, retry budgets, providers, endpoints, models, and api-key references are declared in the contract overlay, not built imperatively. |
+| Tier ladder, per-tier budgets | `configs/routing_tiers.yaml` + the task-class overlay `configs/task_class_contracts.v1.yaml` + the bifrost endpoint overlay. Parsed by `omnimarket.models.delegation.wire.parse_delegation_config_yaml`. Tiers, retry budgets, providers, endpoints, models, and api-key references are declared in the contract overlay, not built imperatively. |
 | Escalate / terminate verdict + next-tier resolution | `node_delegation_escalation_decision_compute` (`HandlerEscalationDecision`) for the deterministic verdict, plus `node_delegation_routing_reducer` (`next_eligible_tier` / `tier_max_retries` / `describe_no_higher_tier_available`) for next-tier and per-tier-budget resolution. Tier execution runs through the canonical HTTP inference effect `node_llm_delegation_call_effect`, not a shelled CLI. |
 | Delegation lifecycle events | Delegation topics declared in `node_delegation_orchestrator/contract.yaml`; escalation events emitted by `handler_delegation_workflow`. Topics are contract-sourced. |
-| Generation + readiness validation | The canonical generation validator invoked by `node_generation_consumer` (`semantic_validation.py`). Validation logic lives in the validator platform; the generation consumer invokes it. |
+| Generation + readiness validation | The generation validator lives with the consumer: `node_generation_consumer` runs contract validation plus the behavioral checks in its own `semantic_validation.py`. |
 
 ## What Market owns
 
@@ -39,6 +39,8 @@ OmniMarket owns the canonical delegation escalation ladder end to end:
 | `node_delegation_escalation_decision_compute` | Compute | Pure deterministic escalate-or-terminate verdict (budget, retryability, ladder exhaustion). Zero I/O. |
 | `node_delegation_orchestrator` | Orchestrator | Drives the correlation-keyed delegation FSM, resolves config-dependent inputs from the routing reducer, and delegates the verdict to the escalation compute. |
 | `node_llm_delegation_call_effect` | Effect | HTTP inference side-effect boundary. The only out-of-process call; no shelled CLI. |
+
+Related delegation nodes (quality gate, shrink-retry, skill orchestrator, routing feedback) live beside these; see [Delegation Routing Contract](delegation-routing-contract.md) and [Delegation Architecture](delegation-architecture.md).
 
 ## Swappability and enforcement
 

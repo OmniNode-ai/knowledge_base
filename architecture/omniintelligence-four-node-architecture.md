@@ -24,11 +24,11 @@ refs:
 | Type | Base Class | Allowed Handler Outputs | Count | Example Node |
 |------|-----------|------------------------|-------|--------------|
 | **Compute** | `NodeCompute` | `result` only | 24 | `NodeQualityScoringCompute` |
-| **Effect** | `NodeEffect` | `events[]` only | 31 | `NodeClaudeHookEventEffect` |
+| **Effect** | `NodeEffect` | `events[]` only | 28 | `NodeClaudeHookEventEffect` |
 | **Reducer** | `NodeReducer` | `projections[]` only | 2 | `NodeDocPromotionReducer` |
 | **Orchestrator** | `NodeOrchestrator` | `events[]`, `intents[]` | 2 | `NodePatternAssemblerOrchestrator` |
 
-> Counts reflect `[project.entry-points."onex.nodes"]` in `pyproject.toml` (60 total registered: 59 four-type + 1 Audit node). For the full inventory see [OmniIntelligence Node Inventory](../reference/omniintelligence-node-inventory.md).
+> Counts reflect `[project.entry-points."onex.nodes"]` in `pyproject.toml` (57 total registered: 56 four-type + 1 Audit node). For the full inventory see [OmniIntelligence Node Inventory](../reference/omniintelligence-node-inventory.md).
 
 ---
 
@@ -174,7 +174,7 @@ implements `ProtocolDomainPlugin` and runs five sequential bootstrap phases:
 2. initialize()        — creates PostgreSQL pool + RegistryMessageType
 2.5 validate_handshake() — B1: verifies DB ownership; B2: verifies schema fingerprint
 3. wire_handlers()     — registers handlers with the container
-4. wire_dispatchers()  — builds MessageDispatchEngine (30 register_handler / 39 register_route calls in runtime/dispatch_handlers.py; 1 handler + 3 routes register conditionally inside an `if _projection_store is not None:` block — the pattern-projection handler)
+4. wire_dispatchers()  — builds MessageDispatchEngine (32 `_register_dispatcher_adapted` / 41 `engine.register_route` calls in runtime/dispatch_handlers.py; 1 dispatcher + 3 routes register conditionally inside an `if _projection_store is not None:` block — the pattern-projection handler)
 5. start_consumers()   — subscribes to all intelligence Kafka topics
 ```
 
@@ -184,7 +184,9 @@ implements `ProtocolDomainPlugin` and runs five sequential bootstrap phases:
 node `contract.yaml` files at import time and collects `event_bus.subscribe_topics`. This list
 drives Kafka subscriptions — there are no hardcoded topic lists in `plugin.py`.
 
-Source contracts scanned:
+Source contracts scanned: every node package whose `contract.yaml` declares a non-empty
+`event_bus.subscribe_topics` (27 packages at this commit), plus `review_pairing` and two
+additional cross-repo commands (`code-analysis` and `utilization-scoring`). For example:
 - `node_claude_hook_event_effect/contract.yaml`
 - `node_pattern_feedback_effect/contract.yaml`
 - `node_pattern_learning_effect/contract.yaml`
@@ -193,8 +195,8 @@ Source contracts scanned:
 
 **Dispatch engine routes**:
 
-`create_intelligence_dispatch_engine()` in `runtime/dispatch_handlers.py` issues 30
-`engine.register_handler(...)` and 39 `engine.register_route(...)` calls (1 handler and 3 routes
+`create_intelligence_dispatch_engine()` in `runtime/dispatch_handlers.py` issues 32
+`_register_dispatcher_adapted(...)` (a shim over `engine.register_dispatcher`) and 41 `engine.register_route(...)` calls (1 dispatcher and 3 routes
 are inside the `if _projection_store is not None:` block that wires the pattern-projection handler;
 `_projection_store` is resolved from `pattern_query_store`/`pattern_upsert_store`), drawing
 on the 14 `runtime/dispatch_handler_*.py` modules. The table below shows the original core routes;
@@ -209,7 +211,7 @@ for the full event surface see [OmniIntelligence Event Surface](../reference/omn
 | `intelligence-pattern-learned-route` | pattern storage handler | `pattern-learned.v1` |
 | `intelligence-pattern-discovered-route` | pattern storage handler | `evt.pattern.discovered.v1` |
 | `intelligence-pattern-learning-route` | `create_pattern_learning_dispatch_handler()` | `pattern-learning.v1` |
-| … (24 additional routes) | code analysis, compliance, crawl scheduling, routing feedback, and more | see `runtime/dispatch_handlers.py` |
+| … (34 additional routes) | code analysis, compliance, crawl scheduling, routing feedback, and more | see `runtime/dispatch_handlers.py` |
 
 **Activation gate**: `PluginIntelligence.should_activate()` returns `True` only if
 `OMNIINTELLIGENCE_DB_URL` is set. Without a database URL, no consumers start and all

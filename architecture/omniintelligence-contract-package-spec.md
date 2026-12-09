@@ -14,7 +14,7 @@ refs:
 
 # Intelligence Contract Package Specification
 
-> **Migration note (2026-08-25)**: Migrated from `omniintelligence` to the knowledge base. During migration, the Discovery Rules were corrected: the source document listed `event_bus_enabled: true` as a required key gating auto-wiring. Live source (`contract_topics.py`'s `_discover_effect_node_packages()` / `_has_subscribe_topics()`) does not check that key at all — the actual gate is a non-empty `event_bus.subscribe_topics` list. `event_bus_enabled` was removed from contract auto-wiring discovery in an earlier refactor and survives today only as a vestigial, unused key in 2 of the repo's 60 contracts (both compute nodes with no `subscribe_topics`, so the key has no effect either way). The YAML example and Discovery Rules below reflect the live mechanism, not the original (now-incorrect) description.
+> **Migration note (2026-08-25)**: Migrated from `omniintelligence` to the knowledge base. During migration, the Discovery Rules were corrected: the source document listed `event_bus_enabled: true` as a required key gating auto-wiring. Live source (`contract_topics.py`'s `_discover_effect_node_packages()` / `_has_subscribe_topics()`) does not check that key at all — the actual gate is a non-empty `event_bus.subscribe_topics` list. `event_bus_enabled` was removed from contract auto-wiring discovery in an earlier refactor and survives today only as a vestigial, unused key in 4 of the repo's 77 contracts; discovery does not read it. The YAML example and Discovery Rules below reflect the live mechanism, not the original (now-incorrect) description.
 
 ## Overview
 
@@ -63,8 +63,8 @@ event_bus:
 1. **Non-empty `subscribe_topics`** -- packages with an empty list or missing
    `subscribe_topics` under `event_bus` are excluded from auto-wiring. This is
    the sole discovery gate; there is no separate enable/disable flag.
-2. **Valid YAML** -- malformed `contract.yaml` files are logged as warnings
-   and skipped (graceful degradation).
+2. **Valid YAML** -- a malformed `contract.yaml` in a scanned package raises
+   when the contracts are read; fix the file.
 
 ### Topic Naming Convention
 
@@ -95,8 +95,9 @@ strings from each discovered package's contract.
 ### Additional Topics
 
 `_ADDITIONAL_SUBSCRIBE_TOPICS` appends topics for dispatch handlers that
-are not backed by a dedicated effect node contract (e.g.,
-`onex.cmd.omniintelligence.code-analysis.v1` for cross-repo commands).
+are not backed by a dedicated effect node contract (for example the
+`code-analysis` and `utilization-scoring` commands, which are cross-repo
+commands).
 
 ## Adding a New Effect Node
 

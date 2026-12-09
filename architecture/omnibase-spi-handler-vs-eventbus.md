@@ -15,7 +15,7 @@ refs: []
 
 # Protocol Patterns: Handler vs Event Bus
 
-This document explains when to use `ProtocolHandler` versus `ProtocolEventBus` patterns in the ONEX SPI.
+This document explains when to use `ProtocolHandler` versus `ProtocolEventBusBase` patterns in the ONEX SPI. The event-bus base protocol is named `ProtocolEventBusBase` in omnibase_spi; omnibase_core owns a separate `ProtocolEventBus`.
 
 ## Overview
 
@@ -24,7 +24,7 @@ The ONEX platform provides two distinct communication patterns for external inte
 | Pattern | Purpose | Communication Style |
 |---------|---------|---------------------|
 | **ProtocolHandler** | Request-response I/O operations | Synchronous, direct response expected |
-| **ProtocolEventBus** | Async message passing and pub/sub | Fire-and-forget, decoupled |
+| **ProtocolEventBusBase** | Async message passing and pub/sub | Fire-and-forget, decoupled |
 
 ### ProtocolHandler
 
@@ -36,7 +36,7 @@ Request-response pattern for direct I/O operations where a response is expected.
 - Health checks and retry handling
 - Tight request-response coupling
 
-### ProtocolEventBus
+### ProtocolEventBusBase
 
 Asynchronous publish-subscribe pattern for decoupled inter-service communication. Used for event-driven architectures, event sourcing, and workflows where services communicate without direct coupling.
 
@@ -48,7 +48,7 @@ Asynchronous publish-subscribe pattern for decoupled inter-service communication
 
 ## Comparison Table
 
-| Aspect | ProtocolHandler | ProtocolEventBus |
+| Aspect | ProtocolHandler | ProtocolEventBusBase |
 |--------|-----------------|------------------|
 | **Use Case** | HTTP/REST, DB queries, API calls | Event sourcing, inter-service messaging |
 | **Communication** | Request-response | Publish-subscribe |
@@ -57,7 +57,7 @@ Asynchronous publish-subscribe pattern for decoupled inter-service communication
 | **Failure Handling** | Retries, circuit breakers | DLQ routing, reprocessing |
 | **Scalability** | Connection pooling | Topic partitioning |
 | **Tracing** | Request/response correlation | Envelope correlation IDs |
-| **Examples** | `HttpRestHandler`, `PostgresHandler` | `KafkaAdapter`, `RedpandaAdapter` |
+| **Examples** | `HandlerHttpRest`, `HandlerDb` (omnibase_infra) | `EventBusKafka` (omnibase_infra); `ProtocolKafkaAdapter`, `ProtocolRedpandaAdapter` (SPI) |
 
 ## When to Use Each Pattern
 
@@ -76,7 +76,7 @@ Asynchronous publish-subscribe pattern for decoupled inter-service communication
 - Cache operations (Redis, Memcached)
 - File storage operations (S3, GCS)
 
-### Use ProtocolEventBus When:
+### Use ProtocolEventBusBase When:
 
 1. **Decoupled Services** - Services should not depend on each other's availability
 2. **Event Sourcing** - Recording domain events for audit/replay
@@ -139,11 +139,12 @@ class ProtocolHandler(Protocol):
         """
         ...
 
-    async def shutdown(self, timeout_seconds: float = 30.0) -> None:
+    async def shutdown(self, timeout_seconds: float | None = None) -> None:
         """Release resources and close connections gracefully.
 
         Args:
-            timeout_seconds: Maximum time to wait for shutdown. Defaults to 30.0.
+            timeout_seconds: Maximum time to wait for shutdown. None uses the
+                timeout declared in the implementation's contract.
 
         Raises:
             TimeoutError: If shutdown does not complete within timeout.
@@ -229,7 +230,9 @@ class UserServiceEffectNode:
         return User.model_validate(response.data)
 ```
 
-### ProtocolEventBus Example
+The request, response and operation-config models named above are the typing targets the SPI declares under `omnibase_core.models.protocol`; omnibase_core does not currently ship that module, so check core for the models in use before constructing them.
+
+### ProtocolEventBusBase Example
 
 ```python
 from __future__ import annotations
@@ -241,7 +244,7 @@ from uuid import uuid4
 from omnibase_spi.protocols.types.protocol_event_bus_types import ProtocolEventMessage
 
 if TYPE_CHECKING:
-    from omnibase_core.models.events.model_event_envelope import ModelEventEnvelope
+    from omnibase_core.models.common import ModelEnvelope
     from omnibase_core.types import JsonType
 
 @runtime_checkable
@@ -266,7 +269,7 @@ class ProtocolEventBusBase(Protocol):
 
     async def publish_envelope(
         self,
-        envelope: ModelEventEnvelope,
+        envelope: ModelEnvelope,
         topic: str,
     ) -> None:
         """Publish envelope to topic (fire-and-forget).
@@ -283,13 +286,13 @@ class ProtocolEventBusBase(Protocol):
     async def subscribe(
         self,
         topic: str,
-        handler: Callable[[ModelEventEnvelope], Awaitable[None]],
+        handler: Callable[[ModelEnvelope], Awaitable[None]],
     ) -> None:
         """Subscribe to topic with handler callback.
 
         Args:
             topic: The Kafka topic or channel to subscribe to.
-            handler: Async callback receiving ModelEventEnvelope instances.
+            handler: Async callback receiving ModelEnvelope instances.
 
         Raises:
             SPIError: If subscription fails or topic is invalid.
@@ -308,11 +311,12 @@ class ProtocolEventBusBase(Protocol):
         """
         ...
 
-    async def stop_consuming(self, timeout_seconds: float = 30.0) -> None:
+    async def stop_consuming(self, timeout_seconds: float | None = None) -> None:
         """Stop consuming and gracefully shut down the consumer.
 
         Args:
-            timeout_seconds: Maximum time to wait for shutdown. Defaults to 30.0.
+            timeout_seconds: Maximum time to wait for shutdown. None uses the
+                timeout declared in the implementation's contract.
 
         Raises:
             SPIError: If shutdown fails or times out.
@@ -388,6 +392,8 @@ class InventoryService:
             await self._reserve_inventory(envelope.payload)
 ```
 
+The publish and subscribe protocol methods type the envelope as `ModelEnvelope` (`omnibase_core.models.common`), which carries `message_id`, `correlation_id`, `causation_id`, `emitted_at` and `entity_id` but no `payload` or `event_type`. The usage snippets in this section build a `ModelEventEnvelope` (`omnibase_core.models.events.model_event_envelope`), a different, payload-carrying model, to show the flow of data; check which envelope type the implementation you publish through accepts.
+
 ### Combined Usage Pattern
 
 Many systems use both patterns together:
@@ -397,7 +403,7 @@ class PaymentService:
     """Uses both handler (for payment gateway) and event bus (for notifications).
 
     Demonstrates combining request-response pattern (ProtocolHandler) for
-    synchronous API calls with fire-and-forget pattern (ProtocolEventBus)
+    synchronous API calls with fire-and-forget pattern (ProtocolEventBusBase)
     for async event publishing.
     """
 
@@ -461,7 +467,7 @@ class PaymentService:
 - **Definition**: ``handlers/protocol_handler.py`` (in the omnibase_spi repository)
 - **Exports**: ``handlers/__init__.py`` (in the omnibase_spi repository)
 
-### ProtocolEventBus
+### ProtocolEventBusBase
 
 - **Base Protocol**: ``event_bus/protocol_event_bus_mixin.py`` (in the omnibase_spi repository)
 - **Event Publisher**: ``event_bus/protocol_event_publisher.py`` (in the omnibase_spi repository)
@@ -491,7 +497,7 @@ Need external communication?
           NO
           |
           v
-    Fire-and-forget? --YES----> Use ProtocolEventBus
+    Fire-and-forget? --YES----> Use ProtocolEventBusBase
           |
           NO
           |
@@ -502,5 +508,5 @@ Need external communication?
 ## Summary
 
 - **ProtocolHandler**: Use for direct, request-response I/O where you need a result
-- **ProtocolEventBus**: Use for decoupled, async messaging where services should not block
+- **ProtocolEventBusBase**: Use for decoupled, async messaging where services should not block
 - **Combined**: Many real-world systems use both - handlers for external APIs, event bus for internal coordination

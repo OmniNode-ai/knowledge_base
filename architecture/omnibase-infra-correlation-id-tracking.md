@@ -43,32 +43,35 @@ correlation_id: str = str(uuid4())
 
 ### Request Envelope Pattern
 
-All ONEX messages use envelope pattern with embedded correlation ID:
+ONEX messages use an envelope pattern with a correlation ID. `ModelEventEnvelope[T]` is a Pydantic model: `correlation_id: UUID | None` links the hops of one request (it is optional, so a consumer must normalise a missing one), `parent_envelope_id` records which envelope caused this one, and `envelope_id` identifies the envelope itself.
 
 ```python
-from omnibase_core.models import ModelEventEnvelope
-from uuid import UUID, uuid4
+from uuid import uuid4
 
-@dataclass
-class ModelEventEnvelope:
-    """Standard event envelope."""
-
-    correlation_id: UUID
-    event_type: str
-    timestamp: datetime
-    payload: dict[str, object]  # Event data (use specific type in production)
-    source_service: str
-    target_service: str | None = None
+from omnibase_core.models.events.model_event_envelope import ModelEventEnvelope
 
 # Create envelope with new correlation ID
 envelope = ModelEventEnvelope(
+    payload=user_data,
     correlation_id=uuid4(),
     event_type="user.created",
-    timestamp=datetime.utcnow(),
-    payload=user_data,
-    source_service="user-service",
+    source_tool="user-service",
 )
+
+# Copy with a different correlation ID
+rekeyed = envelope.with_correlation_id(uuid4())
 ```
+
+`omnibase_infra.utils.correlation` provides `generate_correlation_id`, `get_correlation_id`, `set_correlation_id`, `clear_correlation_id` and the `CorrelationContext` context manager, which scopes a correlation ID in a `ContextVar` and restores the previous one on exit:
+
+```python
+from omnibase_infra.utils.correlation import CorrelationContext
+
+with CorrelationContext() as correlation_id:
+    ...  # correlation_id is set for the duration of the block
+```
+
+`normalize_correlation_id(raw)` in `omnibase_infra.runtime.envelope_validator` is the single source of truth for turning a raw envelope value into a `UUID`: a `UUID` passes through, a valid string is parsed, and anything else gets a fresh `uuid4()`.
 
 ### Propagation Rules
 
@@ -120,7 +123,7 @@ async def create_user(request: Request, user_data: dict[str, str]):
 ### Kafka Message Handling
 
 ```python
-from omnibase_core.models import ModelEventEnvelope
+from omnibase_core.models.events.model_event_envelope import ModelEventEnvelope
 from omnibase_infra.errors import InfraConnectionError, ModelInfraErrorContext
 from omnibase_infra.enums import EnumInfraTransportType
 from uuid import UUID
@@ -281,7 +284,7 @@ grep "correlation_id=550e8400-e29b-41d4-a716-446655440000" app.log
 
 ## Error Context Integration
 
-Correlation IDs are automatically included in all infrastructure errors:
+Correlation IDs are automatically included in all infrastructure errors: an error built from a `ModelInfraErrorContext` that carries none generates one, and `ModelInfraErrorContext.with_correlation(...)` guarantees one:
 
 ```python
 from omnibase_infra.errors import InfraConnectionError, ModelInfraErrorContext
@@ -302,6 +305,8 @@ def raise_connection_error(correlation_id: UUID) -> None:
 ## Service Mesh Integration
 
 ### Envoy/Istio Headers
+
+The infrastructure's own HTTP entry points read only the `X-Correlation-ID` header. Falling back to `X-Request-ID` or `X-B3-TraceId` is an optional gateway pattern, not something omnibase_infra does:
 
 ```python
 from fastapi import Request
@@ -414,6 +419,4 @@ async def traced_operation(
 
 ## Related Patterns
 
-- Error Handling Patterns (internal knowledge base) - Error context with correlation IDs
-- Error Recovery Patterns (internal knowledge base) - Retry logic with correlation tracking
 - Container Dependency Injection (`../architecture/omnibase-infra-container-dependency-injection.md`) - Service resolution patterns

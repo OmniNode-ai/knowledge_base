@@ -51,7 +51,7 @@ imports.
 
 ## Repo Contents
 
-- `src/omnibase_spi/protocols/`: 232 `protocol_*.py` files across 39 protocol
+- `src/omnibase_spi/protocols/`: 249 `protocol_*.py` files across 40 protocol
   domains such as event bus, handlers, runtime, registry, storage, MCP, workflow
   orchestration, validation, and dashboard surfaces.
 - `src/omnibase_spi/contracts/`: selected frozen wire contracts used across repo
@@ -68,8 +68,8 @@ imports.
 - `scripts/validation/`: repo-local validation scripts for naming, namespace
   isolation, protocol shape, empty directories, and SPI typing patterns.
 
-> Verified against code on this refresh: top-level package layout and the
-> 232-file / 39-domain protocol count under `src/omnibase_spi/protocols/`.
+> Verified against code at omnibase_spi 0.23.16: top-level package layout and the
+> 249-file / 40-domain protocol count under `src/omnibase_spi/protocols/`.
 
 ## Protocol Shape
 
