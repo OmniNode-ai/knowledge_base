@@ -388,8 +388,10 @@ All knowledge base artifacts sorted by date.
 - **[Completion Requires Durable Evidence](../pivots/PIVOT-0003-completion-requires-durable-evidence.md)** (pivot) — 2026-05-23
 - **[Reducers Own State Progression](../pivots/PIVOT-0004-reducers-own-state-progression.md)** (pivot) — 2026-05-23
 - **[Event Streams Are Not Authoritative State](../pivots/PIVOT-0005-event-streams-are-not-authoritative-state.md)** (pivot) — 2026-05-23
+- **[Delegation thin-shim architecture: the delegate skill as a shim over one market node](../plans/2026-05-12-delegation-thin-shim-architecture.md)** (plan) — 2026-05-12
 - **[Canary-to-routing feedback loop](../plans/2026-05-11-canary-routing-feedback-loop.md)** (plan) — 2026-05-11
 - **[Fix onex run-node to publish to contract-declared topics](../plans/2026-05-02-run-node-contract-topic-resolution.md)** (plan) — 2026-05-02
+- **[A/B model cost comparison: one task through several models, compared side by side](../plans/2026-05-01-ab-model-cost-comparison.md)** (plan) — 2026-05-01
 ## 2026-04
 
 - **[ADR-0041: BaselinesROICard Stays Bespoke, Outside the Generic Widget Primitives](../adrs/ADR-0041-omnidash-baselines-roi-card-stays-bespoke.md)** (adr) — 2026-04-29
@@ -406,6 +408,7 @@ All knowledge base artifacts sorted by date.
 - **[ADR-0051: Sibling Plugin Strategy (omnigemini, omnimemory, omniintelligence)](../adrs/ADR-0051-sibling-plugin-strategy.md)** (adr) — 2026-04-23
 - **[Validation stack architecture — implementation plan](../plans/2026-04-11-validation-stack-architecture-plan.md)** (plan) — 2026-04-11
 - **[Platform readiness gap closure plan](../plans/2026-04-07-platform-readiness-gap-closure.md)** (plan) — 2026-04-07
+- **[Local workflow runner: finishing RuntimeLocal so a workflow runs with no infrastructure](../plans/2026-04-04-local-workflow-runner.md)** (plan) — 2026-04-04
 - **[Plugin cache freshness — preventing stale plugin deployments](../plans/2026-04-02-plugin-cache-freshness.md)** (plan) — 2026-04-02
 - **[Package install CLI and channel-adapter scaffold generator](../plans/2026-04-01-package-install-cli-and-scaffold-generator.md)** (plan) — 2026-04-01
 - **[Test-driven ticket-pipeline iteration loop](../plans/2026-04-01-test-driven-pipeline-iteration-loop.md)** (plan) — 2026-04-01
