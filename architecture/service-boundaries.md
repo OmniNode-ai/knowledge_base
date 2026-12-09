@@ -66,18 +66,14 @@ async with ManifestInjector() as injector:
 
 ### Storage and the event bus
 
-omniclaude reaches the event bus through `KAFKA_BOOTSTRAP_SERVERS`, with the consumer group
-`KAFKA_GROUP_ID` (default `omniclaude-hooks`). It reaches PostgreSQL through
+omniclaude reaches the event bus through `KAFKA_BOOTSTRAP_SERVERS`. It reaches PostgreSQL through
 `OMNICLAUDE_DB_URL`, which takes precedence over the `POSTGRES_*` variables; tables such as
-`agent_routing_decisions` are created by `omnibase_infra` migrations. It reaches the Qdrant
-vector database through the `QDRANT_HOST`, `QDRANT_PORT` and `QDRANT_URL` variables.
+`agent_routing_decisions` are created by `omnibase_infra` migrations.
 
 ## Where it lives
 
 In the `omniclaude` repository: the settings that read these variables are in
-`src/omniclaude/config/settings.py`, and the topic names are in
-`src/omniclaude/hooks/topics.py`. The repository's `.env.example` and
-`plugins/onex/.env.example` list the variables.
+`src/omniclaude/config/settings.py`. The repository's `.env.example` lists the variables.
 
 ## Current limits
 
