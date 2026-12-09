@@ -26,13 +26,18 @@ freshness state that produced them.
 Run **manually after `pull-all.sh`** to capture the post-sync freshness state,
 and again after a Repowise reindex to confirm the index is current.
 
-> **Follow-up:** No automated closeout flow yet wires this script. Invoke it
-> manually until a closeout flow adopts it as an automatic post-reindex step.
+To run pull, reindex and receipt as one step, use
+`scripts/repowise_sync_after_pull.sh [--skip-pull] [--dry-run] [repo ...]`. It runs
+`pull-all.sh`, then `repowise update --workspace --index-only`, `repowise status` and
+`repowise doctor`, then calls this script. It writes
+`$OMNI_HOME/.onex_state/repowise-sync/<run-id>/` with `freshness-receipt.json`,
+`receipt.json` and logs, and updates a `latest` symlink. Run the freshness script on
+its own for an ad hoc receipt.
 
 ## Prerequisites
 
 - `git` on PATH
-- `$OMNI_HOME` set (or pass `--omni-home`)
+- `$OMNI_HOME` set (or pass `--omni-home`; the script's own default is `$OMNI_HOME`, then the current directory, while `pull-all.sh` requires `OMNI_HOME`)
 - `.repowise-workspace.yaml` present at the omni_home root
 
 The script is **stdlib-only** — no venv or `uv` required.
@@ -127,7 +132,7 @@ A `latest-freshness.json` symlink is updated in the same directory on each run.
 | `indexed_at` | string \| null | ISO8601 timestamp of last Repowise index |
 | `index_age_days` | float \| null | Days since last index |
 | `index_head_sha` | string \| null | `HEAD` SHA at last index |
-| `stale` | bool | `true` when `head_sha != index_head_sha` |
+| `stale` | bool | `true` when both `head_sha` and `index_head_sha` are non-null and differ |
 | `no_index` | bool | `true` when `indexed_at` is missing |
 | `docs_mode` | string | `"generated"`, `"skipped"`, or `"none"` |
 | `failure` | string \| null | Human-readable failure summary, or `null` |
@@ -142,10 +147,10 @@ A `latest-freshness.json` symlink is updated in the same directory on each run.
 ## Typical workflow
 
 ```bash
-# 1. Sync all repos to latest main
+# 1. Pull all registered repos (dev and main)
 bash "$OMNI_HOME/omnibase_infra/scripts/pull-all.sh"
 
-# 2. Trigger Repowise reindex (via Repowise UI or CLI)
+# 2. Trigger Repowise reindex (the wrapper script uses `repowise update --workspace --index-only`)
 
 # 3. Emit freshness receipt
 python3 "$OMNI_HOME/omnibase_infra/scripts/emit_repowise_freshness_receipt.py"

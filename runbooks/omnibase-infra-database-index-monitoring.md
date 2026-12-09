@@ -15,10 +15,10 @@ Operational guide for monitoring GIN index performance on the `registration_proj
 
 ## Overview
 
-The `registration_projections` table uses 4 indexes (3 GIN, 1 B-tree) to enable fast capability-based discovery queries. GIN (Generalized Inverted Index) indexes provide efficient array containment queries but add overhead to write operations.
+Migration 003 adds 4 capability-discovery indexes (3 GIN, 1 B-tree) to the `registration_projections` table to enable fast capability-based discovery queries; the table also carries the indexes from migrations 001, 002, 049 and 117, three more of them GIN (`capabilities`, `subscribe_topics`, `publish_topics`). The sections below cover only the 003 indexes. GIN (Generalized Inverted Index) indexes provide efficient array containment queries but add overhead to write operations.
 
 **Source Migration**: `docker/migrations/forward/003_capability_fields.sql`
-**Related Ticket**:  (Registry Projection Extensions for Capabilities)
+**Related ADR**: [Denormalize capability fields in registration projections](../reference/omnibase-infra-adr-denormalize-capability-fields-in-registration-projections.md)
 
 ### Index Inventory
 
@@ -93,7 +93,8 @@ JOIN pg_index idx ON t.oid = idx.indrelid
 JOIN pg_class i ON i.oid = idx.indexrelid
 JOIN pg_am am ON i.relam = am.oid
 WHERE t.relname = 'registration_projections'
-  AND i.relname LIKE 'idx_registration_%'
+  AND i.relname IN ('idx_registration_capability_tags', 'idx_registration_intent_types',
+                    'idx_registration_protocols', 'idx_registration_contract_type_state')
 ORDER BY i.relname;
 
 -- Expected output (all indexes valid):
@@ -207,25 +208,15 @@ ORDER BY idx_scan DESC;
 
 ```sql
 -- GIN index pending entries (fastupdate mode)
--- High pending counts indicate index update lag
-SELECT
-    indexrelid::regclass AS index_name,
-    gin_pending_list_limit,
-    n_pending_pages,
-    pending_pages AS pending_entries
-FROM pg_stat_gin_index
-WHERE indexrelid::regclass::text LIKE '%registration%';
+-- High pending counts indicate index update lag.
+-- pgstatginindex() comes from the pgstattuple extension.
+CREATE EXTENSION IF NOT EXISTS pgstattuple;
+SELECT 'idx_registration_capability_tags' AS index_name, *
+FROM pgstatginindex('idx_registration_capability_tags');
+-- Columns: version, pending_pages, pending_tuples
 
--- Note: This view may not exist in all PostgreSQL versions.
--- For PostgreSQL < 14, use:
-SELECT
-    i.relname AS index_name,
-    pg_size_pretty(pg_relation_size(i.oid)) AS size
-FROM pg_class i
-JOIN pg_index idx ON i.oid = idx.indexrelid
-JOIN pg_am am ON i.relam = am.oid
-WHERE am.amname = 'gin'
-  AND i.relname LIKE 'idx_registration_%';
+-- The pending-list size limit is a setting:
+SHOW gin_pending_list_limit;
 ```
 
 ## Alerting Recommendations
@@ -268,18 +259,18 @@ groups:
           description: "Immediate investigation required - consider index rebuild"
 
       # Index bloat alerts
-      - alert: RegistrationIndexBloatHigh
+      - alert: RegistrationIndexCacheHitLow
         expr: |
-          (pg_stat_user_indexes_idx_blks_hit{relname="registration_projections"} /
-           NULLIF(pg_stat_user_indexes_idx_blks_read{relname="registration_projections"} +
-                  pg_stat_user_indexes_idx_blks_hit{relname="registration_projections"}, 0)
+          (pg_statio_user_indexes_idx_blks_hit{relname="registration_projections"} /
+           NULLIF(pg_statio_user_indexes_idx_blks_read{relname="registration_projections"} +
+                  pg_statio_user_indexes_idx_blks_hit{relname="registration_projections"}, 0)
           ) < 0.5
         for: 15m
         labels:
           severity: warning
         annotations:
-          summary: "Index bloat >50% of table size"
-          description: "Consider REINDEX CONCURRENTLY"
+          summary: "Index cache hit ratio below 50%"
+          description: "Check index sizes against the table (see the index-to-table size check) and consider REINDEX CONCURRENTLY if the index is bloated"
 
       # Dead tuple alerts
       - alert: RegistrationDeadTuplesHigh
@@ -479,6 +470,5 @@ ALTER TABLE registration_projections SET (
 
 ## Related Documentation
 
-- Database Migrations - Migration versioning and execution
-- Event Bus Operations (`../runbooks/omnibase-infra-event-bus-operations.md`) - Related Kafka event handling
-- Thread Pool Tuning (internal knowledge base) - Connection pool optimization
+- [Migration versioning convention](../reference/omnibase-infra-migration-versioning-convention.md) - Migration versioning and execution
+- [Event Bus Operations](omnibase-infra-event-bus-operations.md) - Related Kafka event handling

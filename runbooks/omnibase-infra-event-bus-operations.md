@@ -21,7 +21,7 @@ The EventBusKafka provides production-grade message streaming using Apache Kafka
 - **Circuit breaker** for connection failure protection
 - **Retry with exponential backoff** on publish failures
 - **Dead letter queue (DLQ)** for failed message processing
-- **Resilience** against transient broker failures (per platform-wide rule #8: Kafka is required infrastructure)
+- **Resilience** against transient broker failures (Kafka is required infrastructure: see [Kafka required infrastructure](../reference/omnibase-infra-adr-kafka-required-infrastructure.md))
 
 **Source Location**: `src/omnibase_infra/event_bus/event_bus_kafka.py`
 
@@ -29,12 +29,12 @@ The EventBusKafka provides production-grade message streaming using Apache Kafka
 
 ### Kafka Cluster Requirements
 
-- [ ] Kafka cluster version 2.6+ deployed and healthy
+- [ ] Kafka-API-compatible broker (Redpanda or Apache Kafka) deployed and healthy
 - [ ] Bootstrap servers accessible from application network
 - [ ] Required topics created with appropriate partitioning
 - [ ] Topic ACLs configured for producer/consumer access
 - [ ] Replication factor set for fault tolerance (minimum 3 for production)
-- [ ] Dead letter queue topic created (if DLQ enabled)
+- [ ] Dead letter queue topic created (if `KAFKA_DEAD_LETTER_TOPIC` is set)
 
 ### Network Requirements
 
@@ -54,9 +54,9 @@ The EventBusKafka provides production-grade message streaming using Apache Kafka
 
 | Service | Port | Protocol | Description |
 |---------|------|----------|-------------|
-| Kafka Broker (plaintext) | 9092 | TCP | Unencrypted Kafka traffic |
-| Kafka Broker (SSL) | 9093 | TCP | TLS-encrypted Kafka traffic |
-| Event Bus Service | 8083 | HTTP | Event bus API endpoint |
+| Kafka Broker (in-container) | 9092 | TCP | Kafka traffic inside the container network; the host-published port for local Redpanda is 19092 |
+| Kafka Broker (TLS) | your cluster's TLS listener | TCP | Use your cluster's real listener port if you enable `KAFKA_SECURITY_PROTOCOL=SSL` |
+| Runtime health | 8085 | HTTP | `/health` |
 
 ## Environment Configuration
 
@@ -66,9 +66,8 @@ All configuration is managed through environment variables with sensible default
 
 | Variable | Default | Range | Description |
 |----------|---------|-------|-------------|
-| `KAFKA_BOOTSTRAP_SERVERS` | `localhost:9092` | - | Comma-separated broker addresses. **Must be overridden** — per rule #7 localhost defaults are for local development only; per rule #8 Kafka is required infrastructure. |
+| `KAFKA_BOOTSTRAP_SERVERS` | none (required) | - | Comma-separated broker addresses. There is no built-in default when you construct the config directly; only `EventBusKafka.default()` falls back to the local-development address `localhost:19092`. Set it explicitly in every deployed environment. |
 | `KAFKA_ENVIRONMENT` | `local` | - | Environment identifier (e.g., `dev`, `staging`, `prod`) |
-| `KAFKA_GROUP` | `default` | - | Consumer group identifier |
 
 ### Timeout and Retry Settings
 
@@ -76,22 +75,22 @@ All configuration is managed through environment variables with sensible default
 |----------|---------|-------|-------------|
 | `KAFKA_TIMEOUT_SECONDS` | `30` | 1-300 | Operation timeout in seconds |
 | `KAFKA_MAX_RETRY_ATTEMPTS` | `3` | 0-10 | Maximum publish retry attempts |
-| `KAFKA_RETRY_BACKOFF_BASE` | `1.0` | 0.1-60.0 | Base delay for exponential backoff |
+| `KAFKA_RETRY_BACKOFF_BASE` | `1.0` | 0.001-60.0 | Base delay for exponential backoff |
 
 ### Circuit Breaker Settings
 
 | Variable | Default | Range | Description |
 |----------|---------|-------|-------------|
 | `KAFKA_CIRCUIT_BREAKER_THRESHOLD` | `5` | 1-100 | Failures before circuit opens |
-| `KAFKA_CIRCUIT_BREAKER_RESET_TIMEOUT` | `30.0` | 1.0-3600.0 | Seconds before auto-reset attempt |
+| `KAFKA_CIRCUIT_BREAKER_RESET_TIMEOUT` | `30.0` | 0.01-3600.0 | Seconds before auto-reset attempt |
 
 ### Consumer Settings
 
 | Variable | Default | Options | Description |
 |----------|---------|---------|-------------|
-| `KAFKA_CONSUMER_SLEEP_INTERVAL` | `0.1` | 0.01-10.0 | Poll interval in seconds |
+| `KAFKA_CONSUMER_SLEEP_INTERVAL` | `0.1` | 0.01-10.0 | Idle wait interval of the consume-wait loop in seconds; not a fetch interval |
 | `KAFKA_AUTO_OFFSET_RESET` | `latest` | `earliest`, `latest` | Offset reset policy |
-| `KAFKA_ENABLE_AUTO_COMMIT` | `true` | `true`, `false` | Auto-commit offsets |
+| `KAFKA_ENABLE_AUTO_COMMIT` | `true` | `true`, `false` | Accepted, but the event bus always commits offsets manually and does not read this value for the consumers it builds |
 
 ### Producer Settings
 
@@ -104,7 +103,7 @@ All configuration is managed through environment variables with sensible default
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `KAFKA_DEAD_LETTER_TOPIC` | None | Topic for failed messages (DLQ disabled if not set) |
+| `KAFKA_DEAD_LETTER_TOPIC` | None | Force a single topic for failed messages. If unset, failed messages go to the category DLQ topic `onex.dlq.<producer>.<category>.v1` |
 
 ### Example Configuration
 
@@ -112,7 +111,6 @@ All configuration is managed through environment variables with sensible default
 # Production configuration
 export KAFKA_BOOTSTRAP_SERVERS="kafka1:9092,kafka2:9092,kafka3:9092"
 export KAFKA_ENVIRONMENT="prod"
-export KAFKA_GROUP="my-service"
 export KAFKA_TIMEOUT_SECONDS=60
 export KAFKA_MAX_RETRY_ATTEMPTS=5
 export KAFKA_CIRCUIT_BREAKER_THRESHOLD=10
@@ -130,7 +128,6 @@ Configuration can also be loaded from YAML files:
 # kafka_config.yaml
 bootstrap_servers: "kafka1:9092,kafka2:9092,kafka3:9092"
 environment: "prod"
-group: "my-service"
 timeout_seconds: 60
 max_retry_attempts: 5
 retry_backoff_base: 2.0
@@ -162,12 +159,13 @@ health = await bus.health_check()
 #     "healthy": True,
 #     "started": True,
 #     "environment": "prod",
-#     "group": "my-service",
 #     "bootstrap_servers": "kafka1:9092,kafka2:9092,kafka3:9092",
 #     "circuit_state": "closed",
 #     "subscriber_count": 15,
 #     "topic_count": 5,
-#     "consumer_count": 5
+#     "consumer_count": 5,
+#     "degraded": False,
+#     "dispatch_deadline": {...}
 # }
 ```
 
@@ -177,14 +175,15 @@ health = await bus.health_check()
 |-------|---------------|-------------|
 | `healthy` | `true` | Overall health status |
 | `started` | `true` | Event bus has started |
-| `circuit_state` | `closed` | Circuit breaker state |
+| `circuit_state` | `closed` | Circuit breaker state; reported as only `open` or `closed` (a half-open breaker reads `closed`) |
 | `subscriber_count` | > 0 | Active subscriptions |
-| `consumer_count` | = topic_count | Active consumers per topic |
+| `consumer_count` | > 0 | Active consumers, keyed per (topic, group) |
 
 ### HTTP Health Endpoint Example
 
 ```python
 from fastapi import FastAPI
+from fastapi.responses import JSONResponse
 from omnibase_infra.event_bus.event_bus_kafka import EventBusKafka
 
 app = FastAPI()
@@ -229,11 +228,11 @@ CLOSED ──(failures >= threshold)──> OPEN
 ```python
 from prometheus_client import Gauge, Counter
 
-# Circuit breaker state gauge (0=closed, 1=half_open, 2=open)
+# Circuit breaker state gauge (0=closed, 2=open; health_check() reports only open or closed)
 circuit_breaker_state = Gauge(
     "kafka_event_bus_circuit_state",
     "Circuit breaker state",
-    ["environment", "group"]
+    ["environment"]
 )
 
 # Request counters
@@ -248,8 +247,7 @@ async def collect_circuit_metrics(bus: EventBusKafka):
     health = await bus.health_check()
     state_value = {"closed": 0, "half_open": 1, "open": 2}
     circuit_breaker_state.labels(
-        environment=health["environment"],
-        group=health["group"]
+        environment=health["environment"]
     ).set(state_value.get(health["circuit_state"], 2))
 ```
 
@@ -406,7 +404,7 @@ kafka-consumer-groups.sh --bootstrap-server kafka:9092 --describe --all-groups
 
 # Check for slow consumers
 kafka-consumer-groups.sh --bootstrap-server kafka:9092 \
-    --group my-service.default \
+    --group <consumer-group> \
     --describe
 ```
 
@@ -418,14 +416,14 @@ kafka-consumer-groups.sh --bootstrap-server kafka:9092 \
 
 ### Circuit Breaker Open
 
-**Symptom**: `InfraUnavailableError: Circuit breaker is OPEN`
+**Symptom**: `InfraUnavailableError: Circuit breaker is open - <service> temporarily unavailable`
 
 **Diagnosis**:
 ```python
 health = await bus.health_check()
 if health["circuit_state"] == "open":
     print(f"Circuit opened due to consecutive failures")
-    print(f"Will reset in {KAFKA_CIRCUIT_BREAKER_RESET_TIMEOUT} seconds")
+    print(f"Will reset in {bus.config.circuit_breaker_reset_timeout} seconds")
 ```
 
 **Resolution**:
@@ -442,7 +440,6 @@ if health["circuit_state"] == "open":
 **Diagnosis**:
 ```bash
 # Check for these log patterns
-grep "Retrying Kafka operation" /var/log/application.log | wc -l
 grep "Publish error" /var/log/application.log | tail -20
 ```
 
@@ -462,9 +459,11 @@ grep "Publish error" /var/log/application.log | tail -20
 
 **Diagnosis**:
 ```bash
-# Check consumer group lag
+# Check consumer group lag. Group names are derived per subscription, in the form
+# {env}.{service}.{node_name}.{purpose}.{version}.__t.<topic>, so run --list and
+# filter by <env>.<service>. to find the exact group names first.
 kafka-consumer-groups.sh --bootstrap-server kafka:9092 \
-    --group prod.my-service \
+    --group <consumer-group> \
     --describe
 
 # Output shows LAG column - high numbers indicate backlog
@@ -474,7 +473,7 @@ kafka-consumer-groups.sh --bootstrap-server kafka:9092 \
 1. Scale consumer instances horizontally
 2. Increase topic partition count for parallelism
 3. Optimize message handler performance
-4. Reduce `KAFKA_CONSUMER_SLEEP_INTERVAL` for faster polling
+4. Check the consumer fetch settings in the contract configuration (`consumer_poll_timeout_ms`)
 
 ### Memory Issues
 
@@ -533,12 +532,12 @@ kafka-consumer-groups.sh --bootstrap-server kafka:9092 --list
 
 # Describe consumer group with lag
 kafka-consumer-groups.sh --bootstrap-server kafka:9092 \
-    --group prod.my-service \
+    --group <consumer-group> \
     --describe
 
 # Reset consumer offsets to earliest (requires group to be inactive)
 kafka-consumer-groups.sh --bootstrap-server kafka:9092 \
-    --group prod.my-service \
+    --group <consumer-group> \
     --topic events.user.created \
     --reset-offsets \
     --to-earliest \
@@ -546,7 +545,7 @@ kafka-consumer-groups.sh --bootstrap-server kafka:9092 \
 
 # Reset to specific offset
 kafka-consumer-groups.sh --bootstrap-server kafka:9092 \
-    --group prod.my-service \
+    --group <consumer-group> \
     --topic events.user.created \
     --reset-offsets \
     --to-offset 1000 \
@@ -554,7 +553,7 @@ kafka-consumer-groups.sh --bootstrap-server kafka:9092 \
 
 # Reset to specific timestamp
 kafka-consumer-groups.sh --bootstrap-server kafka:9092 \
-    --group prod.my-service \
+    --group <consumer-group> \
     --topic events.user.created \
     --reset-offsets \
     --to-datetime 2025-01-15T00:00:00.000 \
@@ -563,7 +562,7 @@ kafka-consumer-groups.sh --bootstrap-server kafka:9092 \
 # Delete consumer group (must be inactive)
 kafka-consumer-groups.sh --bootstrap-server kafka:9092 \
     --delete \
-    --group prod.my-service
+    --group <consumer-group>
 ```
 
 ### Message Inspection
@@ -642,7 +641,7 @@ Example:
 ```bash
 # Check current consumer distribution
 kafka-consumer-groups.sh --bootstrap-server kafka:9092 \
-    --group prod.my-service \
+    --group <consumer-group> \
     --describe --members
 
 # Partitions are rebalanced when consumers join/leave
@@ -669,7 +668,7 @@ kafka-topics.sh --bootstrap-server kafka:9092 \
 
 # Export consumer group offsets
 kafka-consumer-groups.sh --bootstrap-server kafka:9092 \
-    --group prod.my-service \
+    --group <consumer-group> \
     --describe > consumer_offsets.txt
 ```
 
@@ -682,7 +681,7 @@ kubectl scale deployment my-service --replicas=0
 
 # Reset offsets to recover from corruption
 kafka-consumer-groups.sh --bootstrap-server kafka:9092 \
-    --group prod.my-service \
+    --group <consumer-group> \
     --topic events.user.created \
     --reset-offsets \
     --to-earliest \
@@ -790,8 +789,9 @@ Exponential backoff formula: `delay = base * (2^attempt) * jitter`
 
 ## Related Documentation
 
-- Thread Pool Tuning Runbook (internal knowledge base)
-- Circuit Breaker Implementation
-- Error Recovery Patterns
-- EventBusKafka Source (`../../src/omnibase_infra/event_bus/event_bus_kafka.py`)
-- Configuration Model (`../../src/omnibase_infra/event_bus/models/config/model_kafka_event_bus_config.py`)
+- [Circuit Breaker Implementation](../guides/omnibase-infra-circuit-breaker-implementation.md)
+- [Error handling best practices](../guides/onex-error-handling-best-practices.md)
+- [DLQ replay](omnibase-infra-dlq-replay.md)
+- [Kafka reconnect tuning and broker recovery](kafka-reconnect-and-broker-recovery.md)
+- EventBusKafka Source (omnibase_infra: `src/omnibase_infra/event_bus/event_bus_kafka.py`)
+- Configuration Model (omnibase_infra: `src/omnibase_infra/event_bus/models/config/model_kafka_event_bus_config.py`)

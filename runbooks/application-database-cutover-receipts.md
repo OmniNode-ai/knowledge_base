@@ -30,16 +30,17 @@ perform an explicit transformation such as legacy slug to canonical UUID. The
 collector binds each query set by SHA-256 and reads the source/target pair in one
 read-only, repeatable-read PostgreSQL snapshot.
 
-The receipt evaluates every dimension in canonical order:
+The receipt evaluates every one of its fourteen dimensions in canonical order, grouped here into nine items:
 
-1. transformed key set and row count;
-2. transformation-aware row hashes;
-3. foreign keys and sequence state/ownership;
-4. owners and explicit grants;
-5. policies and dependent views/functions;
-6. projection versions/event offsets or control-plane snapshot/final-delta evidence;
-7. transformation collision scans; and
-8. dependency signatures.
+1. the source and target evidence-query contracts match their SHA-256 pins;
+2. transformed key set and row count;
+3. transformation-aware row hashes;
+4. foreign keys and sequence state/ownership;
+5. owners and explicit grants;
+6. policies and dependent views/functions;
+7. projection versions/event offsets or control-plane snapshot/final-delta evidence;
+8. transformation collision scans; and
+9. dependency signatures.
 
 Every dimension is present even when it is expected to be empty. Any mismatch makes
 the receipt `FAIL`, durably blocks only that family, and prevents further journal
@@ -94,10 +95,10 @@ uv run pytest \
 Rebuilt Docker proof (where Docker is available):
 
 ```bash
-docker compose --project-name omn15420-cutover-proof \
+docker compose --project-name cutover-proof \
   -f docker/legacy-rds-fixture/compose.yml \
   up --build --abort-on-container-exit --exit-code-from proof
-docker compose --project-name omn15420-cutover-proof \
+docker compose --project-name cutover-proof \
   -f docker/legacy-rds-fixture/compose.yml \
   down --volumes --remove-orphans
 ```

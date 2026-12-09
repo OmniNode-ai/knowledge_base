@@ -11,24 +11,24 @@ refs: []
 
 ## Applicability
 
-This runbook applies only to the **Kafka-backed production event bus** (`EventBusKafka` / `aiokafka`). It does not apply to the **in-memory development event bus** (`InMemoryEventBus`), which has no broker, no sockets, and no reconnect behavior — see [Event Bus Integration Guide](../architecture/event-bus-integration.md) for the two implementations. A self-hoster running only the in-memory bus can skip this document; it becomes relevant the moment a real Kafka or Kafka-compatible (e.g. Redpanda) broker is introduced.
+This runbook applies only to the **Kafka-backed production event bus** (`EventBusKafka` / `aiokafka`). It does not apply to the **in-memory development event bus** (`EventBusInmemory`), which has no broker, no sockets, and no reconnect behavior — see [Event Bus Integration Guide](../architecture/event-bus-integration.md) for the two implementations. A self-hoster running only the in-memory bus can skip this document; it becomes relevant the moment a real Kafka or Kafka-compatible (e.g. Redpanda) broker is introduced.
 
 ## Problem
 
 Kafka client libraries (including `aiokafka`) ship reconnect defaults tuned for fast recovery in stable environments, not for surviving broker unavailability. Left at their defaults, those settings turn a brief broker outage into a much larger one: reconnect attempts fire in a tight loop, each attempt opens a new TCP socket, and old sockets are not cleaned up before the next attempt fires. Under concurrent producers and consumers, this can exhaust the broker's connection budget within seconds, converting a transient blip into a hard outage for every client — including ones that were never part of the original problem.
 
-## Reconnect backoff configuration (required)
+## Reconnect backoff configuration
 
-Configure explicit, bounded backoff on every long-lived producer and consumer:
+The platform's Kafka event bus configuration already sets a bounded reconnect backoff, so a client built from it does not run at the library's fast defaults:
 
-| Setting | Unsafe default | Required value | Why |
-|---|---|---|---|
-| `reconnect_backoff_ms` | as low as `50` | `1000` (1s initial) | A sub-100ms floor means a client can attempt many reconnects per second per broker unavailability window. |
-| `reconnect_backoff_max_ms` | unset / low | `30000` (30s max) | Caps the retry rate at roughly 1 attempt/30s once backoff has grown, instead of retrying indefinitely at a near-constant high rate. |
+| Setting (environment variable) | Platform default | What happens to it |
+|---|---|---|
+| `reconnect_backoff_ms` (`KAFKA_RECONNECT_BACKOFF_MS`) | `2000` (2s initial) | Passed to aiokafka as `retry_backoff_ms`, whose library default is `100` ms. |
+| `reconnect_backoff_max_ms` (`KAFKA_RECONNECT_BACKOFF_MAX_MS`) | `30000` (30s max) | Accepted and validated (it must be at least the initial value), but not applied: aiokafka versions up to at least 0.14 have no parameter for it, so it does not cap the retry rate. |
 
-The gap between a low default and this configuration is not cosmetic: a 50ms floor against a 30-second unavailability window can produce on the order of hundreds of connection attempts per client, each opening a socket. With multiple concurrent processes (a publisher, several consumers), the aggregate socket-open rate is the product of both — a small unavailability window can generate a socket-creation spike large enough to hit the broker's connection limit on its own, independent of any legitimate traffic.
+The gap between a fast library default and a bounded one is not cosmetic: a 50ms floor against a 30-second unavailability window can produce on the order of hundreds of connection attempts per client (an estimate), each opening a socket. With multiple concurrent processes (a publisher, several consumers), the aggregate socket-open rate is the product of both — a small unavailability window can generate a socket-creation spike large enough to hit the broker's connection limit on its own, independent of any legitimate traffic.
 
-Treat this configuration as mandatory for any client that stays connected for more than a single request/response cycle. Do not rely on the library default; set both values explicitly wherever a producer or consumer is constructed.
+Because the maximum is not honored by the client, bound retry load in your own client code or at the broker, and do not rely on `reconnect_backoff_max_ms` alone to cap the rate. For any client that stays connected for more than a single request/response cycle, set the initial backoff explicitly wherever a producer or consumer is constructed rather than relying on the library default.
 
 ## Broker connection-counter corruption: a restart is not a fix
 
