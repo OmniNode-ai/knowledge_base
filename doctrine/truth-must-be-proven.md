@@ -32,7 +32,7 @@ Work is not done because a command exited 0 on the author's machine, a log line 
 
 ## Where it is enforced
 
-- `omnibase_core` `.github/workflows/receipt-gate.yml` is a reusable workflow whose `dod-verify` job carries the verdict; a pull request that cites a ticket with no contract file fails it.
+- `omnibase_core` `.github/workflows/receipt-gate.yml` is a reusable workflow whose `dod-verify` job carries the verdict.
 - `omnibase_core` `.github/workflows/receipt-honesty.yml` runs the `node_receipt_honesty_check_compute` node over receipt files, looking for no-op echo probes marked PASS, deferral language in PASS receipts, self-attestation and fake human verifiers.
 
 ## Current limits

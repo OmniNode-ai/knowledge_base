@@ -43,12 +43,11 @@ The hard parts of the platform, consuming the event stream, wiring handlers, bui
 ## Where it is enforced
 
 - The canonical-file-shape check, the `omnibase_core` node `src/omnibase_core/nodes/node_canonical_file_shape_check_compute/`, runs in `omnibase_infra` as a pre-commit hook and as the `canonical-file-shape` job of `.github/workflows/ci.yml`, and refuses a new script dropped into `scripts/`.
-- `omnibase_infra` `src/omnibase_infra/validators/handler_routing_schema.py` fails a node contract whose `handler_routing.handlers[]` entry cannot be parsed into a dispatcher.
 - `omnibase_infra` `scripts/ci/c28_consumer_flow_probe.py` reads consumer-flow counters from a running runtime; its exit code is the verdict, with "could not look" (exit 2) kept apart from "failed" (exit 1).
 
 ## Current limits
 
-- In `omnibase_core`, the node purity validator honours a per-line suppression, `# node-purity-ok: <reason>` (see [Node Purity Guarantees](../architecture/onex-node-purity-guarantees.md)).
+- In `omnibase_core`, the node purity validator honours a per-line suppression, `# node-purity-ok: <reason>`.
 
 ## Related
 

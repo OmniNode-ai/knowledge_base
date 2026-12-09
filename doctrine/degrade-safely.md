@@ -32,7 +32,7 @@ A developer does not wrap a write in an exception handler that carries on regard
 ## Where it is enforced
 
 - `omnibase_core` `src/omnibase_core/models/projection/model_projection_contract.py`: `ModelProjectionContract` has a required `degraded_semantics` field with no default, so a projection contract without it fails validation when it is constructed.
-- `omnibase_infra` `src/omnibase_infra/event_bus/event_bus_kafka.py`: when a projection consumes a well-formed event but its write path fails, the consumer rewinds the partition to that event's offset instead of committing past it, and the feed stalls with visible lag until the write path is repaired.
+- `omnibase_infra` `src/omnibase_infra/event_bus/event_bus_kafka.py`: when a projection consumes a well-formed event but its write path fails, the consumer rewinds the partition to that event's offset instead of committing past it.
 - `omnibase_infra` `src/omnibase_infra/enums/enum_dlq_failure_class.py`: `EnumDlqFailureClass` says why a message left the normal path.
 
 ## Current limits
