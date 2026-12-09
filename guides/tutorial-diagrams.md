@@ -162,7 +162,7 @@ Tutorial file: [`docs/tutorials/projections-dashboard.exhibit.html`](../docs/tut
 ```mermaid
 flowchart LR
   subgraph z0["Browser / Omnidash UI"]
-    n0["the SEA Control page<br/>Generate panel posts the task, the node generations panel..."]
+    n0["the Agent Workbench page<br/>Generate panel posts the task, the node generations panel..."]
     n1["useNodeGenerations / readProjection<br/>React Query hook + projection reader, GET..."]
   end
   subgraph z1["Event Bus"]
