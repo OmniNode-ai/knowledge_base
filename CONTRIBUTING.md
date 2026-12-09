@@ -2,7 +2,7 @@
 
 ## Overview
 
-This repository is the canonical home for OmniNode's external documentation, and it captures architectural provenance — the reasoning behind decisions, the pivots that changed direction, and the evidence that proves claims. Contributions should meet that standard: specific, evidenced, and honest about uncertainty.
+This repository is the canonical home for OmniNode's external documentation, and it captures architectural provenance — the reasoning behind decisions, the pivots that changed direction, and the outcomes that confirm or refute claims (receipts themselves live in the evidence authority, not here). Contributions should meet that standard: specific, evidenced, and honest about uncertainty.
 
 ## Does this document belong here?
 
@@ -10,9 +10,9 @@ Read **[docs-taxonomy.md](docs-taxonomy.md)** first. It carries the ordered deci
 
 One constraint from the taxonomy binds contributions today:
 
-- **No content has migrated yet.** [`migration-manifest.yaml`](migration-manifest.yaml) holds the planned per-repository mapping; every row is at `not-started`.
+- **Content migration is in progress.** [`migration-manifest.yaml`](migration-manifest.yaml) holds the per-repository and per-document mapping; seven repositories have per-document rows, and `omnibase_core` is fully migrated. Read `docs-taxonomy.md` (Current state) before moving or adding a document.
 
-The `guides/`, `reference/`, and `runbooks/` sections are now open: the validator recognizes all nine artifact classes and discovers files recursively, so nested paths are validated rather than silently skipped. A file placed anywhere the validator doesn't recognize — a new top-level directory, an unexpected root file — fails the build instead of going unscanned.
+All nine sections are open: the validator recognizes all nine artifact classes and discovers files recursively, so nested paths are validated rather than silently skipped. A file placed anywhere the validator doesn't recognize — a new top-level directory, an unexpected root file — fails the build instead of going unscanned.
 
 ## File Naming Convention
 
@@ -82,6 +82,8 @@ summary: "Optional. Two or three sentences stating the page's point."
 ---
 ```
 
+Type-specific required fields: ADR `adr_id`; pivot `observed_date` and `confidence` (`low | medium | high`); experiment `hypothesis`. Copy the section's `_template.md` to get them.
+
 `summary:` is optional. Give one to any long page: the type index shows it beside the title, so a reader, or an agent working from the index, gets the point without opening the page.
 
 Cross-references in `refs:` must point to files that exist in this repository. The validator will fail on broken references.
@@ -89,9 +91,9 @@ Cross-references in `refs:` must point to files that exist in this repository. T
 ## PR Review Process
 
 1. Run `uv run python scripts/validate.py` locally — it must exit 0 before opening a PR
-2. Run `uv run pytest tests/ -v` and `uv run ruff check scripts/ tests/ && uv run ruff format scripts/ tests/` if you modified Python files
+2. Run `uv run pytest tests/ -v` and `uv run ruff check scripts/ tests/ guides/examples && uv run ruff format scripts/ tests/ guides/examples` if you modified Python files
 3. Open a PR with a description that explains what decision, pivot, or finding the artifact captures
-4. CI must be green: the `validate` job runs the eight `validate.py` checks (registered-location sweep, frontmatter, filename naming convention, ADR `adr_id` uniqueness, cross-references, sanitization, index freshness, broken links) plus the test suite, and the `sanitize-text` job scans the PR title, the PR body, and the PR's own commit messages
+4. CI must be green: the `validate` job runs the eight `validate.py` checks (registered-location sweep, frontmatter, filename naming convention, ADR `adr_id` uniqueness, cross-references, sanitization, index freshness, broken links) plus the test suite, ruff lint and format check (including `guides/examples`), the customer-guide primary-path check, the schema-freshness diff and the drift-guard self-check; the `extension-example`, `extension-guide-walk` and `extension-latest-versions` jobs and the separate `public-repo-hygiene` and `tutorials-pages` workflows run beside it, and the `sanitize-text` job scans the PR title, the PR body, and the PR's own commit messages
 5. Review is expected before merge but is not currently enforced by branch protection — treat it as a norm, not a mechanism
 
 ### Your PR text is scanned, not just your files
@@ -116,7 +118,7 @@ The validator checks for common patterns. When in doubt, abstract the detail to 
 
 ```bash
 # Install dependencies
-uv sync
+uv sync --extra dev
 
 # Validate frontmatter, cross-references, and sanitization
 uv run python scripts/validate.py
@@ -128,6 +130,6 @@ uv run python scripts/generate_indexes.py
 uv run pytest tests/ -v
 
 # Lint and format Python scripts
-uv run ruff check scripts/ tests/
-uv run ruff format scripts/ tests/
+uv run ruff check scripts/ tests/ guides/examples
+uv run ruff format scripts/ tests/ guides/examples
 ```

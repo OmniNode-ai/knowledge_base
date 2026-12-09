@@ -16,8 +16,6 @@ torn down to **zero containers** between sessions — and bringing a fully cold
 lane up is materially harder than the documented "recreate the runtime services"
 warm path.
 
-Evidence baseline: `.onex_state/runtime-e2e-2026-06-21/02-dev-deploy/`.
-
 The deploy script this runbook was written against, `scripts/deploy-runtime.sh`, no longer exists
 (removed 2026-10-08). The same logic is the `onex-runtime-deploy` command, backed by
 `src/omnibase_infra/handlers/handler_runtime_deploy.sh`, and the flags used below (`--cold`,
@@ -47,7 +45,7 @@ The deploy script this runbook was written against, `scripts/deploy-runtime.sh`,
 | What the final `up` touches | `RUNTIME_SERVICES` subset only, `up -d --no-deps` | the WHOLE `--profile runtime` project, `up -d` (honors `depends_on`) |
 | Build source | whatever `BUILD_SOURCE` selects (default `release`) | forced `workspace` (merged-dev siblings) |
 | Requires `OMNI_HOME` | only if `BUILD_SOURCE=workspace` | yes (workspace build) |
-| Command | `onex-runtime-deploy --repository-root <infra-checkout> --execute --restart` | `OMNI_HOME=… onex-runtime-deploy --repository-root <infra-checkout> --execute --cold` |
+| Command | `onex-runtime-deploy --repository-root <infra-checkout> --execute --restart` | `OMNI_HOME=… DEPLOY_REF=<ref> onex-runtime-deploy --repository-root <infra-checkout> --execute --cold` |
 
 Both paths share the same cold-start preflight (core-infra readiness, broker
 partition cap, the forward/intelligence migration one-shots, and a raised
@@ -87,6 +85,9 @@ must be rebuilt from. Workspace mode needs explicit build-args:
 - `BUILD_SOURCE=workspace`
 - `OMNI_HOME=<omni_home>`
 - the sibling REF arg (`OMNIMARKET_REF`) + `RUNTIME_VERSION`
+- `DEPLOY_REF=<the ref to build, e.g. origin/dev>` — a workspace build with `DEPLOY_REF`
+  unset is refused (`stage_workspace.sh` exits 5, "refusing to stage the AMBIENT host
+  tree"); with it set, each vendored sibling clone is checked out cleanly to that ref
 - and `scripts/runtime_build/stage_workspace.sh` must vendor the local siblings
   into `workspace/sibling-repos/` before the build.
 
@@ -99,27 +100,30 @@ automatically inside `sync_files`.
 
 ## Procedure
 
-### 0. Pre-flight: sync the canonical clones to the merged-dev tips
+### 0. Pre-flight: make the target ref available to the canonical clones
 
-A workspace build vendors the **local** sibling clones, so they must be at the
-intended merged-dev SHAs first. On the deploy host:
+A workspace build vendors the **local** sibling clones. With `DEPLOY_REF` set, the build
+checks each vendored sibling out cleanly to that ref itself, so make sure the clones
+under `$OMNI_HOME` have the target ref fetched (`git fetch` each, or
+`scripts/pull-all.sh`, which needs `OMNI_HOME`). On the deploy host:
 
 ```bash
 cd "$OMNI_HOME"
 bash ./omnibase_infra/scripts/pull-all.sh
 ```
 
-The build is gated by the **sibling lock-pin preflight**: every
+The build then compares the vendored SHAs to `omnimarket/uv.lock` and is gated by the **sibling lock-pin preflight**: every
 vendored sibling's version/SHA must match `omnimarket/uv.lock`. If a sibling
 drifted from the lock (e.g. an OCC receipt PR merged after the lock was last
-written), `stage_workspace.sh` aborts with exit 3. The correct fix is to advance
+written), `stage_workspace.sh` aborts with exit 3 (an unset `DEPLOY_REF` is exit 5). The correct fix is to advance
 `omnimarket/uv.lock` to the current sibling SHAs and re-merge — **not** to set
-`ALLOW_SIBLING_PIN_DRIFT=1`. See `.onex_state/runtime-e2e-2026-06-21/02-dev-deploy/02-BLOCKED-summary.md`.
+`ALLOW_SIBLING_PIN_DRIFT=1`. A sibling strictly ahead of the lock is a non-fatal note,
+not an abort.
 
 ### 1. Preview (dry-run)
 
 ```bash
-OMNI_HOME="$OMNI_HOME" onex-runtime-deploy --repository-root <infra-checkout> --cold
+OMNI_HOME="$OMNI_HOME" DEPLOY_REF=<ref> onex-runtime-deploy --repository-root <infra-checkout> --cold
 ```
 
 Dry-run stops before any mutation and shows what would be deployed (version, SHA,
@@ -128,7 +132,7 @@ compose project, profile, and the workspace build source).
 ### 2. Inspect the exact compose commands
 
 ```bash
-OMNI_HOME="$OMNI_HOME" onex-runtime-deploy --repository-root <infra-checkout> --cold --print-compose-cmd
+OMNI_HOME="$OMNI_HOME" DEPLOY_REF=<ref> onex-runtime-deploy --repository-root <infra-checkout> --cold --print-compose-cmd
 ```
 
 This prints the build command (with `BUILD_SOURCE=workspace` and the sibling REF
@@ -138,13 +142,14 @@ build-args) and the "Full stack up" command
 ### 3. Execute the cold full bring-up
 
 ```bash
-OMNI_HOME="$OMNI_HOME" onex-runtime-deploy --repository-root <infra-checkout> --execute --cold
+OMNI_HOME="$OMNI_HOME" DEPLOY_REF=<ref> onex-runtime-deploy --repository-root <infra-checkout> --execute --cold
 ```
 
 This will, in order:
 
 1. stage the workspace siblings (`stage_workspace.sh` + sibling lock-pin guard),
-2. rsync + write the registry,
+2. rsync to the versioned deploy root and assert the deployed migration tree matches
+   the clone,
 3. build the workspace-mode images (`BUILD_SOURCE=workspace`),
 4. raise the cold-start `KAFKA_TIMEOUT_SECONDS` budget,
 5. `ensure_core_infra_ready` — bring up + wait on postgres/valkey,
@@ -152,14 +157,18 @@ This will, in order:
 7. `run_runtime_migration_preflight` — run the forward + intelligence migration
    one-shots and assert the projection tables exist,
 8. `bringup_full_stack` — `docker compose … --profile runtime up -d` over the
-   WHOLE project, and
-9. `verify_deployment` — health endpoint + image-label + log-sentinel checks.
+   WHOLE project,
+9. `verify_deployment` — health endpoint + image-label + log-sentinel checks,
+10. a terminal readback of the deployed ref, and
+11. write the registry — last, only after every step above passed, so it never
+    records a version that was not running.
 
 ### 4. Verify
 
 ```bash
 docker compose -p omnibase-infra ps
 curl -fsS "http://${INFRA_HOST}:8085/health"
+# dev lane container name; other lanes use lane-scoped names
 docker inspect omninode-runtime \
   --format='{{index .Config.Labels "com.omninode.build_source"}}'   # -> workspace
 ```
@@ -223,7 +232,7 @@ OMNI_HOME="$OMNI_HOME" \
 OMNIBASE_INFRA_COMPOSE_PROJECT=omnibase-infra-stability-test \
 BUILD_SOURCE=workspace \
 DEPLOY_REF=<pinned omnibase_infra release tag> \
-RUNTIME_BUILD_SERVICES_OVERRIDE="omninode-runtime runtime-effects runtime-worker projection-api" \
+RUNTIME_BUILD_SERVICES_OVERRIDE="omninode-runtime runtime-worker projection-api" \
   onex-runtime-deploy --repository-root <infra-checkout> --execute --force --cold
 ```
 
@@ -231,8 +240,13 @@ RUNTIME_BUILD_SERVICES_OVERRIDE="omninode-runtime runtime-effects runtime-worker
 `build_images()` fans out over the full runtime service set, four of which still
 fail a workspace-mode build under the open `BUILD_SOURCE` selector-mismatch
 defect. Those same four are disabled on this lane by a compose profile override,
-so they are not part of the `--profile runtime` fan-out either — scoping the build
-to the four core services matches what the lane actually runs.
+so they are not part of the `--profile runtime` fan-out either. The three services
+above are the lane's core services (`runtime-effects` is folded into the main
+runtime on this lane and is never started). An override is an instruction to touch
+**only** the named services, so a core-only repair leaves the lane's other services,
+such as the projection writers, on their last-release code until the next refresh
+recreates them; the lane's full build set is `REFRESH_BUILD_SERVICES` in
+`scripts/runtime_build/refresh_stability_lane.sh`.
 
 Preview first with the same environment and no `--execute`; the attribution
 verdict and the lane-scope decision both print in dry-run.
@@ -242,8 +256,7 @@ verdict and the lane-scope decision both print in dry-run.
 Once every service in the lane's active profile has a container again, the normal
 warm refresh works — pre-state capture can resolve a running image id for each
 core service — so re-run the standard stability refresh to land the intended ref
-and get a `SUCCESS` receipt. Then regenerate the lane block in the workspace
-`CLAUDE.md` from a fresh census, since the counts it carries are generated.
+and get a `SUCCESS` receipt.
 
 ---
 
@@ -255,14 +268,12 @@ renaming view columns in place). This is a **migration-source** defect that only
 manifests on a from-scratch DB; incremental redeploys never re-run the offending
 migration. It is tracked separately and is **not** something `--cold` can paper
 over — the bring-up correctly fails fast at the migration preflight rather than
-booting the kernel against a half-migrated schema. See
-`.onex_state/runtime-e2e-2026-06-21/02-dev-deploy/99-result-summary.md`.
+booting the kernel against a half-migrated schema.
 
 ---
 
 ## Related runbooks
 
-- `docs/runbooks/emergency-runtime-refresh.md` — surgical warm runtime refresh
-  that must not touch core infra.
-- `docs/runbooks/apply-migrations.md` / `vendored-node-migrations.md` — migration
-  mechanics referenced by the preflight.
+- [Applying migrations](apply-migrations.md) and
+  [Vendored node migrations](vendored-node-migrations.md) — migration mechanics
+  referenced by the preflight.

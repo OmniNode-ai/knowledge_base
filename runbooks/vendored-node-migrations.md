@@ -23,7 +23,7 @@ Operator guide for the vendored-node-migration pattern: how it works, when to us
 5. Sentinel Discipline and Idempotency
 6. CI Gate: node-migration-sync
 7. Pre-Commit Hook: onex-check-node-migration-sync
-8. Vendored Migrations vs Flat Alembic Migrations
+8. Vendored Migrations vs Flat Infra Migrations
 9. Troubleshooting
 
 ---
@@ -50,18 +50,18 @@ The vendored-node-migration pattern was introduced to fix this:
 
 ```text
 docker/migrations/forward/
-├── 001_baseline.sql        # Flat infra migrations (numeric, never renumbered)
+├── 001_registration_projection.sql   # Flat infra migrations (numeric, never renumbered)
 ├── 002_...sql
 ├── ...
 └── nodes/                  # Vendored node migrations (namespaced, never collide with flat)
-    ├── node_projection_delegation_summary/
-    │   └── 001_create_view.sql
-    ├── node_projection_pattern_learning/
-    │   └── 001_create_artifacts_table.sql
+    │                       # one directory per node, about a hundred today
+    ├── node_projection_delegation/
+    │   ├── 0007_delegation_events.sql
+    │   └── ...
     └── ...
 ```
 
-**Namespaced migration IDs**: The forward-migration runner records applied migrations as `node:<node_name>:<filename>` (e.g., `node:node_projection_pattern_learning:001_create_artifacts_table.sql`). These live in a separate namespace from the flat `001_baseline.sql` → `001` IDs, so no collision is possible.
+**Namespaced migration IDs**: The forward-migration runner records applied migrations as `node:<node_name>:<filename>` (e.g., `node:node_projection_delegation:0007_delegation_events.sql`). These live in a separate namespace from the flat migration IDs (for example `001_registration_projection.sql`), so no collision is possible.
 
 ---
 
@@ -70,10 +70,11 @@ docker/migrations/forward/
 Run `scripts/sync-node-migrations.sh` whenever:
 
 - An omnimarket node adds a new migration file.
-- An existing node migration file is changed.
 - The CI gate (`node-migration-sync`) fails on an infra PR.
 
 The node-migration-sync CI gate re-checks on every infra pull request against the current omnimarket `dev` tip, so drifted vendor copies will also surface there.
+
+Never edit a node migration after it has been applied on any lane: add a new, higher-ordinal migration file in omnimarket and vendor it. Applied migration bytes are immutable; the runner compares checksums against `platform_catalog.schema_migrations`, so editing an applied file fails the comparison, and the sync script does not rewrite a vendored file that already has a row in `_ledger/application-migrations.tsv` (it reports it as kept, legacy-declared). The only sanctioned repair for an applied file is an entry in the `docker/migrations/forward/_ledger` adoption or supersession manifests. Vendor first (the infra pull request), then land the omnimarket pull request.
 
 ---
 
@@ -107,23 +108,23 @@ git commit -m "chore: vendor omnimarket node migrations"
 
 ## Sentinel Discipline and Idempotency
 
-The forward-migration runner applies migrations under a `migration_log` table. Each namespaced ID is recorded exactly once. Re-running the runner against an already-migrated database is safe: applied IDs are skipped.
+The forward-migration runner records flat migrations in `public.schema_migrations` and application/node migrations (the `node:<node>:<file>` IDs) in the canonical ledger `platform_catalog.schema_migrations`, which carries checksums. Each namespaced ID is recorded exactly once. Re-running the runner against an already-migrated database is safe: applied IDs are skipped.
 
-**Wait-for-postgres**: The `forward-migration` Docker service uses `depends_on: postgres: condition: service_healthy` and an exponential-backoff loop before running migrations. Do not remove or shorten this wait.
+**Wait-for-postgres**: The `forward-migration` Docker service uses `depends_on: postgres: condition: service_healthy` and a bounded retry loop (30 retries of 2 s by default) before running migrations. Do not remove or shorten this wait.
 
-**Skip-manifest**: The node migration runner respects a `skip_manifest.yaml` file at `docker/migrations/forward/nodes/skip_manifest.yaml`. Only use this to skip migrations that are superseded by a later node migration in the same node — do not use it to permanently skip required tables.
+**Skip-manifest**: `docker/migrations/skip-manifest.yaml` lists flat migration IDs (`docker/<NNN_name.sql>`) that the runner records as applied without running; entries must be committed in the pull request that deems the migration unrunnable. Do not use it to permanently skip required tables. Node-migration supersessions are recorded in `docker/migrations/forward/_ledger/migration-supersessions.tsv`.
 
 ---
 
 ## CI Gate: node-migration-sync
 
 **File**: `.github/workflows/node-migration-sync.yml`
-**Triggers**: `pull_request` (dev/main), `push` to `main`, `merge_group`
+**Triggers**: called from the main CI workflow on infra pull requests and merge-queue runs (the workflow's own trigger is `workflow_call`)
 
 On every infra PR the gate:
 
 1. Checks out the current omnibase_infra PR branch.
-2. Clones the current omnimarket `dev` tip.
+2. Clones the current omnimarket `dev` tip, or the paired omnimarket pull request branch when one is declared.
 3. Runs `./scripts/sync-node-migrations.sh --check`.
 4. Fails if any file in `docker/migrations/forward/nodes/` is absent, stale, or has been removed from omnimarket.
 
@@ -135,17 +136,17 @@ On every infra PR the gate:
 
 ## Pre-Commit Hook: onex-check-node-migration-sync
 
-A pre-commit hook (`onex-check-node-migration-sync`) runs the sync `--check` on infra commits that touch `docker/migrations/forward/nodes/` or `src/omnibase_infra/nodes/`. The hook only fires in the infra repo; it does not run in omnimarket. This means an omnimarket PR that adds a node migration can land without triggering the hook — the CI gate fills that gap.
+A pre-commit hook (`onex-check-node-migration-sync`) runs the sync `--check` on every infra commit. The hook only fires in the infra repo; it does not run in omnimarket. omnimarket enforces the other side with `node-migration-vendor-parity-gate`: a pull request there that adds or edits a node migration fails unless the vendored copy has already landed in omnibase_infra. So vendor first (the infra pull request), then land the omnimarket pull request.
 
 ---
 
-## Vendored Migrations vs Flat Alembic Migrations
+## Vendored Migrations vs Flat Infra Migrations
 
 | Aspect | Flat infra migrations (`docker/migrations/forward/*.sql`) | Vendored node migrations (`docker/migrations/forward/nodes/<node>/*.sql`) |
 |--------|---------------------------------------------------------|-------------------------------------------------------------------------|
 | Owned by | omnibase_infra team | Individual omnimarket projection node authors |
 | Namespacing | Numeric sequence (`001_`, `002_`, ...) | `node:<node>:<file>` — never collides with flat sequence |
-| Renumber required? | Yes, when inserting out-of-order | Never |
+| Renumber required? | Never; applied files are frozen, add the next sequence number | Never |
 | Source of truth | `docker/migrations/forward/` in infra repo | `src/omnimarket/nodes/<node>/migrations/` in omnimarket |
 | How they get to infra | Hand-authored in infra | Auto-vendored via `sync-node-migrations.sh` |
 | CI enforcement | `ci.yml` migration tests | `node-migration-sync.yml` drift check |
@@ -162,17 +163,17 @@ The omnimarket repo has a node migration that has not been vendored into infra. 
 
 ### CI gate fails: "migration file differs from omnimarket source"
 
-The omnimarket migration was modified after the vendor copy was committed. Re-run the sync to pick up the updated content and commit.
+The omnimarket migration was modified after the vendor copy was committed. If the file has not yet been applied on any lane, re-run the sync to pick up the updated content and commit. If it has been applied, do not edit it: restore the original and add a new higher-ordinal migration instead.
 
 ### Migration table already exists on redeploy
 
-The `migration_log` table records that `node:<node>:<file>` was already applied. The runner skips it. This is correct behavior — the table was created by a previous deployment.
+The ledger (`platform_catalog.schema_migrations`) records that `node:<node>:<file>` was already applied. The runner skips it. This is correct behavior — the table was created by a previous deployment.
 
 ### Migration fails: table/view already exists without a migration record
 
 A previous manual deployment created the table outside the migration runner. Options:
 
-1. If the schema matches, insert a record into `migration_log` for the namespaced ID to mark it as applied.
+1. If the schema matches, do not hand-insert a tracking row: that would claim content, owner and apply provenance the runner did not record. Treat it as an indeterminate apply (see [Apply Migrations](apply-migrations.md)); applied history is adopted only through the checked-in `docker/migrations/forward/_ledger/*.tsv` manifests with a verified checksum.
 2. If the schema does not match, drop the table/view and let the migration re-create it.
 
 ---
@@ -182,5 +183,5 @@ A previous manual deployment created the table outside the migration runner. Opt
 - `scripts/sync-node-migrations.sh` — vendor sync script
 - `.github/workflows/node-migration-sync.yml` — CI gate
 - `docker/migrations/forward/` — migration directory
-- CI Test Strategy — node-migration-sync gate
+- [CI Test Strategy](../guides/omnibase-infra-ci-test-strategy.md) — node-migration-sync gate
 - [Current Node Architecture — vendored migration pattern](../architecture/current-node-architecture.md#vendored-node-migration-pattern)
