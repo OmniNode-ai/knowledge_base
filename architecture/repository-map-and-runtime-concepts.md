@@ -68,7 +68,7 @@ The exception is recorded in a machine-readable registry that audit tooling is r
 
 ### Axis 2 — the product and agent repositories
 
-Above the substrate sit the repositories carrying product behaviour. These are not extra layers in the import staircase; they are consumers of it.
+Above the substrate sit the repositories carrying product behaviour. They sit on higher layers of the same declared dependency order, which a cross-repository check enforces: `omnimemory`, then `omnimarket`, then `omniintelligence`, then `omniclaude`, then the dashboard and web repositories. Each may depend only on repositories at a lower layer, so nothing below ever depends on them. The complete list of repositories is in [the repository registry](../reference/repository-registry.md).
 
 | Repository | Owns | Connects by |
 |---|---|---|
@@ -77,7 +77,7 @@ Above the substrate sit the repositories carrying product behaviour. These are n
 | `omniintelligence` | Intelligence capabilities: intent, drift, and review nodes. | Nodes on the bus, like any other node population. |
 | `omnimemory` | Document ingestion and semantic retrieval. | Nodes on the bus; provider integrations sit behind protocol-shaped adapters. |
 | `omnidash` | The dashboard — a composable widget surface. | Renders **projections**. User interface only. |
-| `omniweb` | The public web property. | Independent of the runtime data path. |
+| `omniweb` *(private)* | The public web property. | Independent of the runtime data path. |
 | `onex_change_control` | Governance and drift detection — the evidence authority. | Nothing depends on it. Shapes it needs are relocated to their proper home rather than imported back out of it. |
 
 Two rules about this tier are worth stating explicitly, because both are frequently violated by newcomers:
@@ -117,7 +117,7 @@ This constraint is what makes the system legible: once you can read a contract a
 
 ### Concept 2 — four node archetypes, with enforced output purity
 
-Every node is exactly one of four archetypes, and the archetype determines what the node may produce:
+Every business node is exactly one of four archetypes (the runtime host is a separate kind and is not a node you write), and the archetype determines what the node may produce:
 
 | Archetype | Purpose | May produce |
 |---|---|---|
@@ -200,7 +200,7 @@ Environment variables are for **bootstrap only** — enough to find the configur
 1. **This document** — the two axes, and the five runtime concepts.
 2. **A contract.** Open any `contract.yaml`. It is the most information-dense file in the system.
 3. **The handler it names.** Confirm the typed-request shape for yourself.
-4. **The runtime overview** — how the host loads contract-declared nodes and runs them.
+4. **[The runtime overview](onex-runtime-overview.md)** — how the host loads contract-declared nodes and runs them.
 5. **The repository-specific architecture document** for whichever repository you are working in.
 
 ## Current Versus Target State

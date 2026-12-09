@@ -24,7 +24,7 @@ summary: "Records the v0.4.0 breaking change that removes dict payloads from mod
 
 ## Breaking Change (v0.4.0)
 
-> **CRITICAL**: `dict[str, Any]` payloads are **NO LONGER SUPPORTED** in the following models. This is a breaking change introduced in v0.4.0.
+> **CRITICAL**: `dict[str, Any]` payloads are **NO LONGER SUPPORTED** in the following models. This is a breaking change introduced in v0.4.0 (still true in current releases).
 
 **Affected Models**:
 
@@ -43,14 +43,17 @@ intent = ModelEventPublishIntent(
 )
 
 # AFTER (required)
+from uuid import uuid4
+
+from omnibase_core.enums.enum_node_kind import EnumNodeKind
 from omnibase_core.models.events.payloads import ModelNodeRegisteredEvent
 
 intent = ModelEventPublishIntent(
     target_event_type="node.registered",
     target_event_payload=ModelNodeRegisteredEvent(
         event_type="node.registered",
-        node_id="abc",
-        node_type="compute",
+        node_id=uuid4(),
+        node_type=EnumNodeKind.COMPUTE,
         ...
     )
 )
@@ -64,7 +67,7 @@ target_event_payload
   Input should be a valid dictionary or instance of <ModelEventPayload variants> [type=model_type, input_value={'node_id': 'abc'}, input_type=dict]
 ```
 
-**Migration**: See [Migrating from dict[str, Any]](../guides/MIGRATING_FROM_DICT_ANY.md) for step-by-step instructions.
+**Migration**: See [Migrating from dict[str, Any]](onex-dict-str-any-prevention.md) for step-by-step instructions.
 
 ---
 
@@ -158,7 +161,7 @@ payloads = get_recommended_payloads_for_action_type(EnumActionType.COMPUTE)
 # Returns [ModelTransformationActionPayload, ModelValidationActionPayload, ...]
 ```
 
-**See Also**: ModelAction Typed Payloads for comprehensive usage examples and the semantic action reference table.
+**See Also**: [ModelAction Typed Payloads](onex-modelaction-typed-payloads.md) for comprehensive usage examples and the semantic action reference table.
 
 ---
 
@@ -174,7 +177,7 @@ The codebase uses **intentionally different discriminator field names** across p
 | **Runtime Directive Payloads** | `kind` | `Literal["..."]` | `ModelDirectivePayload` |
 | **Action Payloads** | `action_type` + `kind` property | `ModelNodeActionType` | `SpecificActionPayload` |
 | **Core Registration Intents** | `kind` | `Literal["..."]` | `ModelCoreRegistrationIntent` |
-| **Event Payloads** | `event_type` | (varies) | `ModelEventPayloadUnion` |
+| **Event Payloads** | none (plain union) | (varies) | `ModelEventPayloadUnion` |
 
 > **Note on Action Payloads**: Action payloads use `action_type: ModelNodeActionType` as the data field,
 > with a `kind` **property** (derived from `action_type.name`) to satisfy `ProtocolActionPayload`.
@@ -503,12 +506,12 @@ Use this flowchart to decide which pattern to use:
 | `ProtocolIntentPayload` | Protocol | Plugins define custom intent payloads |
 | `ProtocolActionPayload` | Protocol | Orchestrators can emit custom actions |
 | `ModelDirectivePayload` | Union | Internal runtime signals, closed set |
-| `ModelCoreRegistrationIntent` | Union | Fixed set of registration operations |
+| `ModelCoreRegistrationIntent` | Union | Closed set of registration operations (one member today) |
 | `SpecificActionPayload` | Union | Known action categories for dispatch |
 
 ### Hybrid Approach: Protocol + Union
 
-Some models use **both patterns** for maximum flexibility:
+Some designs could use **both patterns** for maximum flexibility (a possible pattern, not how `ModelIntent` is declared; its `payload` is only `ProtocolIntentPayload`):
 
 1. **Core types**: Discriminated union for known, common payloads
 2. **Extension point**: Protocol for plugin-defined payloads
@@ -566,6 +569,7 @@ ModelIntent.model_validate(intent_dict)  # T is unknown!
 
 ```python
 # Discriminated union - self-describing at runtime
+# (ModelWebhookIntentPayload is an illustrative, user-defined class)
 class ModelWebhookIntentPayload(BaseModel):
     intent_type: Literal["webhook.send"] = "webhook.send"
     url: str
@@ -584,12 +588,12 @@ The ONEX codebase already successfully uses discriminated unions:
 
    ```python
    ModelCoreRegistrationIntent = Annotated[
-       ModelConsulRegisterIntent
-       | ModelConsulDeregisterIntent
-       | ModelPostgresUpsertRegistrationIntent,
+       ModelPostgresUpsertRegistrationIntent,
        Field(discriminator="kind"),
    ]
    ```
+
+   `ModelCoreRegistrationIntent` is a discriminated union (on `kind`) over the core registration intents; today it has one member, `ModelPostgresUpsertRegistrationIntent`.
 
 2. **Action Payloads** (`SpecificActionPayload`):
 
@@ -633,7 +637,7 @@ class ModelIntent(BaseModel):
 
 **Complexity**: Medium-High (23+ potential intent types from plugins)
 
-**Recommendation**: Create `ExtensionIntentPayload` discriminated union for known extension patterns, with fallback `ModelGenericIntentPayload` for truly dynamic cases.
+**Recommendation**: Create `ExtensionIntentPayload` discriminated union for known extension patterns. The shipped extension payload is `ModelPayloadExtension`.
 
 ---
 
@@ -705,12 +709,12 @@ class ModelEventPublishIntent(BaseModel):
 **Architecture Context**:
 
 - Coordinates event publishing to Kafka
-- 23+ event classes exist as Pydantic models in `models/events/`
+- 18 event classes make up the `ModelEventPayloadUnion` union (Pydantic models in `models/events/`)
 - Events already have their own typed schemas
 
 **Complexity**: Medium (many event types, but all are Pydantic models)
 
-**Recommendation**: Create `EventPayload` discriminated union referencing existing event models, keyed on `target_event_type`.
+**Recommendation**: Use a closed union referencing the existing event models (`ModelEventPayloadUnion`).
 
 ---
 
@@ -766,7 +770,7 @@ def handle_payload(payload: ProtocolIntentPayload) -> None:
 
 **Alternative Approach** (Discriminated Union - for closed sets):
 
-For scenarios requiring exhaustive handling guarantees, a discriminated union can be used:
+For scenarios requiring exhaustive handling guarantees, a discriminated union can be used. The payload classes in this example are illustrative user-defined classes, not shipped by `omnibase_core`:
 
 ```python
 from typing import Annotated, Literal
@@ -804,13 +808,15 @@ from omnibase_core.models.core.model_action_payload_types import SpecificActionP
 
 class ModelAction(BaseModel):
     action_type: EnumActionType
-    payload: SpecificActionPayload | None = None  # Use existing union
+    payload: ProtocolActionPayload  # required; SpecificActionPayload members are the built-in implementations
 ```
+
+`ModelAction.payload` is typed as `ProtocolActionPayload` (required). The ten `SpecificActionPayload` classes are the built-in implementations, recommended per action type with a soft check.
 
 **Approach B** (Hypothetical - Create action-type-specific discriminated union):
 
 > **Note**: This is a **hypothetical alternative** NOT currently implemented.
-> The actual implementation uses Approach A with `SpecificActionPayload`.
+> The actual implementation types `payload` as `ProtocolActionPayload`, with `SpecificActionPayload` as the typical family of implementations.
 > If implementing this pattern, use `kind` as the discriminator to satisfy
 > `ProtocolActionPayload`, which requires a `kind` property/attribute.
 
@@ -848,54 +854,7 @@ ActionPayload = Annotated[
 
 **Payload Field**: `payload` -> `DirectivePayload`
 
-**Approach**:
-
-```python
-from typing import Literal
-
-class ModelScheduleEffectPayload(BaseModel):
-    kind: Literal["schedule_effect"] = "schedule_effect"
-    effect_id: str
-    schedule_at: datetime
-    priority: int = 5
-
-class ModelEnqueueHandlerPayload(BaseModel):
-    kind: Literal["enqueue_handler"] = "enqueue_handler"
-    handler_id: str
-    args: dict[str, Any] = Field(default_factory=dict)
-    kwargs: dict[str, Any] = Field(default_factory=dict)
-
-class ModelRetryWithBackoffPayload(BaseModel):
-    kind: Literal["retry_with_backoff"] = "retry_with_backoff"
-    max_attempts: int = 3
-    initial_delay_ms: int = 1000
-    multiplier: float = 2.0
-    max_delay_ms: int = 30000
-
-class ModelDelayUntilPayload(BaseModel):
-    kind: Literal["delay_until"] = "delay_until"
-    until: datetime
-    reason: str | None = None
-
-class ModelCancelExecutionPayload(BaseModel):
-    kind: Literal["cancel_execution"] = "cancel_execution"
-    execution_id: str
-    reason: str
-    force: bool = False
-
-DirectivePayload = Annotated[
-    ModelScheduleEffectPayload
-    | ModelEnqueueHandlerPayload
-    | ModelRetryWithBackoffPayload
-    | ModelDelayUntilPayload
-    | ModelCancelExecutionPayload,
-    Field(discriminator="kind"),
-]
-
-class ModelRuntimeDirective(BaseModel):
-    directive_type: EnumDirectiveType
-    payload: DirectivePayload
-```
+**Approach**: `ModelRuntimeDirective.payload` is a `ModelDirectivePayload`, a discriminated union on `kind` (see the payload classes shown earlier on this page, for example `ModelScheduleEffectPayload`). A validator on the model requires `payload.kind` to equal `directive_type.value`.
 
 **Note**: The `kind` discriminator will align with the `EnumDirectiveType` value for consistency.
 
@@ -903,42 +862,17 @@ class ModelRuntimeDirective(BaseModel):
 
 ### 4. ModelEventPublishIntent
 
-**Discriminator Field**: `target_event_type` (existing)
+**Routing Field**: `target_event_type` (a free-form string label, not a discriminator)
 
-**Payload Field**: `target_event_payload` -> `EventPayload`
+**Payload Field**: `target_event_payload` -> `ModelEventPayloadUnion`
 
-**Approach**:
+**Approach**: Event payloads are a closed union of 18 typed event classes (`ModelEventPayloadUnion`); the routing label is the free-form `target_event_type` string, and the union is resolved by Pydantic's normal union validation, not a discriminator field.
 
 ```python
-from omnibase_core.models.events import (
-    ModelNodeRegisteredEvent,
-    ModelNodeUnregisteredEvent,
-    ModelRuntimeReadyEvent,
-    ModelSubscriptionCreatedEvent,
-    # ... other event types
-)
-
-# Each event already has event_type as a class attribute
-# Add discriminator if not present
-
-EventPayload = Annotated[
-    ModelNodeRegisteredEvent
-    | ModelNodeUnregisteredEvent
-    | ModelRuntimeReadyEvent
-    | ModelSubscriptionCreatedEvent
-    | ModelWiringResultEvent
-    | ModelWiringErrorEvent
-    # ... all 23+ event types
-    | ModelGenericEventPayload,  # Fallback for custom events
-    Field(discriminator="event_type"),
-]
-
 class ModelEventPublishIntent(BaseModel):
     target_event_type: str
-    target_event_payload: EventPayload
+    target_event_payload: ModelEventPayloadUnion
 ```
-
-**Alternative**: If event models don't have discriminator, add `event_type: Literal[...]` to each.
 
 ---
 
@@ -948,21 +882,9 @@ class ModelEventPublishIntent(BaseModel):
 
 ### Phase 1: Add Discriminated Union Types (COMPLETE)
 
-1. Created payload model files:
-   - `model_extension_intent_payloads.py`
-   - `model_directive_payloads.py`
-   - `model_event_payloads.py`
+1. Created typed payload models
 
-2. Defined discriminated unions as type aliases
-
-3. Added adapter methods for backwards compatibility:
-
-   ```python
-   @classmethod
-   def from_dict_payload(cls, payload: dict[str, Any]) -> Self:
-       """Migration helper - converts untyped dict to typed payload."""
-       ...
-   ```
+2. Defined unions as type aliases
 
 ### Phase 2: Dual-Accept Transition Period (COMPLETE)
 
@@ -978,7 +900,7 @@ class ModelEventPublishIntent(BaseModel):
 
 1. **Removed** dual-accept - typed payloads are now **required**
 2. **Updated** all callers to use typed payloads
-3. **Removed** `@allow_dict_str_any` decorators from core payload models
+3. **Removed** `@allow_dict_str_any` decorators from the four affected payload fields
 4. **Validation enforced** - `dict[str, Any]` inputs raise `ValidationError`
 
 ### Migration Timeline (Historical Reference)
@@ -996,7 +918,7 @@ If you are upgrading from v0.3.x to v0.4.0 and were using `dict[str, Any]` paylo
 1. **Identify all dict payload usage** in your code
 2. **Replace with typed payload models** (see examples above)
 3. **Run tests** to catch any remaining dict usage (ValidationError)
-4. **See**: [Migrating from dict[str, Any]](../guides/MIGRATING_FROM_DICT_ANY.md) for detailed instructions
+4. **See**: [Migrating from dict[str, Any]](onex-dict-str-any-prevention.md) for detailed instructions
 
 ---
 
@@ -1028,28 +950,25 @@ def handle_intent(intent: ModelIntent) -> None:
 ### After: Typed ModelIntent
 
 ```python
+from omnibase_core.models.reducer.payloads import ModelPayloadLogEvent
+
 # Creating an intent (full type safety)
 intent = ModelIntent(
-    intent_type="webhook.send",
-    target="notifications",
-    payload=ModelWebhookIntentPayload(
-        url="https://api.example.com/webhook",
-        method="POST",
-        body={"event": "user_created", "user_id": 123},
+    intent_type="log_event",
+    target="logging",
+    payload=ModelPayloadLogEvent(
+        level="INFO",
+        message="user_created",
+        context={"user_id": 123},
     ),
 )
 
-# Consuming (pattern matching, exhaustive)
+# Consuming (pattern matching)
 def handle_intent(intent: ModelIntent) -> None:
     match intent.payload:
-        case ModelWebhookIntentPayload() as webhook:
-            # Full autocomplete: webhook.url, webhook.method, webhook.body
-            send_webhook(webhook.url, webhook.method, webhook.body)
-        case ModelPluginExecutePayload() as plugin:
-            execute_plugin(plugin.plugin_id, plugin.action, plugin.params)
-        case ModelGenericIntentPayload() as generic:
-            handle_generic(generic.data)
-        # Type checker warns if we miss a variant!
+        case ModelPayloadLogEvent() as log:
+            # Full autocomplete: log.level, log.message, log.context
+            write_log(log.level, log.message, log.context)
 ```
 
 ### Before: Untyped ModelRuntimeDirective
