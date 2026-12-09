@@ -14,11 +14,9 @@ refs: []
 
 # Enums API Reference - omnibase_core
 
-**Status**: ✅ Complete
-
 ## Overview
 
-This document provides comprehensive API reference for all enumeration types in omnibase_core. Enums provide type-safe constants and validation throughout the ONEX framework.
+This document covers the commonly used enumerations in omnibase_core; the full set is in `src/omnibase_core/enums/`. Enums provide type-safe constants and validation throughout the ONEX framework.
 
 ## Core Enumerations
 
@@ -48,10 +46,11 @@ error = ModelOnexError(
 - `CONFIGURATION_ERROR` - Configuration issue
 - `DEPENDENCY_ERROR` - External dependency failure
 - `AUTHENTICATION_ERROR` - Authentication failure
-- `AUTHORIZATION_ERROR` - Authorization failure
-- `NOT_FOUND_ERROR` - Resource not found
-- `CONFLICT_ERROR` - Resource conflict
+- `PERMISSION_DENIED` - Authorization failure
+- `NOT_FOUND` / `RESOURCE_NOT_FOUND` - Resource not found
 - `RATE_LIMIT_ERROR` - Rate limit exceeded
+
+The enum defines about 130 codes; values are strings of the form `ONEX_CORE_NNN_NAME`.
 
 ### Handler Enums
 
@@ -268,6 +267,9 @@ registry.register(EnumHandlerType.DATABASE, db_handler)
 - `REDIS` - Redis cache handlers
 - `EVENT_BUS` - Event bus handlers
 - `LOCAL` - Local echo handler (dev/test only)
+- `EXTENSION` - Handlers that work with file extensions
+- `SPECIAL` - Handlers for special cases
+- `NAMED` - Handlers identified by specific names
 
 **See Also**: [EnumHandlerTypeCategory](#enumhandlertypecategory), [EnumHandlerCapability](#enumhandlercapability)
 
@@ -307,7 +309,7 @@ elif node_kind == EnumNodeKind.EFFECT:
 - `is_core_node_type(node_kind)` - Check if it's a core 4-node architecture type
 - `is_infrastructure_type(node_kind)` - Check if it's an infrastructure type
 
-**See Also**: [EnumNodeType](#enumnodetype), [EnumHandlerTypeCategory](#enumhandlertypecategory), Migration Guide
+**See Also**: [EnumNodeType](#enumnodetype), [EnumHandlerTypeCategory](#enumhandlertypecategory)
 
 ---
 
@@ -333,6 +335,7 @@ node_type = EnumNodeType.COMPUTE_GENERIC
 - `EFFECT_GENERIC` - Side effect nodes (was `EFFECT`)
 - `REDUCER_GENERIC` - State management nodes (was `REDUCER`)
 - `ORCHESTRATOR_GENERIC` - Workflow coordination nodes (was `ORCHESTRATOR`)
+- `RUNTIME_HOST_GENERIC` - Runtime host nodes
 
 **Other Node Types**:
 - `GATEWAY` - Gateway nodes for routing
@@ -355,6 +358,10 @@ node_type = EnumNodeType.COMPUTE_GENERIC
 - `is_control_node(node_type)` - Check if node handles control flow
 - `is_output_node(node_type)` - Check if node produces output effects
 - `get_node_category(node_type)` - Get functional category (processing/control/output)
+- `get_node_kind(node_type)` - Get the architectural `EnumNodeKind` for a node type
+- `has_node_kind(node_type)` - Check whether a node type has a kind mapping
+- `get_core_node_types()` - Get all node types that map to the four core node kinds
+- `get_infrastructure_types()` - Get all node types that map to infrastructure kinds
 
 ### Action Types
 
@@ -399,7 +406,7 @@ action = ModelAction(
 ```python
 from omnibase_core.enums.enum_circuit_breaker_state import EnumCircuitBreakerState
 
-state = circuit_breaker.get_state()
+state = circuit_breaker.get_current_state()
 if state == EnumCircuitBreakerState.OPEN:
     # Circuit breaker is open, don't execute
     pass
@@ -439,10 +446,13 @@ health_status = EnumHealthStatus.HEALTHY
 - `AVAILABLE` = "available" - Node is available
 - `UNAVAILABLE` = "unavailable" - Node is unavailable
 - `ERROR` = "error" - Node has errors
+- `INITIALIZING` = "initializing" - Node is starting up
+- `DISPOSING` = "disposing" - Node is shutting down
 
 **Helper Methods**:
-- `is_operational()` - Returns True if status is HEALTHY or DEGRADED
-- `requires_attention()` - Returns True if status is UNHEALTHY or CRITICAL
+- `is_operational()` - Returns True if status is HEALTHY, DEGRADED, AVAILABLE or WARNING
+- `requires_attention()` - Returns True if status is UNHEALTHY, CRITICAL, ERROR or UNREACHABLE
+- `is_transitional()` - Returns True if status is INITIALIZING or DISPOSING
 
 ### Execution Status
 
@@ -638,43 +648,46 @@ assert status != EnumOperationStatus.FAILED
 
 **Location**: `omnibase_core.enums.enum_message_role`
 
-**Purpose**: Message roles in communication.
+**Purpose**: Message roles for LLM chat conversations.
 
 ```python
 from omnibase_core.enums.enum_message_role import EnumMessageRole
 
-message_role = EnumMessageRole.REQUEST
+message_role = EnumMessageRole.USER
 ```
 
 #### Available Roles
 
-- `REQUEST` - Request message
-- `RESPONSE` - Response message
-- `NOTIFICATION` - Notification message
-- `ERROR` - Error message
-- `HEARTBEAT` - Heartbeat message
+- `USER` = "user" - Message from the user
+- `SYSTEM` = "system" - System message
+- `ASSISTANT` = "assistant" - Message from the assistant
 
 ### LLM Providers
 
-#### EnumLLMProvider
+#### EnumLlmProvider
 
 **Location**: `omnibase_core.enums.enum_llm_provider`
 
 **Purpose**: Supported LLM providers.
 
 ```python
-from omnibase_core.enums.enum_llm_provider import EnumLLMProvider
+from omnibase_core.enums.enum_llm_provider import EnumLlmProvider
 
-provider = EnumLLMProvider.OPENAI
+provider = EnumLlmProvider.OPENAI
 ```
 
 #### Available Providers
 
+- `CLAUDE` - Claude models
 - `OPENAI` - OpenAI GPT models
+- `GEMINI` - Google Gemini models
 - `ANTHROPIC` - Anthropic Claude models
-- `GOOGLE` - Google Gemini models
-- `AZURE` - Azure OpenAI models
 - `LOCAL` - Local model deployment
+- `LITELLM` - Models routed through LiteLLM
+
+**Helper Methods**:
+- `is_local()` - Returns True for `LOCAL` and `LITELLM`
+- `requires_api_key()` - Always returns False
 
 ### Metric Types
 
@@ -687,16 +700,16 @@ provider = EnumLLMProvider.OPENAI
 ```python
 from omnibase_core.enums.enum_metric_type import EnumMetricType
 
-metric_type = EnumMetricType.COUNTER
+metric_type = EnumMetricType.PERFORMANCE
 ```
 
 #### Available Types
 
-- `COUNTER` - Incrementing counter
-- `GAUGE` - Current value gauge
-- `HISTOGRAM` - Value distribution
-- `SUMMARY` - Statistical summary
-- `TIMER` - Time measurement
+- `PERFORMANCE` - Performance metrics
+- `SYSTEM` - System metrics
+- `BUSINESS` - Business metrics
+- `CUSTOM` - Custom metrics
+- `HEALTH` - Health metrics
 
 ## Usage Patterns
 
@@ -864,7 +877,6 @@ def get_action_type(value: str) -> EnumActionType:
 - Models API - Model class reference
 - Error Handling - Error handling patterns
 - Node Building Guide - Usage examples
-- EnumNodeKind Migration Guide - Migration from EnumNodeType to EnumNodeKind
 - ONEX Four-Node Architecture - Architecture overview
 
 ### Handler Enum Relationships

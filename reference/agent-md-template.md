@@ -9,10 +9,10 @@ refs: []
 
 # AGENT.md Template
 
-Canonical template for `AGENT.md` files across all ONEX repos. `AGENT.md` is an LLM
+Template for `AGENT.md` files. `AGENT.md` is an LLM
 navigation index — it tells agents where to look, not what is there.
 
-**Source**: omnibase_core `docs/standards/AGENT_MD_TEMPLATE.md`.
+**Origin**: a standard formerly kept in omnibase_core, where it is no longer present. The platform repositories keep their conventions in `CLAUDE.md`.
 
 ## Rules
 
