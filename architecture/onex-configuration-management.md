@@ -12,10 +12,6 @@ refs: []
 
 # Environment-Based Configuration Management
 
-This page describes four configuration patterns used in the public `omnibase_infra` and
-`omnibase_core` packages: a settings class per service, bounded parsing of one variable, a
-`from_env()` constructor with a variable prefix, and defaults packaged as YAML.
-
 ## Settings class per service
 
 The retry worker's settings class in `omnibase_infra`, from
@@ -110,17 +106,7 @@ reads `KAFKA_CB_THRESHOLD` and `KAFKA_CB_RESET_TIMEOUT`. Both go through `parse_
 `parse_env_float`, so the rules above apply. `service_name` and `transport_type` are not read from
 the environment; the caller supplies them.
 
-## Defaults packaged as YAML
-
-Some defaults are not deployment settings at all. In `omnibase_core`, the retry, backoff, circuit
-breaker, throttling and connection pool timings that the resilience models fall back to are kept
-in a YAML file shipped inside the package,
-`src/omnibase_core/models/configuration/resilience_defaults.yaml`, rather than written into code.
-`ModelResilienceDefaults.load()` (`model_resilience_defaults.py` beside it) reads and validates the
-file once and caches the result.
-
 ## Current limits
 
 - omnibase_infra: an out-of-range value is handled differently by pattern: `parse_env_int` and
   `parse_env_float` log a warning and use the default, while a settings class fails validation.
-- omnibase_core: no environment variable overrides the packaged resilience defaults.
