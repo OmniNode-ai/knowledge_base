@@ -7,8 +7,6 @@ topics: [omnidash, widgets, data-sources, implementation-status]
 refs: [reference/omnidash-component-manifest.md, reference/omnidash-dashboard-definition.md, architecture/omnidash-composable-frame.md]
 ---
 
-<!-- Migrated from omnidash:docs/implementation-status.md on 2026-09-01 -->
-
 # OmniDash — Implementation Status
 
 **Owner:** `omnidash`
@@ -38,9 +36,9 @@ All four implementation parts are complete. The application runs, type-checks, a
 
 - Vite + React 19 SPA with TypeScript, vanilla-extract, TailwindCSS.
 - Four-mode data source system controlled by `VITE_DATA_SOURCE` env var (defaults generated from `contract.yaml` via `npm run generate:config`):
-  - `http` (default, `contract.yaml`, flipped from `postgres`): reads via the projection backend at `localhost:3002`.
+  - `http` (default, `contract.yaml`, flipped from `postgres`): reads through a projection-API base URL that the deployment supplies (`contract.local.yaml` `data_source.url` or `OMNIDASH_BRIDGE_URL`); the base contract leaves it empty so a missing URL fails loudly. The server-side override variable is `OMNIDASH_DATA_SOURCE`; the browser one is `VITE_DATA_SOURCE`.
   - `file`: reads JSON snapshots from `./fixtures/`. Zero infra required — the override to use for local dev without a running backend.
-  - `sqlite`: reads via the projection backend (resolves through `HttpSnapshotSource`).
+  - `sqlite`: client-side it reads via the projection backend (resolves through `HttpSnapshotSource`); server-side it reads the local delegation SQLite file through the Express bridge (standalone installs only).
   - `postgres`: reads via the projection backend (resolves through `HttpSnapshotSource`).
 - Runtime data-source override: the `DataSourceControl` chrome component lets an operator switch the active backend at runtime without restarting. `src/data-source/data-source-override.ts` is the single seam — components must never read `VITE_DATA_SOURCE` directly.
 - Zustand store with slices for edit mode, layout state, and global filters.
@@ -85,37 +83,51 @@ All four implementation parts are complete. The application runs, type-checks, a
 
 **What was built:**
 
-- Approximately 30 widget directories under `src/components/dashboard/`, each following the per-widget directory layout. Current directories include (verified 2026-06-16):
+- 44 widget directories under `src/components/dashboard/` (plus a shared `_shared/` directory), each following the per-widget directory layout. Count them with `git ls-tree -d --name-only <ref> src/components/dashboard/`. Current directories:
   - `ab-compare/` — A/B comparison panel
-  - `baselines/` — baselines ROI card (bespoke; see ADR-003)
+  - `alert-banner/` — dismissible banner for open critical alerts
+  - `baselines/` — baselines ROI card (bespoke; see ADR-0041)
   - `command-dispatch/` — command dispatch panel
+  - `consumer-flow/` — per-consumer throughput and flow verdict
   - `context-heatmap/` — context usage heatmap
+  - `contract-inspector/` — schema-driven contract inspector
   - `control-plane/` — control plane status
   - `cost-by-model/` — cost breakdown by model
   - `cost-by-repo/` — cost breakdown by repository
   - `cost-savings-overview/` — cost savings summary
   - `cost-summary/` — cost summary view
   - `cost-trend/` — 2D (ECharts) and 3D (three.js) stacked cost chart
-  - `delegation/` — delegation metrics
   - `delegation-control-plane/` — delegation control plane
+  - `delegation/` — delegation metrics
   - `dep-health/` — dependency health status
+  - `errors/` — error surface over consumer-flow failures, error live events and runtime error fingerprints
   - `event-dash/` — event dashboard views
   - `events/` — event list
   - `evidence-pipeline/` — evidence pipeline status
   - `instruction-eval/` — instruction evaluation
   - `intent-distribution/` — intent distribution chart
+  - `lab-runners/` — self-hosted CI runner fleet liveness
+  - `lab-system-status/` — reachability census over declared exposures (runtime-observed)
+  - `lab/` — shared helpers for the lab widgets (freshness line, bus-backed topic list)
   - `live-events/` — live event feed
   - `mcp-tools/` — MCP tools panel
   - `projection-container/` — generic projection container
   - `quality/` — aggregated quality score display
   - `readiness/` — readiness indicators
   - `receipt-gate/` — receipt gate status
-  - `routing/` — routing overview
+  - `renderer-capability-status/` — renderer capability gate status
   - `routing-decision/` — routing decision detail
+  - `routing/` — routing overview
+  - `session-replay/` — session lifecycle events as the reducer recorded them
   - `session-timeline/` — session timeline
+  - `skill-adoption/` — per-skill lifecycle adoption and receipt coverage
+  - `status-grid/` — status tile grid with a severity and a reason per tile
   - `swarm-control-plane/` — swarm control plane
   - `token-usage/` — token usage breakdown
+  - `topic-activity/` — per-topic message counts, rates and newest-event age
   - `trace-explorer/` — execution trace explorer
+  - `usage/` — usage by model and day, and the savings series
+  - `work-events/` — what actors did, one row per session event
 
   Note: `activity-heatmap/`, `health-monitor/`, `execution-graph/`, and `node-registry/` are **no longer present** in `src/components/dashboard/`.
 
@@ -138,14 +150,12 @@ All four implementation parts are complete. The application runs, type-checks, a
 
 - Conversational builder interface for generating and modifying dashboards via natural language.
 - `page-agent` integration for AI-driven dashboard composition.
-- XYFlow-based canvas for visualizing proposed dashboard layouts before applying them.
-- Config generation from natural language instructions validated against each widget's `configSchema`.
+- Agent actions validated by `validateAgentAction` (`src/agent/actions.ts`), which checks action names and parameters.
 
 **Key files:**
 
-- `src/pages/DashboardView.tsx` — the composable builder page (`activePage` default arm in `src/App.tsx`); there is no separate `DashboardBuilder.tsx`
+- `src/pages/DashboardView.tsx` — the composable builder page (the `dashboard` page at `/dashboard`; the app opens on Overview); there is no separate `DashboardBuilder.tsx`
 - `src/agent/AgentOrchestrator.tsx`, `src/agent/usePageAgent.ts` — conversational agent orchestration, mounted from `src/App.tsx`
-- `@xyflow/react` — canvas for layout visualization
 
 ---
 

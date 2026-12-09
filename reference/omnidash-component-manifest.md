@@ -29,7 +29,7 @@ A `ComponentManifest` describes a single dashboard widget to the component regis
 
 The registry discovers manifests from two sources:
 
-1. **In-repo MVP manifests** — `MVP_COMPONENTS` in `scripts/generate-registry.ts`.
+1. **In-repo MVP manifests** — `MVP_COMPONENTS` in `scripts/generate-registry.ts`, keyed by component name.
 2. **External package manifests** — declared in `@omninode/*` npm packages via the `"dashboardComponents"` field in their `package.json`.
 
 ---
@@ -44,6 +44,7 @@ interface ComponentManifest {
   category: ComponentCategory; // 'cost' | 'activity' | 'quality' | 'health'
   version: string;       // semver
   implementationKey: string; // path within componentImports map in index.ts
+  kind?: 'chart' | 'table' | 'metric_card' | 'status_grid' | 'event_feed' | 'alert_banner';
   paletteVisibility?: 'visible' | 'hidden';
   authorityLabel: 'projection-backed' | 'runtime-observed' | 'degraded' | 'hidden';
 
@@ -66,6 +67,8 @@ interface ComponentManifest {
   emptyState: {
     message: string;  // shown when no data is available
     hint?: string;    // optional guidance for the user
+    waits_on: string[]; // required, non-empty: the topic(s) the empty state waits on;
+                        // each must be one of dataSources[].topic when topics are declared
     reasons?: Partial<Record<EmptyStateReason, { message: string; cta?: string }>>;
                       // per-reason messages; preferred over `message` when present
   };
@@ -91,6 +94,8 @@ Accepted labels:
 - `hidden`: the panel is not demo-visible from the palette because the backing projection path is absent, broken, or shape-incompatible.
 
 Hidden panels must use `paletteVisibility: 'hidden'` and `authorityLabel: 'hidden'`. Visible panels must not use `authorityLabel: 'hidden'`.
+
+`validateComponentManifest` also checks that `minSize <= defaultSize <= maxSize`, that every `websocket` or `projection` data source declares a non-empty `topic`, that `kind` (when present) is one of the listed values, and that `emptyState.waits_on` is present and non-empty.
 
 Proof packets must record the authority label beside the screenshot and browser network trace. Nonblank UI is not proof; fresh projection-backed, correlation-linked data is proof.
 
@@ -139,7 +144,7 @@ interface ComponentEvent {
 
 - What config keys a widget accepts.
 - Types, defaults, and constraints for each key.
-- Validation of `DashboardLayoutItem.config` on dashboard load.
+- Validation of per-instance `config` in the Configure Widget form.
 - Config panel UI generation in edit mode (the frame generates form controls from the schema).
 - Generated dashboard configs (an automated builder reads the schema to know what is valid).
 
@@ -176,19 +181,20 @@ Notably, `upstream-blocked` MUST be declared for any widget whose `projectionSch
 
 ## implementationKey Convention
 
-The `implementationKey` matches an entry in the `componentImports` lazy-import map in `src/components/dashboard/index.ts`:
+The `implementationKey` matches an entry in the `componentImports` lazy-import map in `src/components/dashboard/index.ts`. Most keys are adapter keys:
 
 ```ts
 // index.ts
-export const componentImports: Record<string, () => Promise<{ default: ComponentType<WidgetProps> }>> = {
-  'cost-trend/CostTrend': lazy(() => import('./cost-trend/CostTrend')),
+export const componentImports: Record<string, ReturnType<typeof lazy>> = {
+  'ITrendChartAdapter/threejs': lazy(() => import('./cost-trend/CostTrendAdapter')),
+  'delegation/DelegationMetrics': lazy(() => import('./delegation/DelegationMetrics')),
   // ...
 };
 ```
 
-Convention: `'<widget-dir>/<ComponentName>'`
+Keys are either an adapter key (`'ITrendChartAdapter/threejs'`) or `'<widget-dir>/<ComponentName>'`; the convention is not uniform.
 
-If a manifest's `implementationKey` has no matching entry in `componentImports`, the widget appears in the palette with `status: 'not_implemented'` and cannot be placed on a dashboard. The registry does not crash.
+If a manifest's `implementationKey` has no matching entry in `componentImports`, or the manifest is hidden from the palette, the widget appears in the palette with `status: 'not_implemented'` and cannot be placed on a dashboard. If a declared projection topic resolves to no runtime topic symbol, the status is `error`. The registry does not crash.
 
 ---
 
@@ -196,28 +202,27 @@ If a manifest's `implementationKey` has no matching entry in `componentImports`,
 
 ```typescript
 const costTrendManifest: ComponentManifest = {
-  name: 'cost-trend',
+  name: 'cost-trend-panel',
   displayName: 'Cost Trend',
-  description: 'Stacked cost chart across cost categories over time.',
+  description: 'LLM cost trends over time rendered as a stacked area or bar chart.',
   category: 'cost',
-  version: '1.0.0',
-  implementationKey: 'cost-trend/CostTrend',
+  version: '3.0.0',
+  implementationKey: 'ITrendChartAdapter/threejs',
   paletteVisibility: 'visible',
   authorityLabel: 'projection-backed',
   configSchema: {
     type: 'object',
     properties: {
-      dimension: {
-        type: 'string',
-        enum: ['2d', '3d'],
-        default: '2d',
-        description: 'Chart dimension variant',
-      },
       style: {
         type: 'string',
         enum: ['area', 'bar'],
         default: 'area',
-        description: 'Chart style (only meaningful in 3D mode)',
+        description: 'Stacked area bands or stacked bar columns.',
+      },
+      granularity: {
+        type: 'string',
+        enum: ['hour', 'day'],
+        default: 'hour',
       },
     },
     additionalProperties: false,
@@ -225,7 +230,7 @@ const costTrendManifest: ComponentManifest = {
   dataSources: [
     {
       type: 'projection',
-      topic: 'onex.evt.<domain>.cost-ledger.v1',
+      topic: 'onex.snapshot.projection.llm_cost.v1',
       required: true,
       purpose: 'initial_fetch',
     },
@@ -234,12 +239,13 @@ const costTrendManifest: ComponentManifest = {
     emits: [],
     consumes: [{ name: 'time_range_changed' }],
   },
-  defaultSize: { w: 6, h: 4 },
-  minSize: { w: 3, h: 3 },
-  maxSize: { w: 12, h: 8 },
+  defaultSize: { w: 8, h: 5 },
+  minSize: { w: 4, h: 3 },
+  maxSize: { w: 12, h: 10 },
   emptyState: {
     message: 'No cost data available',
     hint: 'Start a workflow to generate cost events.',
+    waits_on: ['onex.snapshot.projection.llm_cost.v1'],
     reasons: {
       'upstream-blocked': {
         message: 'Cost projection is degraded upstream',
@@ -257,8 +263,8 @@ const costTrendManifest: ComponentManifest = {
 Manifests are registered in `scripts/generate-registry.ts` under `MVP_COMPONENTS`:
 
 ```ts
-export const MVP_COMPONENTS: Record<string, ComponentManifest> = {
-  'cost-trend/CostTrend': costTrendManifest,
+const MVP_COMPONENTS: Record<string, ComponentManifestDraft> = {
+  'cost-trend-panel': costTrendManifest,
   // ...
 };
 ```
@@ -275,7 +281,7 @@ This rewrites `src/registry/component-registry.json`. Do not hand-edit that file
 
 ## Related
 
-- [`reference/omnidash-dashboard-definition.md`](omnidash-dashboard-definition.md) — `DashboardDefinition` schema (uses manifests for `config` validation)
+- [`reference/omnidash-dashboard-definition.md`](omnidash-dashboard-definition.md) — `DashboardDefinition` schema (per-widget `config` is validated against the manifest's `configSchema` in the Configure Widget form)
 - [`architecture/omnidash-composable-frame.md`](../architecture/omnidash-composable-frame.md) — how the registry discovers and resolves manifests
 - [`guides/omnidash-development.md`](../guides/omnidash-development.md) — step-by-step widget addition guide
 - Source: `shared/types/component-manifest.ts`
