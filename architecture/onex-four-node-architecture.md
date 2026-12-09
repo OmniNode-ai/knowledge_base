@@ -14,7 +14,7 @@ summary: "Documents the ONEX Four-Node Architecture design pattern and each node
 
 # ONEX Four-Node Architecture
 
-ONEX builds every capability from three pieces: a **contract**, a **node** and a **handler**. The node is one of four archetypes — EFFECT, COMPUTE, REDUCER or ORCHESTRATOR — and the archetype decides what the node is allowed to produce. This page explains the four archetypes, how a message travels through a node, and where each part lives in the source.
+The node is one of four archetypes — EFFECT, COMPUTE, REDUCER or ORCHESTRATOR — and the archetype decides what the node is allowed to produce. This page explains the four archetypes, how a message travels through a node, and where each part lives in the source.
 
 ## The three pieces
 
@@ -36,7 +36,6 @@ ONEX builds every capability from three pieces: a **contract**, a **node** and a
 2. **The runtime receives a message and picks the handler.** The handler is bound in the contract: the `handler` block names `module`, `class` and `input_model`, and the `handler_routing` block names a `default_handler` (`module:ClassName`) or a list of routing entries. Routing strategies are `operation_match`, `payload_type_match` and `topic_pattern` (`EnumHandlerRoutingStrategy`).
 3. **The runtime calls the handler.** It builds a typed request from the incoming message and calls `handle`.
 4. **The runtime classifies what `handle` returns.** In `omnibase_infra`, `src/omnibase_infra/runtime/auto_wiring/handler_wiring.py` maps the return value onto the dispatch result.
-5. **The runtime publishes** each event to the topic the contract resolves for it.
 
 Because the handler is only `handle(request) -> response`, it can be tested by constructing a request model and calling the method, with no bus and no broker.
 
