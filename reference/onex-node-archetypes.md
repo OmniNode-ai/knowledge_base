@@ -23,7 +23,7 @@ Every ONEX node is one of four archetypes: EFFECT, COMPUTE, REDUCER or ORCHESTRA
 | REDUCER | Folding events into state | Projections | `REDUCER_GENERIC` | `reducer` | `pure` / `true` |
 | ORCHESTRATOR | Coordinating a multi-step workflow | Events and intents | `ORCHESTRATOR_GENERIC` | `orchestrator` | `impure` / `false` |
 
-Values in the last three columns are what `onex new node --type <archetype>` writes (`omnibase_core`, `src/omnibase_core/cli/cli_new.py`). The "`ModelHandlerOutput` allows" column is what that model's validator enforces each time one is built (`omnibase_core`, `src/omnibase_core/models/dispatch/model_handler_output.py`): EFFECT and ORCHESTRATOR may emit events; only ORCHESTRATOR may emit intents; only REDUCER may emit projections; only COMPUTE returns a result. A handler that returns its own typed model is classified by the bus runtime instead: a REDUCER's becomes projections (unless the contract declares it under `published_events`), and any other node's is published as an event.
+Values in the last three columns are what `onex new node --type <archetype>` writes (`omnibase_core`, `src/omnibase_core/cli/cli_new.py`). The "`ModelHandlerOutput` allows" column is what that model's validator enforces each time one is built (`omnibase_core`, `src/omnibase_core/models/dispatch/model_handler_output.py`): EFFECT and ORCHESTRATOR may emit events; only ORCHESTRATOR may emit intents; only REDUCER may emit projections; only COMPUTE returns a result. A handler that returns its own typed model is classified by the bus runtime instead: a REDUCER's becomes projections (unless the contract declares it under `published_events`, or declares a `state_io` block), and any other node's is published as an event.
 
 COMPUTE and REDUCER are pure: no I/O, and the same input gives the same output. Side effects belong in EFFECT nodes, and an ORCHESTRATOR coordinates the nodes that do the work rather than holding business logic. Some existing code does not yet follow these rules.
 
@@ -48,7 +48,7 @@ The contract declares the node's behaviour, including its topics, rather than co
 
 ## The contract
 
-The scaffold's contract template, with its `${...}` placeholders:
+The scaffold's contract template, with its `${...}` placeholders and with the two comment blocks above `handler` and `terminal_event` left out:
 
 ```yaml
 name: ${node_name}

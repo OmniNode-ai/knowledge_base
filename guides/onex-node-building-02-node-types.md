@@ -70,7 +70,7 @@ descriptor:
 
 An **event** is a fact published on the bus. An **intent** is a typed request that some side effect should happen, to be carried out elsewhere. A **projection** is a read model: state kept so that it can be read.
 
-`ModelHandlerOutput` in `omnibase_core` enforces the table each time one is built. It rejects, for example, a reducer output that carries intents, with a `ModelOnexError` whose message begins `REDUCER cannot emit intents[] (pure fold - projections[] only).` When a handler simply returns its typed response model, the runtime in `omnibase_infra` classifies it by the contract's `node_type`: for a reducer the return becomes projections (unless the contract lists that model under `published_events`), and for any other node, a compute node included, it is published as an event.
+`ModelHandlerOutput` in `omnibase_core` enforces the table each time one is built. It rejects, for example, a reducer output that carries intents, with a `ModelOnexError` whose message begins `REDUCER cannot emit intents[] (pure fold - projections[] only).` When a handler simply returns its typed response model, the runtime in `omnibase_infra` classifies it by the contract's `node_type`: for a reducer whose contract declares no `state_io` block the return becomes projections (unless the contract lists that model under `published_events`), and for any other node, a compute node included, it is published as an event.
 
 ## EFFECT: talk to the outside world
 

@@ -45,7 +45,7 @@ handler_routing:
 
 `handler_routing` can also hold a `routing_strategy` (`operation_match`, `payload_type_match` or `topic_pattern`) with a list of `handlers` entries.
 
-Two runtimes call handlers:
+Handlers are called by the local runtime and by the bus runtime:
 
 - **The local runtime**, `RuntimeLocal` (`omnibase_core.runtime.runtime_local`), calls `handle`.
 - **The bus runtime** in `omnibase_infra` wires handlers from contracts in `src/omnibase_infra/runtime/auto_wiring/handler_wiring.py`. It calls `handle_async` when the handler class declares one, and `handle` otherwise. A handler declared with a typed request receives a validated payload model and may be sync or async.
@@ -54,7 +54,7 @@ Two runtimes call handlers:
 
 A canonical handler returns its own typed response model. The bus runtime turns the return value into a dispatch result:
 
-- a typed model from a node whose contract `node_type` begins with `REDUCER` (in any case) becomes **projections**, unless the returned model is one the contract's `published_events` declares as an event; a sequence of models from such a node becomes several projections;
+- a typed model from a node whose contract `node_type` begins with `REDUCER` (in any case) and that declares no `state_io` block becomes **projections**, unless the returned model is one the contract's `published_events` declares as an event; a sequence of models from such a node becomes several projections;
 - a typed model from any other node, a COMPUTE node included, becomes an **event**, and a sequence of models fans out into several events;
 - a `ModelHandlerOutput` is taken apart into its events, intents and projections, and its `result` (a `ModelIntent` becomes an intent, any other model an event).
 

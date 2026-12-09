@@ -60,7 +60,7 @@ Some existing code does not yet follow these rules.
 3. **The runtime owns the envelope.** It validates the message payload into the handler's request model and calls the handler with that model. A handler of the canonical shape never sees the event envelope. The bus runtime in `omnibase_infra` calls `handle_async` when the handler class declares one, and `handle` otherwise.
 4. **The runtime classifies what the handler returns.** In `omnibase_infra`, `src/omnibase_infra/runtime/auto_wiring/handler_wiring.py` maps the return value onto the dispatch result:
    - a returned `ModelHandlerOutput` is taken apart into its events, intents and projections, and its `result` (a `ModelIntent` becomes an intent, any other model an event);
-   - for a node whose contract `node_type` begins with `REDUCER` (in any case), a returned typed model, or a sequence of them, becomes projections, unless the returned model is one the contract's `published_events` declares as an event;
+   - for a node whose contract `node_type` begins with `REDUCER` (in any case) and that declares no `state_io` block, a returned typed model, or a sequence of them, becomes projections, unless the returned model is one the contract's `published_events` declares as an event;
    - for any other node, a COMPUTE node included, a returned typed model is published as an event, and a sequence of models fans out into several events.
 
 Because the handler is a plain class with a typed request and a typed response, it can be tested by constructing a request model and calling `handle`, with no bus and no broker. `handle` stays the test and standalone entry point even where a class also declares `handle_async`.
