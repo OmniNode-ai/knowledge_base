@@ -22,9 +22,7 @@ the payload, running the node and extracting the result all happen inside the
 command and says how to present what it prints.
 
 The validator is `omnibase_core.validators.skill_dispatch_receipt_mode` in
-omnibase_core. omniclaude runs it over the whole skills tree in the
-`skill-receipt-mode-gate` CI job, which runs on changes to the skills tree, the
-allowlist, the wrapper script or the workflow file:
+omnibase_core. Its command line:
 
 ```bash
 python -m omnibase_core.validators.skill_dispatch_receipt_mode \
@@ -47,29 +45,9 @@ It applies four checks to every skill:
 
 `skill_kind` may sit at the top level of the front matter or under `metadata` (as `onex.skill_kind` or `skill_kind`).
 
-### The ratchet allowlist
-
 Skills written before the gate existed and not yet converted are listed in
 `.onex_ratchets/skill_receipt_mode_allowlist.yaml` in omniclaude, and their
-findings are tolerated. The file's header says the list is meant to shrink. The
-validator fails if:
-
-- a skill that is not listed has findings (so a new skill must pass);
-- a listed skill now passes (a stale entry that must be removed);
-- a listed skill no longer exists.
-
-The validator does not compare the list with an earlier version, so keeping it from
-growing is a review rule, not a check. A skill that does not run a node declares
-`skill_kind: methodology` instead of asking for an allowlist entry.
-
-### Other checks on skills
-
-The receipt-mode gate is not the only CI job that reads `plugins/onex/skills`. The
-Skill Hygiene job (`node_validate_skills_compute`, run with `--strict`) additionally
-requires that directory names use underscores, not dashes; that each skill directory
-has a `SKILL.md`; that a `name:` in the front matter, when present, equals the
-directory name; and that no `.py` file sits under a skill unless an ancestor
-directory starts with `_`.
+findings are tolerated.
 
 ## Dispatch skill shape
 
@@ -81,55 +59,17 @@ A compliant dispatch skill looks like `plugins/onex/skills/hostile_reviewer/`:
 - `prompt.md`: the single command and how to present its result.
 - `topics.yaml`: the skill's Kafka topics.
 
-The command line in `hostile_reviewer/prompt.md`:
-
-```bash
-uv run onex skill hostile_reviewer [--pr-number <n>] [--repo <v>] [--file-path <v>] [--models <a,b>] [--dry-run]
-```
-
-The command prints exactly one JSON object, a `ModelSkillResult`, to stdout:
-`status` (a value of `EnumSkillResultStatus` in omnibase_core, such as `success`,
-`partial`, `failed` or `error`), `result` (the backing node's full result) and
-`artifact_refs` (handles to the captured runtime log and full result).
-Runtime logs go to a capture file, not to Claude's context. On a non-zero exit the
-error is inside `result`; the prompt tells Claude to report it rather than fall
-back to doing the work inline.
-
-### The backing mapping
+When `onex skill` runs, runtime logs go to a capture file, not to Claude's context.
 
 `onex skill <name>` finds the node through `src/omnibase_infra/cli/skill_mapping.yaml`
 in omnibase_infra. A dispatch skill without an entry there returns "Unknown skill".
-Each entry has these fields:
-
-| Field | Meaning |
-|---|---|
-| `skill_name` | name as invoked: `onex skill <skill_name>` |
-| `node_name` | the backing node, an entry in the `onex.nodes` entry-point group |
-| `result_model` | optional; a core or infra result model (a market-owned result is never named here) |
-| `event_bus` | backend override (default `inmemory`) |
-| `publish_terminal_to_lane` | optional lane on which to publish the result to the contract's terminal event |
-| `timeout` | dispatch timeout in seconds (default 300) |
-| `args` | CLI argument to payload field specs: `name`, `payload_field`, `arg_type`, and optional `default`, `required` and `positional` |
-| `static_payload` | payload fields set regardless of arguments |
-| `task_class` | optional; names the payload fields (`target_field`, `prompt_field`) from which the task-class contract resolves a task class (used by `delegate`) |
-
-`arg_type` is `string`, `integer`, `boolean` (a presence flag), `string_list`
-(comma-separated) or `json` (a JSON document). The mapping file's comments say only
-fields the node's request model accepts can be arguments.
+[Adding a Skill](adding-a-skill.md) shows an entry.
 
 ## Methodology skills
 
-A methodology skill is a procedure Claude follows. It may hold `prompt.md` and
-other supporting files, and the receipt-mode gate checks only its `skill_kind`
-(Skill Hygiene still refuses `.py` files outside `_`-prefixed directories). When it
-does reference a file in its own directory, use the plugin root variable:
+A methodology skill is a procedure Claude follows. When it references a file in its
+own directory, use the plugin root variable:
 `${CLAUDE_PLUGIN_ROOT}/skills/<skill_name>/<file>`.
-
-A skill that coordinates other agents should state its dispatch rules in its own
-`SKILL.md`. For an example, see the "Dispatch Contracts" section of
-`plugins/onex/skills/multi_agent/SKILL.md` (a skill still on the allowlist), which
-forbids the orchestrator from editing files itself and keeps git operations out of
-the agents it spawns.
 
 Good practice for any skill:
 
@@ -140,8 +80,7 @@ Good practice for any skill:
 
 ## Output suppression
 
-What a skill's shell command prints reaches Claude's context, so skill prompts keep
-it small. The output suppression contract, written at the top of
+The output suppression contract, written at the top of
 `tests/unit/skills/test_output_suppression.py` in omniclaude, is:
 
 - `grep` calls in bash blocks are followed by `| head`, `| wc`, or use `-l`/`-c`;
@@ -155,7 +94,5 @@ In practice that means one of three patterns: discard output Claude does not nee
 `| head -20`, `--tail 20`), or have the command print one compact JSON result on
 stdout, as `onex skill` does.
 
-That test file checks the `prompt.md` of three named skills (`aislop_sweep`,
-`merge_sweep`, `local_review`), and only for the `grep`, `gh pr list`, `pre-commit`
-and `pytest` rules. A new skill is not scanned automatically, so follow the contract
-by hand. Dispatch skills meet it by construction.
+That test does not scan a new skill automatically, so follow the contract by hand.
+Dispatch skills meet it by construction.

@@ -17,28 +17,16 @@ skills of the full OmniNode plugin live in the omniclaude repository under
 skill name, in snake_case (`hostile_reviewer`, `merge_sweep`), and Claude Code
 invokes it with the plugin's namespace: `/onex:hostile_reviewer`.
 
-This guide is for contributors to that full plugin. The public plugin a user
-installs from the `omninode-tools` marketplace is built from
-`plugins/onex-delegate` and ships one skill, `/onex:delegate`; the repository
-publishes the skills you add here only through the developer marketplace (see
-[Deploy](#deploy)).
+This guide is for contributors to that full plugin.
 
 Every skill declares one of two kinds in its front matter:
 
-| `skill_kind` | What the skill is | What its directory may hold |
-|---|---|---|
-| `dispatch` | One `onex skill <name>` command that runs a backing node and prints one typed result | Markdown, plus `topics.yaml`; no Python or shell files and no `_lib/` directory |
-| `methodology` | A written procedure that Claude follows step by step | `SKILL.md`, and supporting files such as `prompt.md` |
+| `skill_kind` | What the skill is |
+|---|---|
+| `dispatch` | One `onex skill <name>` command that runs a backing node and prints one typed result |
+| `methodology` | A written procedure that Claude follows step by step |
 
-A missing or invalid `skill_kind` fails the repository's `skill-receipt-mode-gate`
-check, unless the skill is on that check's allowlist of older skills.
-[Authoring an ONEX Skill](authoring-an-onex-skill.md) lists the rules the check
-enforces.
-
-**Before creating a skill**, decide where the logic belongs. A skill in omniclaude
-is the invocation surface; multi-step workflows, state kept across steps, retries
-and long-running background processes belong in a node in omnimarket, which a
-dispatch skill then calls. See
+**Before creating a skill**, decide where the logic belongs. See
 [Skill Lifecycle](../architecture/omniclaude-skill-lifecycle.md) for the full
 decision rule and examples.
 
@@ -68,10 +56,7 @@ Use this path when the work is done by a node. The skill itself carries no logic
        - {name: dry-run, payload_field: dry_run, arg_type: boolean, default: false}
    ```
 
-   Each arg becomes a field of the node's input payload. `arg_type` is one of
-   `string`, `integer`, `boolean` (a presence flag such as `--dry-run`),
-   `string_list` (split on commas) or `json` (the value is parsed as a JSON
-   document).
+   Each arg becomes a field of the node's input payload.
 
 3. **Write the skill directory** in omniclaude:
 
@@ -105,10 +90,6 @@ Use this path when the work is done by a node. The skill itself carries no logic
    and a `topics.yaml` whose header calls it the source of truth for the skill's
    Kafka topics.
 
-A dispatch skill directory may not contain `.py`, `.sh`, `.bash` or `.zsh` files or
-a `_lib/` directory, and its markdown may not call `onex run`, `onex node` or
-`onex run-node` directly.
-
 ---
 
 ## Path 2: a methodology skill
@@ -137,25 +118,20 @@ skill_kind: methodology
 What the skill does, when to use it, and the steps Claude follows.
 ```
 
-The receipt-mode check sets no heading requirements for a methodology skill. Write
-the body so Claude can follow it during execution: short sections, numbered steps,
-and explicit exit criteria.
+Write the body so Claude can follow it during execution: short sections, numbered
+steps, and explicit exit criteria.
 
 ---
 
 ## Deploy
 
-Skills live in the full plugin `plugins/onex`, which the repository publishes only
-through the developer marketplace `omninode-tools-dev`. From the root of an
-omniclaude checkout:
+From the root of an omniclaude checkout:
 
 ```bash
 claude plugin marketplace add plugins/onex-dev-marketplace   # first time only
 claude plugin marketplace update omninode-tools-dev
 claude plugin uninstall onex@omninode-tools-dev && claude plugin install onex@omninode-tools-dev
 ```
-
-The first time, run only the `install` command.
 
 Start a new Claude Code session and invoke the skill:
 
@@ -168,15 +144,6 @@ If the skill does not appear:
 1. Check that `plugins/onex/skills/my_skill/SKILL.md` exists and starts with a
    `---` front matter block.
 2. Start a new session so Claude Code reloads the plugin.
-3. Check the tree Claude Code actually loads, not the plugin cache:
-
-   ```bash
-   READBACK=plugins/onex/hooks/lib/plugin_deploy_readback.py
-   python3 "$READBACK"                                  # full readback
-   LOAD_PATH=$(python3 "$READBACK" --json --no-fetch | jq -r '.resolved_load_path // empty')
-   [ -n "$LOAD_PATH" ] || { echo "load path unresolved — fix that first"; exit 1; }
-   ls "$LOAD_PATH/skills/"
-   ```
 
 ---
 
