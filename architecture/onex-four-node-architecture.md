@@ -57,10 +57,10 @@ Some existing code does not yet follow these rules.
 
 1. **The contract declares the topics** the node subscribes to and publishes on. Node code does not name topics. Topics carry no environment prefix; `omnibase_infra` states that "Environment prefixes (dev., prod., etc.) must NOT appear on the wire" (`src/omnibase_infra/topics/__init__.py`). The form of a topic name is in the [node archetypes reference](../reference/onex-node-archetypes.md#topic-names).
 2. **The runtime receives a message and picks the handler.** The handler is bound in the contract: the `handler` block names `module`, `class` and `input_model`, and the `handler_routing` block names a `default_handler` (`module:ClassName`) or a list of routing entries. Routing strategies are `operation_match`, `payload_type_match` and `topic_pattern` (`EnumHandlerRoutingStrategy`).
-3. **The runtime owns the envelope.** It validates the message payload into the handler's request model and calls the handler with that model. A handler of the canonical shape never sees the event envelope. The bus runtime in `omnibase_infra` calls `handle_async` when the handler class declares one, and `handle` otherwise.
+3. **The runtime owns the envelope.** It validates the message payload into the handler's request model and calls the handler with that model. A handler of the canonical shape never sees the event envelope.
 4. **The runtime turns what the handler returns into the node's outputs.** The handler returns its typed response model, or a `ModelHandlerOutput` when it emits intents, and the runtime turns that return into what the archetype may produce: events, a typed result, projections, or events and intents.
 
-Because the handler is a plain class with a typed request and a typed response, it can be tested by constructing a request model and calling `handle`, with no bus and no broker. `handle` stays the test and standalone entry point even where a class also declares `handle_async`.
+Because the handler is a plain class with a typed request and a typed response, it can be tested by constructing a request model and calling `handle`, with no bus and no broker.
 
 ## Where it lives
 

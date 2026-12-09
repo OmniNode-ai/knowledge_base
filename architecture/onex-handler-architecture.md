@@ -48,7 +48,7 @@ handler_routing:
 Handlers are called by the local runtime and by the bus runtime:
 
 - **The local runtime**, `RuntimeLocal` (`omnibase_core.runtime.runtime_local`), calls `handle`.
-- **The bus runtime** in `omnibase_infra` wires handlers from contracts in `src/omnibase_infra/runtime/auto_wiring/handler_wiring.py`. It calls `handle_async` when the handler class declares one, and `handle` otherwise. A handler declared with a typed request receives a validated payload model and may be sync or async.
+- **The bus runtime** in `omnibase_infra` wires handlers from contracts in `src/omnibase_infra/runtime/auto_wiring/handler_wiring.py`.
 
 ## What a handler may return
 
@@ -78,7 +78,7 @@ A COMPUTE output without a result is rejected unless `allow_void_compute=True`. 
 
 ## Testing a handler
 
-A unit test constructs a request model and calls `handle`. No bus, broker or envelope is needed, and `handle` stays the test and standalone entry point even where a class also declares `handle_async`. The `omnimarket` compute node `node_adr_draft_generation_compute` keeps its tests beside the node, in `tests/test_handler_adr_generation.py`, and they call `HandlerADRGeneration().handle(...)` with a `ModelADRGenerationRequest`.
+A unit test constructs a request model and calls `handle`. No bus, broker or envelope is needed. The `omnimarket` compute node `node_adr_draft_generation_compute` keeps its tests beside the node, in `tests/test_handler_adr_generation.py`, and they call `HandlerADRGeneration().handle(...)` with a `ModelADRGenerationRequest`.
 
 ## Where it lives
 
