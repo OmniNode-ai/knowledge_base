@@ -41,7 +41,7 @@ A developer therefore:
 
 ## Example
 
-Most omnimarket exposures that declare a `cursor_column` name `projection_cursor`. In most of those tables it is a `BIGSERIAL` column the database assigns on insert; `node_evidence_dashboard_reducer` stores it as text taken from the event. A writer that revises rows in place re-stamps the column from its own sequence. In `node_projection_usage_by_model_day`, `handlers/handler_usage_by_model_day_writer.py` does this:
+Most omnimarket exposures that declare a `cursor_column` name `projection_cursor`. In most of those tables it is a `BIGSERIAL` column the database assigns on insert; `node_evidence_dashboard_reducer` stores it as text taken from the event. Some writers that revise rows in place re-stamp the column from its sequence. In `node_projection_usage_by_model_day`, `handlers/handler_usage_by_model_day_writer.py` does this:
 
 ```sql
 UPDATE public.usage_by_model_day AS agg
@@ -58,6 +58,8 @@ Elsewhere, "cursor" names other things. The projection API's `since` parameter (
 ## Where the code does otherwise
 
 `ModelCursorContract` admits `cursor_type="timestamp"`. A timestamp is not a canonical sequence, and [Ordering Must Be Explicit and Contracted](ordering-must-be-explicit.md) says event time may be used only when its clock authority is defined by contract. A projection that chooses `timestamp` should name that authority in its contract.
+
+Not every writer that revises a row in place re-stamps its cursor. The writer of `node_projection_topic_activity` updates a topic's row on conflict and leaves `projection_cursor` at the value assigned on insert, so a `since` walk that has passed that row does not return the revision.
 
 ## Related
 

@@ -62,7 +62,7 @@ omnibase_infra also ignores a stale heartbeat in SQL. `src/omnibase_infra/runtim
 
 ## What breaking it looks like
 
-A reducer that applies every event it receives regresses state when an older event arrives late. A reducer that reads a file or calls a client to decide is no longer reproducible from its inputs. The purity check catches the second case at pull-request time. The purity check does not see the first case. What catches it is the node's own tests of out-of-order handling, so write one for every reducer.
+A reducer that applies every event it receives regresses state when an older event arrives late. A reducer that reads a file or calls a client to decide is no longer reproducible from its inputs. The purity check catches the second case: omnibase_core runs it as a CI job, and omnimarket runs it only as a commit-time hook. The purity check does not see the first case. What catches it is the node's own tests of out-of-order handling, so write one for every reducer.
 
 ## Where the code does otherwise
 
