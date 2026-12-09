@@ -1,6 +1,6 @@
 ---
 type: guide
-status: current
+status: stale
 date: "2026-09-02"
 title: "Circuit Breaker Implementation Guide"
 topics: [omnibase-infra, circuit, breaker, implementation]
@@ -10,6 +10,8 @@ refs: []
 <!-- Migrated from omnibase_infra:docs/patterns/circuit_breaker_implementation.md on 2026-09-02. -->
 
 # Circuit Breaker Implementation Guide
+
+> **Stale: this page describes a hand-written circuit breaker class as it was proposed, and is kept for reference.** That class was never shipped; the current implementation is `MixinAsyncCircuitBreaker` in the `omnibase_infra.mixins` package of the `omnibase_infra` repository, configured through `ModelCircuitBreakerConfig`.
 
 ## Overview
 
