@@ -28,7 +28,7 @@ Cross-source global ordering is valid only when a shared ingest ledger, or equiv
 
 ## What it means in practice
 
-A projection that serves ordered rows names the field that orders them and a tie-breaker, and readers sort by those fields, not by insertion order or by a write timestamp. A projection that applies updates records the position of the last event it applied and refuses an older one, so a late delivery cannot overwrite newer state. A Kafka offset orders events only within one partition of one topic, and an event time is the time the producer recorded, never one a consumer stamps with its own clock.
+A projection that serves ordered rows names the field that orders them and a tie-breaker, and readers sort by those fields, not by insertion order or by a write timestamp. A projection that applies updates records the position of the last event it applied and refuses an older one, so a late delivery cannot overwrite newer state. A Kafka offset orders events only within one partition of one topic.
 
 ## Where it is enforced
 

@@ -39,13 +39,11 @@ Mixing transport and projection semantics creates nondeterminism.
 
 ## What it means in practice
 
-The code that takes an event off the bus decides whether it can be delivered and delivers it; it does not decide what the event means. Envelope checks, schema validation, duplicate detection and dead-lettering belong to the transport and dispatch layer, and reducers and the derivation of state belong to a projection handler that a contract names. The transport never fills in a fact the producer did not record, such as an event time or a tenant.
+The code that takes an event off the bus decides whether it can be delivered and delivers it; it does not decide what the event means. Envelope checks, schema validation, duplicate detection and dead-lettering belong to the transport and dispatch layer, and reducers and the derivation of state belong to a projection handler that a contract names.
 
 ## Where it is enforced
 
 - In `omnibase_infra`, `EnumDlqFailureClass` (`src/omnibase_infra/enums/enum_dlq_failure_class.py`) names why a message was dead-lettered, such as `PUBLISHER_MALFORMED` (the payload failed validation for every candidate model), which the dispatch engine assigns.
-- In `omnibase_infra`, `_extract_projection_envelope_timestamp` in `src/omnibase_infra/runtime/auto_wiring/handler_wiring.py` passes on the producer's `envelope_timestamp` only when it is a timezone-aware `datetime`, and otherwise returns `None`.
-- In the same module, `_extract_projection_envelope_tenant` does the same for the tenant, and when a value is absent no key is injected.
 
 ## Current limits
 
