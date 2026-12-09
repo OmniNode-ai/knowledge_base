@@ -12,7 +12,7 @@ refs: []
 
 # Handler Architecture
 
-A **handler** is the class that holds a node's logic. The node's contract (`contract.yaml`) names the handler; the runtime loads it, builds a typed request from the incoming message, calls it, and publishes what it returns. This page describes the handler's shape, how the runtime finds and calls it, and how the shape is checked. For a step-by-step walk-through, see the [handler authoring guide](../guides/handler-authoring-guide.md).
+A **handler** is the class that holds a node's logic. The node's contract (`contract.yaml`) names the handler; the runtime loads it, builds a typed request from the incoming message and calls it. This page describes the handler's shape, how the runtime finds and calls it, and how the shape is checked. For a step-by-step walk-through, see the [handler authoring guide](../guides/handler-authoring-guide.md).
 
 ## The shape
 

@@ -29,7 +29,7 @@ Whatever its type, a node is three things in one directory:
 - a **handler** class that holds all the logic, with one entry point, `handle(self, request: ModelX) -> ModelY`;
 - the **models**: the typed request and response, one Pydantic model per file.
 
-The runtime receives a message from the bus, validates it into the request model, calls `handle`, and publishes what comes back to the topic the contract declares. So a handler is tested by constructing a request and calling `handle`; no broker is involved.
+The runtime receives a message from the bus, validates it into the request model and calls `handle`. So a handler is tested by constructing a request and calling `handle`; no broker is involved.
 
 ## Create a node of a given type
 

@@ -28,7 +28,6 @@ ONEX builds every capability from three pieces: a **contract**, a **node** and a
 |---|---|---|
 | **EFFECT** | Touching the outside world: network, storage, message queues, files | Events |
 | **COMPUTE** | Pure, deterministic transformation with no I/O | A typed result |
-| **REDUCER** | Folding events into state | Projections (materialised read models) |
 | **ORCHESTRATOR** | Coordinating a multi-step workflow | Events and intents |
 
 If a compute node needs to emit events, it is the wrong archetype; make it an effect.
