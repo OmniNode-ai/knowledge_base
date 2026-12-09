@@ -53,7 +53,7 @@ An **execution shape** is one allowed pairing of a message category with the kin
    assert "No canonical shape" in bad.rationale
    ```
 
-5. **The output is checked against the node kind.** The `ModelHandlerOutput` model validator, `validate_node_kind_constraints`, rejects an output that breaks the table below by raising `ModelOnexError` with error code `CONTRACT_VIOLATION`, and it runs when the output is built:
+5. The `ModelHandlerOutput` model validator, `validate_node_kind_constraints`, rejects an output that breaks the table below by raising `ModelOnexError` with error code `CONTRACT_VIOLATION`, and it runs when the output is built:
 
    | Node kind | `events` | `intents` | `projections` | `result` |
    |---|---|---|---|---|

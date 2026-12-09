@@ -70,8 +70,6 @@ intent = ModelIntent(
 
 ## Rules for a pure reducer
 
-- No I/O: no database, network, file or logging calls in the transition. Describe the side effect as an intent (Form 2) or leave it to the orchestrator (Form 1).
-- No hidden inputs: take time and identifiers from the request, not from the clock or a random source.
 - No mutation: build the next state with `model_copy(update=...)` or a new model.
 
 [Node Purity Guarantees](onex-node-purity-guarantees.md) describes how purity is checked. A Form 1 handler can be tested by building the request and calling `handle()`; see [Execution Shape Examples](onex-execution-shape-examples.md#testing-a-handler).
