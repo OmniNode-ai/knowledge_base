@@ -80,7 +80,7 @@ For the effect archetype, see [Effect Subcontracts](onex-effect-subcontracts.md)
 
 ## Step 5: Test
 
-Every base class needs a container, so construct the node with a `ModelONEXContainer` (`omnibase_core.models.container.model_onex_container`), not with no arguments. Contract handling can be tested without a node: validate a YAML string with `from_yaml` and assert on the subcontract fields. For handler logic, which is where new logic belongs, construct the typed input model and call `handle()`.
+Every base class needs a container, so construct the node with a `ModelONEXContainer` (`omnibase_core.models.container.model_onex_container`), not with no arguments. Contract handling can be tested without a node: validate a YAML string with `from_yaml` and assert on the subcontract fields.
 
 ## Current limits
 
