@@ -15,7 +15,7 @@ refs: []
 
 ## Overview
 
-This template follows a real node, `node_adr_draft_generation_compute` in the public `omnimarket` repository (`src/omnimarket/nodes/node_adr_draft_generation_compute/`). It turns an extracted architecture decision into a Markdown decision-record draft, deterministically and without calling a model. The excerpts below are copied from it; replace its names with your own. The node's directory holds:
+This template follows a real node, `node_adr_draft_generation_compute` in the public `omnimarket` repository (`src/omnimarket/nodes/node_adr_draft_generation_compute/`). It turns an extracted decision into a Markdown decision-record draft, deterministically and without calling a model. The excerpts below are copied from it; replace its names with your own. The node's directory holds:
 
 ```text
 node_adr_draft_generation_compute/
