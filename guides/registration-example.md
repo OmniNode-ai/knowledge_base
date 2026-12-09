@@ -17,10 +17,10 @@ carries them out. This guide follows one node through it, in the order the messa
 and points at the code to read at each step. The reference description, with every state
 and topic, is [the registration workflow page](../architecture/registration-workflow.md).
 
-"2-way" is the name of the end-to-end test module, `test_two_way_registration_e2e.py`: the
-node talks to the platform (an introspection event, then heartbeats), and the platform talks
-back (registration events, and requests for nodes to introspect again). PostgreSQL is the
-only place a registration is stored.
+"2-way" is the name the code uses for this pattern; the end-to-end test module is
+`test_two_way_registration_e2e.py`. The node talks to the platform (an introspection event,
+then heartbeats), and the platform talks back (registration events, and requests for nodes
+to introspect again). PostgreSQL is the only registration store.
 
 All paths below are in the `omnibase_infra` repository, under `src/omnibase_infra/` unless
 they start with `tests/`.
@@ -75,8 +75,8 @@ The default heartbeat interval, 30 seconds, comes from
 ## Step 2: the contract routes the event to a handler
 
 Read `nodes/node_registration_orchestrator/contract.yaml`. The node class in `node.py`
-extends `NodeOrchestrator` from `omnibase_core` and adds nothing; behaviour comes from the
-contract. Its `event_bus.subscribe_topics` block lists the topics, and `handler_routing`
+extends `NodeOrchestrator` from `omnibase_core` and adds no behaviour (its `__init__` only
+calls the base class); behaviour comes from the contract. Its `event_bus.subscribe_topics` block lists the topics, and `handler_routing`
 maps each message type to a handler:
 
 ```yaml
@@ -145,8 +145,8 @@ The node goes straight to `ACTIVE`; nothing waits for an acknowledgement.
 ## Step 5: the runtime publishes the events and runs the intent
 
 The handler returns the decision's events and intents. The runtime publishes the events, and
-the orchestrator plugin (`nodes/node_registration_orchestrator/plugin.py`) runs the intent:
-at startup it reads the contract's `intent_routing_table` and registers
+the orchestrator plugin (`nodes/node_registration_orchestrator/plugin.py`) supplies the
+executors: at startup it reads the contract's `intent_routing_table` and registers
 `IntentEffectPostgresUpsert` for `postgres.upsert_registration` and
 `IntentEffectPostgresUpdate` for `postgres.update_registration`. The upsert writes the row
 with state `active` and a liveness deadline `ONEX_LIVENESS_INTERVAL_SECONDS` (default 60)
@@ -159,10 +159,13 @@ heartbeat produces one `postgres.update_registration` intent that moves the node
 deadline to the heartbeat time plus 90 seconds (`liveness_window_seconds`). Heartbeats for a
 node in a terminal state are ignored.
 
-The orchestrator does not watch the clock. On each runtime tick it asks the projection for
-rows whose deadline has passed, and `decide_timeout()` emits `ModelNodeLivenessExpired` for
-each one not already reported. A node that expired and starts again simply introspects
-again and is registered afresh.
+The orchestrator does not watch the clock. On each runtime tick it looks for `ACTIVE` rows
+whose liveness deadline has passed and emits `ModelNodeLivenessExpired` for each. When the
+runtime wiring has both an event bus and a projector the work is done by
+`TimeoutCoordinator`, whose emitter then sets the row to `LIVENESS_EXPIRED` so the node is
+not reported twice; otherwise the handler calls `decide_timeout()` itself. The
+[workflow page](../architecture/registration-workflow.md) has the detail. A node that
+expired and starts again simply introspects again and is registered afresh.
 
 ## Running the flow yourself
 
@@ -189,8 +192,7 @@ uv run pytest tests/integration/registration/e2e/ -v
   `ModelIntent`; the runtime picks the executor from the intent type.
 - **Injected time.** Handlers take `now` from the request, and timeouts are evaluated on
   runtime ticks rather than on timers inside the orchestrator.
-- **Idempotency.** A repeated introspection for an active node is a no-op, and a timeout
-  already reported is not reported twice.
+- **Idempotency.** A repeated introspection for an active node is a no-op.
 
 ## Related Documentation
 

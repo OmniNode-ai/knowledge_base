@@ -24,7 +24,7 @@ This page describes the workflow as it runs in `omnibase_infra`. Every path belo
 | Component | Where it lives | What it does |
 |---|---|---|
 | `MixinNodeIntrospection` | `mixins/mixin_node_introspection.py` | Mixed into a node; publishes its introspection event and its heartbeats. |
-| `NodeRegistrationOrchestrator` | `nodes/node_registration_orchestrator/` | `ORCHESTRATOR_GENERIC` node. Subscribes to the registration topics and routes each message to a handler declared in its `contract.yaml`. `node.py` adds no custom methods to the `NodeOrchestrator` base class from `omnibase_core`. |
+| `NodeRegistrationOrchestrator` | `nodes/node_registration_orchestrator/` | `ORCHESTRATOR_GENERIC` node. Subscribes to the registration topics and routes each message to a handler declared in its `contract.yaml`. The class in `node.py` extends `NodeOrchestrator` from `omnibase_core` and adds no behaviour of its own (its `__init__` only calls the base class). |
 | `RegistrationReducerService` | `nodes/node_registration_orchestrator/services/registration_reducer_service.py` | Pure decision functions: given the node's current projection row and an incoming message, return the events to publish and the database intents to run. No I/O. |
 | `registration_projections` | PostgreSQL table, read by `projectors/projection_reader_registration.py` | One row per node: its current state, deadlines and capabilities. |
 | `NodeRegistryEffect` | `nodes/node_registry_effect/` | `EFFECT_GENERIC` node for registration records in PostgreSQL (see [The registry effect node](#the-registry-effect-node)). |
@@ -114,8 +114,9 @@ upsert is applied.
 ## 3. The runtime applies the decision
 
 The handler returns the events and intents in a `ModelHandlerOutput`; it does not publish
-the events or write the projection row itself. The orchestrator's contract maps both registration intent types
-to the registry effect:
+the events or write the projection row itself. The runtime publishes the events and runs the
+intents. The orchestrator's contract lists both registration intent types in its
+`intent_consumption` block:
 
 ```yaml
 intent_consumption:
@@ -131,7 +132,9 @@ When the orchestrator's runtime plugin (`nodes/node_registration_orchestrator/pl
 starts, it reads that table and registers an executor for each intent type whose resources
 are available: `IntentEffectPostgresUpsert` (needs the projector) and
 `IntentEffectPostgresUpdate` (needs the database pool), both from
-`omnibase_infra.runtime.intent_effects`. An intent type with no executor registered is
+`omnibase_infra.runtime.intent_effects`. The plugin keys the executors on the intent type; the
+node name on the right of the table is not used to look up an executor, so these two adapters
+do the writes, not `NodeRegistryEffect`. An intent type with no executor registered is
 logged as a startup warning.
 
 ## 4. Heartbeats keep the node alive
@@ -148,17 +151,26 @@ Heartbeats arrive on `onex.evt.platform.node-heartbeat.v1` and go to
 
 ## 5. Timeouts are evaluated on runtime ticks
 
-The orchestrator never reads the wall clock to find overdue nodes. The runtime publishes a
-tick on `onex.intent.platform.runtime-tick.v1`; `HandlerRuntimeTick` queries the projection
-for rows in `AWAITING_ACK` or `ACTIVE` whose deadline has passed and calls
-`decide_timeout()`. That returns `ModelNodeRegistrationAckTimedOut` and
-`ModelNodeLivenessExpired` events, no intents, and skips any row whose timeout marker
-(`ack_timeout_emitted_at`, `liveness_timeout_emitted_at`) shows the event was already sent.
-For liveness-expired nodes the handler also publishes tombstones on a best-effort basis.
+The orchestrator does not read the wall clock to find overdue nodes: it uses the time the
+tick carries. The runtime publishes a tick on `onex.intent.platform.runtime-tick.v1`, and
+`HandlerRuntimeTick` finds the rows whose deadline has passed:
+
+- an ack deadline has passed for a row in `ACCEPTED` or `AWAITING_ACK` that has no
+  `ack_timeout_emitted_at` marker;
+- a liveness deadline has passed for a row in `ACTIVE`.
+
+When the runtime wiring has both an event bus and a projector, the handler hands the tick to
+a `TimeoutCoordinator` (a scanner and an emitter, in `omnibase_infra.services`). The emitter
+publishes `ModelNodeRegistrationAckTimedOut` or `ModelNodeLivenessExpired` and then updates
+the row: for an ack timeout it stamps `ack_timeout_emitted_at`; for liveness expiry it sets
+`current_state` to `LIVENESS_EXPIRED` and stamps `liveness_timeout_emitted_at`. Without an
+event bus or without a projector, the handler falls back to calling `decide_timeout()`
+itself, which returns the same two event types and no intents, and publishes snapshot
+tombstones for expired nodes when a snapshot publisher is configured.
 
 Because introspection now goes straight to `ACTIVE`, liveness expiry is the timeout that
 matters in practice; the ack timeout only applies to rows an older runtime left in
-`AWAITING_ACK`.
+`ACCEPTED` or `AWAITING_ACK`.
 
 ## 6. The acknowledgement command
 
@@ -215,7 +227,7 @@ resolved by `ModelRegistrationSettings` (`models/registration/model_registration
 | Variable | Default | Effect |
 |---|---|---|
 | `ONEX_LIVENESS_INTERVAL_SECONDS` | `60` | Offset of a newly registered node's liveness deadline. |
-| `ONEX_REGISTRATION_AUTO_ACK` | `false` | For local and development use: publish the ack command on the node's behalf after a registration. |
+| `ONEX_REGISTRATION_AUTO_ACK` | `false` | For local and development use: publish the ack command on the node's behalf after a registration (see [Current limits](#current-limits)). |
 
 `RegistrationReducerService` itself takes the timing values in its constructor:
 
@@ -230,8 +242,9 @@ def __init__(
 ## The registry effect node
 
 `NodeRegistryEffect` takes a `ModelRegistryRequest` and returns a `ModelRegistryResponse`.
-Its contract routes three operations to PostgreSQL handlers in
-`nodes/node_registry_effect/handlers/`:
+The registration flow on this page writes through the intent adapters described in
+[section 3](#3-the-runtime-applies-the-decision), not through this node. Its contract routes
+three operations to PostgreSQL handlers in `nodes/node_registry_effect/handlers/`:
 
 | Operation | Handler |
 |---|---|
@@ -269,9 +282,10 @@ either `OMNIBASE_INFRA_DB_URL` or the `POSTGRES_*` variables.
   re-registers a node in `AWAITING_ACK` and writes to PostgreSQL only.
 - **The auto-ack switch does not fire on the introspection path.** The introspection
   dispatcher publishes the ack command only when the handler's output contains a
-  `ModelNodeRegistrationAccepted` event, and `decide_introspection()` does not emit one.
+  `ModelNodeRegistrationAccepted` event, and `decide_introspection()` does not emit one, so
+  setting `ONEX_REGISTRATION_AUTO_ACK` to `true` does not publish an ack there.
 - **No snapshot on first registration.** The introspection handler publishes no snapshot;
-  only the ack handler (on activation) and the tick handler (tombstones on expiry) do.
+  the ack handler publishes an `ACTIVE` snapshot when it activates a node.
 
 ## Related Documentation
 
