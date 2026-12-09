@@ -1,6 +1,6 @@
 ---
 type: adr
-status: accepted
+status: deprecated
 date: "2026-02-19"
 title: "ADR-0048: Local LLM Delegation with 2-Clean-Run Quality Gate"
 adr_id: ADR-0048
@@ -14,6 +14,8 @@ superseded_by: []
 
 # ADR-0048: Local LLM Delegation with 2-Clean-Run Quality Gate
 
+> **Deprecated.** The mechanism described here, including the 2-clean-run gate and the three hook files named below, is gone. Delegation now runs through the `omnimarket` delegation nodes with a per-task-class quality gate; see [dispatch](../architecture/delegation-dispatch.md) and [routing](../architecture/delegation-routing-contract.md). No later decision record replaces this one.
+
 > **Current navigation (2026-10-20):** this ADR preserves its dated reasoning and status.
 > For current installation and credential registration, use the [quickstart](../guides/onex-plugin-quickstart.md);
 > for dispatch and routing, use [dispatch](../architecture/delegation-dispatch.md) and
@@ -23,7 +25,7 @@ superseded_by: []
 
 
 **Date**: 2026-02-19
-**Status**: Accepted
+**Status**: Deprecated
 **PR**: #177
 
 ## Context

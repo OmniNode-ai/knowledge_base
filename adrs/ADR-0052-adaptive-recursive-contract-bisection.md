@@ -12,6 +12,8 @@ superseded_by: []
 
 # ADR-0052: Adaptive Recursive Contract Bisection (Bisect-on-Contract-Failure)
 
+> **Status note.** Partly implemented in `omnimarket` as a split, shrink and recombine ladder with `max_split_depth: 2`; contract-derived sub-contracts and a per-node learning hook are not implemented. The statement below that nothing in the repository splits a failing task was true when written and no longer is.
+
 > Former id: ADR-0010. Renumbered after an adr_id collision;
 > ADR-0010-required-context-parity-ratchet.md keeps the original id.
 

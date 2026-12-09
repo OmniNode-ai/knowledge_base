@@ -1,12 +1,14 @@
 ---
 type: plan
-status: historical
+status: superseded
 date: "2026-03-01"
 title: "Gap investigation series"
 topics: [integration, drift, auditing, methodology]
 ---
 
 # Gap Investigation Series — Implementation Plan
+
+> **Superseded.** The four skills this plan runs were consolidated into one `/onex:gap` skill with `detect`, `fix` and `cycle` subcommands. The commands below are kept as a record of the March 2026 procedure and no longer run as written.
 
 **Goal:** Run a four-skill gap investigation series (gap-analysis + pipeline-audit → gap-fix → golden-path-validate) to find and close integration drift across the full platform after restarting the emit daemon.
 

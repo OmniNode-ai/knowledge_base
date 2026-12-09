@@ -1,6 +1,6 @@
 ---
 type: adr
-status: proposed
+status: accepted
 date: "2026-07-06"
 title: "ADR-0019: No Self-Authored Evidence — OCC Companions From Autogen or Independent Verifier Only"
 adr_id: ADR-0019
@@ -11,6 +11,8 @@ superseded_by: []
 ---
 
 # ADR-0019: No Self-Authored Evidence — OCC Companions From Autogen or Independent Verifier Only
+
+> **Status note.** The rule stands: the implementing agent does not author its own evidence. In repositories that have adopted the repository-owned evidence gate, ticket evidence is a contract file in the repository itself, so the "OCC companion" and "autogen tick" wording below predates that move.
 
 ## Context
 

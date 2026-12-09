@@ -1,12 +1,14 @@
 ---
 type: plan
-status: historical
+status: completed
 date: "2026-03-18"
 title: "Compose required-env coverage guard"
 topics: [ci, validators, compose, configuration]
 ---
 
 # Compose Required-Env Coverage Guard Implementation Plan
+
+> **Completed March 2026** as a test (`tests/ci/test_compose_required_env_coverage.py`) run by the `compose-required-env-coverage` job in `ci.yml`; no separate script was added. In July 2026 the gate was generalized to every compose-render test fixture.
 
 **Goal:** Add a CI guard that fails on the PR that introduces a new `:?`-required env var in `docker-compose.infra.yml` without a corresponding entry in the `test_compose_config_valid` fixture dict, preventing silent downstream test breakage.
 
