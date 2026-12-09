@@ -14,7 +14,7 @@ summary: "Explains the three tiers of node base classes in omnibase_core: ModelS
 
 # Node Class Hierarchy
 
-`omnibase_core` ships a set of Python base classes for nodes: an abstract root, one class per archetype, and four "service" wrappers that add mixins. This page describes those classes and the one rule that governs any node class: **a node is a thin declarative shell**. Its behaviour is declared in `contract.yaml`, its logic lives in a handler class with `handle(self, request: ModelX) -> ModelY`, and a node class, where a repository uses one, holds no logic of its own. Some existing nodes do not yet follow this; each of those exceptions is held by a ratchet, a check that lets the number of exceptions fall and never rise.
+`omnibase_core` ships a set of Python base classes for nodes: an abstract root, one class per archetype, and four "service" wrappers that add mixins. This page describes those classes and the one rule that governs any node class: **a node is a thin declarative shell**. Its behaviour is declared in `contract.yaml`, its logic lives in a handler class with `handle(self, request: ModelX) -> ModelY`, and a node class, where a repository uses one, holds no logic of its own. Some existing nodes do not yet follow the contract and node-class rules; each of those exceptions is held by a ratchet, a check that lets the number of exceptions fall and never rise. Some existing code does not yet follow the handler shape.
 
 ## The classes
 
@@ -42,7 +42,7 @@ NodeCoreBase                                  (abstract root)
   ```
 
   (`src/omnimarket/nodes/node_agent_message_effect/node.py`)
-- **A class that extends an archetype class and adds nothing.** `omnibase_infra` asks for this form: its contributor guide says all behaviour is defined in `contract.yaml` and "`node.py` contains ONLY the class definition extending base - no custom logic".
+- **A class that extends an archetype class and adds nothing.** `omnibase_infra` asks for this form: its repository instructions (`CLAUDE.md`) say to define all behaviour in `contract.yaml` and that "`node.py` contains ONLY the class definition extending base - no custom logic".
 - **The scaffold's stub.** `onex new node` writes a node file `node_<name>_<archetype>.py` holding a plain class with no base class and one method that raises `NotImplementedError`.
 
 ## Guidance for new work

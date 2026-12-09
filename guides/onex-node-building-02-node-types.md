@@ -41,14 +41,22 @@ onex new node my-thing --type effect        # or compute, reducer, orchestrator
 
 The scaffold writes the contract, a node stub, the handler and its request and response models. The [handler authoring guide](handler-authoring-guide.md) shows how to install the `onex` command and fill in the files it writes.
 
-The node type appears in the contract twice. For an effect node the scaffold writes:
+The node type appears in the contract twice: as `node_type` near the top and as `descriptor.node_archetype` further down. For an effect node the scaffold writes:
 
 ```yaml
 node_type: EFFECT_GENERIC
+```
+
+and
+
+```yaml
 descriptor:
   node_archetype: effect
   purity: impure
+  runtime_profiles:
+    - effects
   idempotent: false
+  timeout_ms: 30000
 ```
 
 ## What each type may produce

@@ -58,7 +58,7 @@ A canonical handler returns its own typed response model. The bus runtime turns 
 - a typed model from any other node, a COMPUTE node included, becomes an **event**, and a sequence of models fans out into several events;
 - a `ModelHandlerOutput` is taken apart into its events, intents and projections, and its `result` (a `ModelIntent` becomes an intent, any other model an event).
 
-A bare typed return therefore becomes events or projections only. A handler that emits intents returns a `ModelHandlerOutput` (`omnibase_core.models.dispatch.model_handler_output`), the dispatch layer's output wrapper. Its validator states what each archetype may produce, and checks it each time one is built:
+A handler's own typed response model therefore becomes events or projections, never intents. A handler that emits intents returns a `ModelHandlerOutput` (`omnibase_core.models.dispatch.model_handler_output`), the dispatch layer's output wrapper. Its validator states what each archetype may produce, and checks it each time one is built:
 
 | Archetype | events | intents | projections | result |
 |---|---|---|---|---|
