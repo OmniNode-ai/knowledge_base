@@ -41,7 +41,7 @@ A developer writes the evidence for a change as executable checks committed besi
 
 ## Example
 
-[PIVOT-0003](../pivots/PIVOT-0003-completion-requires-durable-evidence.md) records the case this page exists for: an integration test checked that a projection's row count was greater than zero, CI passed, and the work was closed, but the rows came from a stub rather than from real registration events. Under the receipt gate a check like that is held to the merge-base control: if it passes without the change, it does not count. The feature needed accurate, current data from real events in the projection, and that is what a proving check reads.
+[PIVOT-0003](../pivots/PIVOT-0003-completion-requires-durable-evidence.md) records the case this page exists for: an integration test checked that a projection's row count was greater than zero, CI passed, and the work was closed, but the rows came from a stub rather than from real registration events. Under the receipt gate a check like that, once bound to an acceptance criterion, is held to the merge-base control: if it also passes without the change, the gate fails. The feature needed accurate, current data from real events in the projection, and that is what a proving check reads.
 
 ## What breaking it looks like
 
