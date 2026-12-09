@@ -122,7 +122,7 @@ The following transport and infrastructure libraries are **FORBIDDEN** in `omnib
 | `redis` | `ProtocolCacheBackend` |
 | `valkey` | `ProtocolCacheBackend` |
 
-The replacement names the checker script prints for the database (`ProtocolRepository`), secret store (`ProtocolSecretStore`) and cache (`ProtocolCache`) rows are out of date; use the protocols in the tables above.
+The replacement names the checker script prints for the database (`ProtocolRepository`) and cache (`ProtocolCache`) rows are out of date, and `ProtocolSecretStore` lives in `omnibase_spi`, not in core; use the protocols in the tables above.
 
 ## Why This Matters
 

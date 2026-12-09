@@ -397,14 +397,14 @@ service = container.get_service(object, service_name="contract_validator_registr
 Handlers are resolved through the contract system, not through direct DI container calls. The flow is:
 
 1. A node's YAML contract specifies its handler binding.
-2. When the node is initialized (`await node.initialize()`), `NodeCoreBase` loads the contract, resolves any `protocol_dependencies`, and, if the contract's `handler_routing` names a `default_handler`, resolves its `callable` path with `resolve_handler()`.
+2. When the node is initialized (`await node.initialize()`), `NodeCoreBase` loads the contract and resolves any `protocol_dependencies`. When the node processes input, `NodeCompute` and `NodeEffect` look up the contract's `handler_routing.default_handler` and resolve its `callable` path with `resolve_handler()`.
 3. `resolve_handler()` takes a `"module.path:callable"` string and returns a `HandlerCallable`, or a `LazyLoader` when called with `eager=False`.
 4. The handler callable receives the container for its own service resolution.
 
 ```python
 from omnibase_core.resolution.resolver_handler import resolve_handler, HandlerCallable
 
-# Called internally by NodeCoreBase during initialization
+# Called internally by NodeCompute and NodeEffect when they process input
 handler: HandlerCallable = resolve_handler("myapp.handlers:handle_price")
 ```
 

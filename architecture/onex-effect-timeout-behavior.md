@@ -352,7 +352,7 @@ operation_timeout_ms = (
 | `DEFAULT_CIRCUIT_BREAKER_FAILURE_THRESHOLD` | 5 | Failures before the circuit opens |
 | `DEFAULT_CIRCUIT_BREAKER_TIMEOUT_MS` | 60000 | Circuit breaker timeout |
 
-The base delay the retry loop uses is `ModelEffectInput.retry_delay_ms` (default 1000), not the constant. Retry settings come from the input model (`retry_enabled`, `max_retries`, `retry_delay_ms`, `circuit_breaker_enabled`); per-operation `retry_policy` and `circuit_breaker` settings are serialized but not yet wired to the retry loop, and only the first operation (`operations[0]`) is executed.
+The base delay the retry loop uses is `ModelEffectInput.retry_delay_ms` (default 1000), not the constant. Retry settings come from the input model (`retry_enabled`, `max_retries`, `retry_delay_ms`, `circuit_breaker_enabled`); per-operation `retry_policy` and `circuit_breaker` settings are serialized but not yet wired to the retry loop, and a single operation is supported per effect invocation (a list with more than one operation raises an error).
 
 ### Handler-Level Timeouts
 
