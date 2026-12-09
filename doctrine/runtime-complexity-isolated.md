@@ -38,7 +38,7 @@ Truth requires the applicable proof mode:
 
 ## What this means in practice
 
-A developer adds a capability as a node, a `contract.yaml` and a handler, in the repository that owns it, not as a script beside it. They keep decision logic out of agent shims and dashboard components, give every table exactly one writer, and, when making a claim about the system, use the proof mode the claim needs rather than a mock.
+A developer adds a capability as a node, a `contract.yaml` and a handler, not as a script. They keep decision logic out of agent shims and dashboard components, and, when making a claim about the system, use the proof mode the claim needs rather than a mock.
 
 ## Where it is enforced
 
