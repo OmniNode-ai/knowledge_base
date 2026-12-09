@@ -29,7 +29,7 @@ COMPUTE and REDUCER are pure: no I/O, and the same input gives the same output. 
 
 ## The files of a node
 
-`onex new node <name> --type <archetype>` creates, under `src/<package>/nodes/<name>/`:
+`onex new node <name> --type <archetype>` creates, under `src/<package>/nodes/<name>/`, these files and an empty `__init__.py` in each of the three directories. In paths, `<name>` is the name in snake case (`my-thing` becomes `my_thing`); in class names, `<Name>` is the name in PascalCase.
 
 ```text
 contract.yaml

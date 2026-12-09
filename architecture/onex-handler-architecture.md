@@ -67,7 +67,7 @@ A handler's own typed response model therefore becomes events or projections, ne
 | EFFECT | allowed | forbidden | forbidden | forbidden |
 | COMPUTE | forbidden | forbidden | forbidden | required |
 
-A COMPUTE output without a result is rejected unless `allow_void_compute=True`. Code that builds a `ModelHandlerOutput` uses the per-archetype builders `for_orchestrator`, `for_reducer`, `for_effect`, `for_compute` and `for_void_compute`, each of which takes `input_envelope_id` and `correlation_id`.
+A COMPUTE output without a result is rejected unless `allow_void_compute=True`. `ModelHandlerOutput` has per-archetype builders, `for_orchestrator`, `for_reducer`, `for_effect`, `for_compute` and `for_void_compute`, each of which takes `input_envelope_id` and `correlation_id`.
 
 ## How the shape is checked
 
