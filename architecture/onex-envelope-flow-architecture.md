@@ -17,7 +17,7 @@ refs: []
 
 The envelope that travels on the bus is `ModelEventEnvelope[T]`, defined in `omnibase_core`. It is a generic Pydantic model (a subclass of `BaseModel` and `MixinLazyEvaluation`): `T` is the payload type. Next to the payload it carries fields for identity, correlation and causation, routing and typing, quality of service, tracing, security and attribution, and versioning. The field names are listed in [Event Envelope Canonical Field Names](../reference/event-envelope-field-names.md).
 
-The envelope is a transport concern. The shared runtime unwraps it before a handler runs and builds a new one after the handler returns.
+The envelope is a transport concern.
 
 ## How it works
 
@@ -44,13 +44,7 @@ class HandlerADRGeneration:
         ...
 ```
 
-The runtime that does the envelope work lives in `omnibase_infra`, under `src/omnibase_infra/runtime/`. In the order a message meets it:
-
-1. **Subscription.** The runtime reads `event_bus.subscribe_topics` from each node's contract and subscribes on the node's behalf.
-2. **Dispatch.** Each received message goes to the `MessageDispatchEngine`, which routes it to the matching handler.
-3. **Classifying the result.** The returned value is sorted by the node's archetype: a REDUCER's returned models become projections (writes to a read model) unless the model is one of the contract's declared published events, a single returned model becomes an output event, a returned sequence becomes several output events, and a `ModelHandlerOutput` is unpacked into its events, intents and projections.
-4. **Applying the result.** `DispatchResultApplier` applies it in a fixed order: projections first, then intents (handed to the intent executor), then output events.
-5. **Wrapping and publishing.** For each output event the applier builds a new `ModelEventEnvelope`. Its `envelope_id` is `uuid5(correlation_id, "<event class name>:<index>")`. Its `parent_envelope_id` is the `envelope_id` of the consumed envelope. The message key used for partitioning is the first of `entity_id`, `node_id`, `session_id` or `correlation_id` found on the payload.
+The runtime that does the envelope work lives in `omnibase_infra`, under `src/omnibase_infra/runtime/`. Each received message goes to the `MessageDispatchEngine`, which routes it to the matching handler.
 
 ## Where it lives
 
@@ -59,7 +53,6 @@ The runtime that does the envelope work lives in `omnibase_infra`, under `src/om
 
 ## Current limits
 
-- `omnibase_core`: because the envelope is `extra="forbid"`, a consumer pinned to an `omnibase_core` release that does not declare a field rejects an envelope that carries it.
 - `omnibase_core`: `ModelEnvelopeMetadata` silently drops unknown keys, unlike the envelope itself.
 - `omnibase_core`: the smaller, payload-less `ModelEnvelope` (`src/omnibase_core/models/common/model_envelope.py`) is not used by the runtime path above, which records causation on `ModelEventEnvelope` through `parent_envelope_id`.
 

@@ -17,11 +17,9 @@ refs: []
 
 This page covers what a developer meets when a node uses the ONEX event bus: the bus interfaces, how intents are handed on, and the delivery guarantees.
 
-How a single message is unwrapped, handed to a handler and re-wrapped is covered in [Envelope Flow Architecture](onex-envelope-flow-architecture.md).
-
 ## How it works
 
-1. **Topics in the contract.** The runtime in `omnibase_infra` reads `event_bus.subscribe_topics` from each node's contract and subscribes on the node's behalf. The `event_bus` block is the `ModelEventBusSubcontract` model in `omnibase_core`. From `omnimarket`, `src/omnimarket/nodes/node_adr_draft_generation_compute/contract.yaml`:
+1. **Topics in the contract.** The `event_bus` block is the `ModelEventBusSubcontract` model in `omnibase_core`. From `omnimarket`, `src/omnimarket/nodes/node_adr_draft_generation_compute/contract.yaml`:
 
    ```yaml
    event_bus:
@@ -31,7 +29,7 @@ How a single message is unwrapped, handed to a handler and re-wrapped is covered
        - onex.evt.omnimarket.adr-draft-generation-completed.v1
    ```
 
-2. **The bus interfaces.** `omnibase_core` splits the bus interface into small protocols so a component can ask for only what it needs: `ProtocolEventBusPublisher`, `ProtocolEventBusSubscriber` and `ProtocolEventBusLifecycle`. `omnibase_infra` has the Kafka-backed and in-memory implementations, `EventBusKafka` and `EventBusInmemory`. For tests that need publishing and subscribing, `EventBusInmemory` implements the same protocols as the Kafka bus.
+2. **The bus interfaces.** `omnibase_core` splits the bus interface into small protocols so a component can ask for only what it needs: `ProtocolEventBusPublisher`, `ProtocolEventBusSubscriber` and `ProtocolEventBusLifecycle`. `omnibase_infra` has the Kafka-backed and in-memory implementations, `EventBusKafka` and `EventBusInmemory`.
 3. **Message kinds.** `EnumMessageCategory` in `omnibase_core` has the members `EVENT`, `COMMAND` and `INTENT`, and the same module defines `EnumExecutionShape`, the allowed routes from a message kind to a node archetype. See [Canonical Execution Shapes](onex-canonical-execution-shapes.md) for examples.
 4. **Intents.** An intent describes a side effect without performing it. When a dispatch produces intents, `DispatchResultApplier` hands them to its intent executor. If intents are produced and no executor is configured, the applier raises an error rather than drop them.
 5. **Order of effects.** The applier always works in the same order: projections, then intents, then output events. A failure at an earlier step stops the later ones, so a downstream consumer never sees an event before the writes it depends on.

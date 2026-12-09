@@ -13,8 +13,6 @@ refs: []
 
 The envelope that travels on the ONEX event bus is `ModelEventEnvelope[T]`, defined in `omnibase_core` at `src/omnibase_core/models/events/model_event_envelope.py`. The field names below are the names that model declares. Use them exactly: the model is `extra="forbid"`, so a field it does not declare is rejected with a validation error, not ignored.
 
-How the envelope is built and carried through the runtime is described in [Envelope Flow Architecture](../architecture/onex-envelope-flow-architecture.md).
-
 ## Field names of `ModelEventEnvelope[T]`
 
 Besides `payload`, the wrapped message of type `T`, the envelope declares these fields:
@@ -53,7 +51,6 @@ Every top-level key is an envelope field. This producer puts `correlation_id` in
 
 ## Current limits
 
-- `omnibase_core`: because the envelope refuses undeclared fields, a consumer on an `omnibase_core` release that predates a field rejects an envelope that carries it.
 - `omnibase_core`: unlike the envelope, `ModelEnvelopeMetadata` is `extra="ignore"`, so a key it does not declare is dropped without an error.
 
 ## References
