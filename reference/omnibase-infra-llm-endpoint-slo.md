@@ -1,6 +1,6 @@
 ---
 type: reference
-status: current
+status: stale
 date: "2026-09-02"
 title: "LLM Endpoint Service Level Objectives"
 topics: [omnibase-infra, llm, endpoint, slo]
@@ -10,6 +10,8 @@ refs: []
 <!-- Migrated from omnibase_infra:docs/performance/LLM_ENDPOINT_SLO.md on 2026-09-02. -->
 
 # LLM Endpoint Service Level Objectives
+
+> **Stale: this page describes the LLM endpoints and their service level numbers as they were, and is kept for reference.** The models, ports and endpoint slots it lists have changed or been retired, and its figures have no source in the code; the current endpoint slots and environment variables are defined in `contracts/llm_endpoints.yaml` in the `omnibase_infra` repository.
 
 This document defines Service Level Objectives (SLOs) for the distributed LLM endpoints
 used by ONEX infrastructure. Endpoints can be hosted on separate machines and serve different
