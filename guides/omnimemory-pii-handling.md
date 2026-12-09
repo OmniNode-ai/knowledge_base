@@ -27,6 +27,8 @@ re-exported from `omnimemory.adapters` (backed by
 `src/omnimemory/models/utils/model_pii_*.py`) — import from `omnimemory.adapters`,
 not a submodule path.
 
+**Where it runs today**: the detector is a utility that the caller must invoke; the memory storage and retrieval effect nodes do not call it. In the omnimemory source it is wired in one place, the intent-storage path: `ModelIntentStorageRequest` rejects a `user_context` that contains PII (medium sensitivity), and `HandlerIntentStorageAdapter` scans `user_context` again before persistence. The integration patterns below show how to call it from your own storage code.
+
 ---
 
 ## PII Types Detected
@@ -36,10 +38,10 @@ The `PIIType` enum defines all detectable PII categories:
 | PII Type | Description | Pattern Examples | Confidence | Status |
 |----------|-------------|------------------|------------|--------|
 | `EMAIL` | Email addresses | `<user>@example.com` | 0.95 | Implemented |
-| `PHONE` | Phone numbers (US/International) | `+1-555-123-4567`, `(555) 123-4567` | 0.75-0.90 | Implemented |
-| `SSN` | Social Security Numbers | `123-45-6789`, `123456789` | 0.75-0.98 | Implemented |
+| `PHONE` | Phone numbers (US/International); a ten-digit run inside a longer token (card number, UUID, order id) is not matched | `+1-555-123-4567`, `(555) 123-4567` | 0.75-0.90 | Implemented |
+| `SSN` | Social Security Numbers (dash-separated, space-separated or nine digits; invalid area, group and serial numbers are excluded) | `123-45-6789`, `123456789` | 0.75-0.98 | Implemented |
 | `CREDIT_CARD` | Credit card numbers (Visa, MC, Amex, Discover) | `4111111111111111` | 0.90 | Implemented |
-| `IP_ADDRESS` | IPv4 and IPv6 addresses | `192.0.2.1`, `2001:0db8:...` | 0.90 | Implemented |
+| `IP_ADDRESS` | IPv4 addresses and full-form IPv6 addresses (eight groups); compressed IPv6 such as `::1` or `fe80::1` is not detected | `192.0.2.1`, `2001:0db8:...` | 0.90 | Implemented |
 | `URL` | Web URLs | `https://example.com` | - | **Not Implemented** |
 | `API_KEY` | API keys and tokens | `sk-...`, `ghp_...`, `AIza...`, `AWS...` | 0.90-0.98 | Implemented |
 | `PASSWORD_HASH` | Password fields and hashes | `password=...` | 0.90 | Implemented |
@@ -128,18 +130,20 @@ The `detect_pii()` method accepts a `sensitivity_level` parameter that adjusts d
 
 | Level | Confidence Threshold | Use Case |
 |-------|---------------------|----------|
-| `"low"` | 0.95 (strict) | Production storage - only high-confidence matches |
-| `"medium"` | 0.75 (balanced) | General use - balanced precision/recall |
-| `"high"` | 0.60 (permissive) | Security audits - catch potential PII |
+| `"low"` | 0.95 | Narrow scan - only email, dashed or spaced SSN, and the API-key patterns (`sk-`, `ghp_`, `AIza`, `AWS`, `api_key=`). Does NOT scan phone, credit card, IP address or password patterns, so it is not a storage safeguard |
+| `"medium"` | 0.75 (default) | General use and storage - all implemented patterns |
+| `"high"` | 0.60 | Security audits - same patterns as medium with the default configuration (no default pattern sits between 0.60 and 0.75) |
+
+Patterns whose confidence is below the threshold are skipped entirely, so a higher threshold scans fewer kinds of PII rather than scanning more carefully. Use `"medium"` or `"high"` when the goal is to keep PII out of storage.
 
 ```python
-# Low sensitivity - only high-confidence matches (production storage)
+# Low sensitivity - email, SSN and API-key patterns only; skips phone, credit card, IP address and password patterns
 result = detector.detect_pii(content, sensitivity_level="low")
 
-# Medium sensitivity - balanced detection (default)
+# Medium sensitivity - all implemented patterns (default)
 result = detector.detect_pii(content, sensitivity_level="medium")
 
-# High sensitivity - aggressive detection (security audits)
+# High sensitivity - lowest threshold (security audits)
 result = detector.detect_pii(content, sensitivity_level="high")
 ```
 
@@ -167,6 +171,8 @@ if result.has_pii:
 
 ### Memory Storage Integration
 
+The samples in this section are illustrative: names such as `MemoryStorageResult`, `ValidationResult`, `VectorRecord` and `StorageResult` are placeholders for your own types.
+
 **Pattern 1: Pre-Storage Validation**
 
 ```python
@@ -193,7 +199,8 @@ class MemoryStorageNode:
         if pii_result.has_pii and not allow_pii:
             # Option 1: Reject storage
             raise PIIDetectedError(
-                f"Content contains PII: {pii_result.pii_types_detected}"
+                pii_result.pii_types_detected,
+                len(pii_result.matches),
             )
 
             # Option 2: Store sanitized version
@@ -360,10 +367,10 @@ from omnimemory.adapters import ModelPIIDetectorConfig
 config = ModelPIIDetectorConfig(
     # Confidence thresholds
     high_confidence=0.98,           # For definite patterns (SSN with dashes)
-    medium_high_confidence=0.95,    # For strong patterns (emails)
-    medium_confidence=0.90,         # For common patterns (credit cards)
-    reduced_confidence=0.75,        # For looser patterns (phone numbers)
-    low_confidence=0.60,            # For weak patterns (names)
+    medium_high_confidence=0.95,    # For strong patterns (emails, api_key=, AWS keys)
+    medium_confidence=0.90,         # For common patterns (primary phone, credit cards, IP addresses, passwords)
+    reduced_confidence=0.75,        # For looser patterns (secondary phone, nine-digit SSN); also the "medium" threshold
+    low_confidence=0.60,            # The "high" sensitivity threshold (no default pattern uses it)
 
     # Pattern matching limits
     max_text_length=50000,          # Maximum content length to scan
@@ -378,7 +385,9 @@ config = ModelPIIDetectorConfig(
 ### Configuration Presets
 
 ```python
-# Production preset - strict detection, performance optimized
+# Production preset - performance optimized.
+# Note: low_confidence is the threshold for "high" sensitivity and for
+# is_content_safe(); 0.80 skips the 0.75 patterns there, so it detects less.
 PRODUCTION_CONFIG = ModelPIIDetectorConfig(
     high_confidence=0.98,
     medium_confidence=0.92,
@@ -445,13 +454,14 @@ if result.has_pii:
 ### 3. Use Appropriate Sensitivity Levels
 
 ```python
-# User-facing storage: low sensitivity (strict)
-user_result = detector.detect_pii(user_input, sensitivity_level="low")
+# User-facing storage: medium sensitivity (default; scans every implemented pattern)
+user_result = detector.detect_pii(user_input, sensitivity_level="medium")
 
-# Internal analytics: medium sensitivity (balanced)
-analytics_result = detector.detect_pii(analytics_data, sensitivity_level="medium")
+# Quick pre-screen only: low sensitivity (email, SSN and API-key patterns;
+# skips phone, credit card, IP address and password patterns)
+prescreen_result = detector.detect_pii(analytics_data, sensitivity_level="low")
 
-# Security audit: high sensitivity (permissive)
+# Security audit: high sensitivity (lowest threshold)
 audit_result = detector.detect_pii(audit_data, sensitivity_level="high")
 ```
 
@@ -464,20 +474,14 @@ async def safe_detect_pii(self, content: str) -> ModelPIIDetectionResult:
         return self.pii_detector.detect_pii(content)
     except ValueError as e:
         # Content too long - truncate and retry
-        if "exceeds maximum" in str(e):
+        if "exceeds max" in str(e):
             truncated = content[:self.pii_detector.config.max_text_length]
             return self.pii_detector.detect_pii(truncated)
         raise
     except Exception as e:
         logger.error("PII detection failed", error=str(e))
-        # Fail safe: assume PII present
-        return ModelPIIDetectionResult(
-            has_pii=True,
-            matches=[],
-            sanitized_content="[CONTENT_REDACTED_DUE_TO_ERROR]",
-            pii_types_detected=set(),
-            scan_duration_ms=0.0
-        )
+        # Fail closed: do not let content that could not be scanned through
+        raise PIISanitizationError("PII detection failed") from e
 ```
 
 ### 5. Validate Metadata Too
@@ -538,9 +542,7 @@ class MonitoredPIIDetector:
 
 | Error | Cause | Solution |
 |-------|-------|----------|
-| `ValueError: Content length exceeds maximum` | Content too long | Truncate content or increase `max_text_length` |
-| Regex timeout | Complex patterns on large text | Reduce content size or simplify patterns |
-| Memory errors | Too many matches | Reduce `max_matches_per_type` |
+| `ValueError: Content length <n> exceeds max <max_text_length>` | Content too long | Truncate content or increase `max_text_length` |
 
 ### Custom Exception Classes
 
@@ -620,7 +622,7 @@ PII detection is a critical component of memory operations and must meet OmniMem
 
 ### Performance Targets
 
-The PIIDetector is designed to meet OmniMemory's overall performance specifications from [architecture requirements](../architecture/omnimemory-four-node-architecture.md):
+The PIIDetector is designed to meet OmniMemory's overall performance targets, which are documented in the [performance testing guide](omnimemory-performance-testing.md):
 
 | Metric | Target | Context |
 |--------|--------|---------|
@@ -634,14 +636,14 @@ These targets ensure PII detection does not become a bottleneck in memory storag
 
 ### Performance Benchmarks
 
-Automated performance tests are available in `tests/test_performance.py`. The `TestPIIDetectorPerformance` class provides benchmarks for:
+Automated performance tests are available in `tests/test_performance.py`. The `TestPIIDetectorPerformance` class provides benchmarks for the targets above. The test file uses its own minimal copy of the detector (with fewer patterns than the shipped `PIIDetector`), so these tests do not time the shipped class:
 
 ```bash
 # Run all PII performance benchmarks
-pytest tests/test_performance.py -v -k "TestPIIDetectorPerformance"
+uv run pytest tests/test_performance.py -v -k "TestPIIDetectorPerformance"
 
 # Run quick benchmarks only (skip slow throughput tests)
-pytest tests/test_performance.py -v -m "benchmark and not slow"
+uv run pytest tests/test_performance.py -v -m "benchmark and not slow"
 ```
 
 **Key benchmark tests:**
@@ -658,12 +660,13 @@ Sensitivity level significantly impacts performance due to pattern matching thre
 
 | Sensitivity | Patterns Evaluated | Performance Impact | Use Case |
 |-------------|-------------------|-------------------|----------|
-| `"low"` | Fewest (high-confidence only) | Fastest | Production storage, high-throughput |
+| `"low"` | Fewest (email, SSN and API-key patterns only; skips phone, credit card, IP address and password patterns) | Fastest | High-throughput pre-screening only; not a storage safeguard |
 | `"medium"` | Balanced | Moderate | General use, default setting |
 | `"high"` | Most (includes weak patterns) | Slowest | Security audits, batch processing |
 
 ```python
-# High-throughput scenario: use low sensitivity
+# High-throughput pre-screen: low sensitivity skips phone, credit card,
+# IP address and password patterns, so do not rely on it for storage
 result = detector.detect_pii(content, sensitivity_level="low")
 
 # Security audit: use high sensitivity (accept performance cost)
@@ -689,8 +692,8 @@ config = ModelPIIDetectorConfig(
 ```
 
 **Memory usage considerations:**
-- Each additional 10KB of text adds approximately 1-2ms scan time
-- Match deduplication and sanitization have O(n log n) complexity
+- Scan time grows with content length and with the number of matches
+- Match deduplication compares each match against those already kept, so cost grows faster than linearly with the number of matches
 - `max_matches_per_type` limits memory for documents with many PII items
 
 #### 3. Pre-filter Content When Possible
@@ -774,7 +777,7 @@ class PerformanceTrackedDetector:
 
 | Scenario | Recommended Configuration | Rationale |
 |----------|--------------------------|-----------|
-| Real-time API responses | Low sensitivity, 10KB limit | User-facing latency requirements |
+| Real-time API responses | Medium sensitivity, 10KB limit | User-facing latency requirements; `"low"` is faster but skips phone, credit card, IP address and password patterns |
 | Background batch jobs | High sensitivity, 200KB limit | Thoroughness over speed |
 | Stream processing | Medium sensitivity, 50KB limit | Balanced approach |
 | Security audits | High sensitivity, no limits | Maximum detection, scheduled runs |
@@ -783,7 +786,7 @@ class PerformanceTrackedDetector:
 
 **Symptom: Scans consistently exceed 100ms**
 - Check content length (reduce `max_text_length` if needed)
-- Lower sensitivity level for high-throughput paths
+- Reduce content size per scan (`"low"` is faster but skips phone, credit card, IP address and password patterns)
 - Profile regex patterns for complex content
 
 **Symptom: High memory usage during batch processing**

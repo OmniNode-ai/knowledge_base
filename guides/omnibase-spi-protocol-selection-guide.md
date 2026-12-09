@@ -18,13 +18,7 @@ refs: []
 
 A comprehensive guide for choosing the right protocols for your use case.
 
-> Rewritten against the live package — every protocol name below
-> imports at the domain shown; the previous revision named several protocols
-> that do not exist anywhere in `omnibase_spi` (`ProtocolErrorHandler` is
-> real, but `ProtocolMemoryBase`, `ProtocolMemoryOperations`,
-> `ProtocolMemorySecurity`, `ProtocolAgentManager`, `ProtocolKafkaClient`,
-> `ProtocolValidation`, `ProtocolInputValidationTool`, and
-> `ProtocolPrecommitChecker` were fabricated).
+> Every protocol named below is importable from the domain shown.
 
 ## Core System Protocols
 
@@ -179,8 +173,9 @@ worked examples of all four.
 - Import/dependency validation
 
 **Key Protocols** (`omnibase_spi.protocols.validation`, unless noted):
-- `ProtocolValidator` - Generic "does X implement protocol Y" check (there
-  is no `ProtocolValidation`)
+- `ProtocolValidator` - Generic "does X implement protocol Y" check.
+  (`ProtocolValidation`, a different protocol, lives in
+  `omnibase_spi.protocols.onex`, not `validation`.)
 - `ProtocolComplianceValidator` - ONEX naming and architecture compliance
 - `ProtocolImportValidator` - Import/dependency validation
 - `ProtocolQualityValidator` - Code quality and complexity assessment
@@ -191,6 +186,13 @@ worked examples of all four.
 > anywhere in the package — see
 > `VALIDATION.md` (in the omnibase_spi repository) for the full, real
 > validation surface.
+
+**Other domains** under `omnibase_spi.protocols` that this guide does not cover:
+
+- `agent`, `llm`, `lane`, `overseer`, `runtime`
+- `handlers`, `node` / `nodes`, `effects`, `contracts`, `registry`
+- `projections`, `projectors`, `storage`
+- `observability`, `security`, `verification`
 
 ## Selection Decision Tree
 
