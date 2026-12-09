@@ -42,7 +42,7 @@ surfaces until the local runner implements them.
 | `endpoint` | a URL or path | curls / stats it | — |
 | `behavior_proven` | prose attestation | non-executable WARN | non-executable |
 | `semantic_grading` | a receipt path | receipt-gate surface | receipt-gate surface |
-| `released` | one or more `<owner>/<repo>@<merge-sha>` citations | not covered by this table | fails unless each cited merge is contained in a release tag and the package index serves that version |
+| `released` | one or more `<owner>/<repo>@<merge-sha>` citations | not covered by this table | for a cited merge in a publishing repository, fails unless the merge is contained in a release tag and the package index serves that version; citations in other repositories pass |
 
 ### `test_passes` is an executed alias of `command`
 
