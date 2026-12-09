@@ -135,7 +135,9 @@ defines no `get_bus`. Use the command above until the graph is corrected.
   unset variable raises `KeyError`.
 - **The node.** `node_onboarding_orchestrator` (`ORCHESTRATOR_GENERIC`) runs the graph. With
   no `policy_name` its handler takes the graph path: resolve the target capabilities, run
-  each verification, and report `verified_capabilities` and `unmet_capabilities`. It
+  the steps' verifications in order, and report `verified_capabilities` and
+  `unmet_capabilities`. After a failed step the rest are skipped, not run, unless the input
+  sets `continue_on_failure`. It
   subscribes to `onex.cmd.omnibase-infra.onboarding-start.v1`.
 - **The tests.** `tests/unit/onboarding/test_policy_resolver.py`
   (`test_contributor_local`) resolves the `event_bus_connected` capability the policy
