@@ -9,73 +9,53 @@ refs: []
 
 # Event Envelope Canonical Field Names
 
-**Status**: Active
-**Date**: 2026-02-27
-
 ## Summary
 
-The ONEX platform uses a single canonical naming convention for event envelope
-fields, derived from `ModelEventEnvelope` in `omnibase_core`.
+The envelope that travels on the ONEX event bus is `ModelEventEnvelope[T]`, defined in `omnibase_core` at `src/omnibase_core/models/events/model_event_envelope.py`. The field names below are the names that model declares. Use them exactly: the model is `extra="forbid"`, so a field it does not declare is rejected with a validation error, not ignored.
 
-## Canonical Names
+## Field names of `ModelEventEnvelope[T]`
 
-| Field | Canonical Name | Type | Description |
-|-------|---------------|------|-------------|
-| Envelope identifier | `envelope_id` | UUID string | Unique ID for this envelope instance |
-| Envelope timestamp | `envelope_timestamp` | ISO-8601 UTC string | When the envelope was created |
-| Correlation ID | `correlation_id` | UUID string | Request tracing ID |
-| Causation ID | `causation_id` | UUID string (optional) | Parent event ID |
-| Payload | `payload` | object | The wrapped event data |
+Besides `payload`, the wrapped message of type `T`, the envelope declares these fields:
 
-## Legacy Aliases (Accepted, Deprecated)
+- Identity: `envelope_id`, `envelope_timestamp`
+- Correlation and causation: `correlation_id`, `parent_envelope_id`
+- Routing and typing: `source_tool`, `target_tool`, `event_type`, `payload_type`, `payload_schema_version`
+- Quality of service: `priority`, `timeout_seconds`, `retry_count`
+- Tracing: `request_id`, `trace_id`, `span_id`, `metadata`
+- Security and attribution: `security_context`, `tenant_id`, `producer`, `provenance`
+- Versioning: `onex_version`, `envelope_version`
 
-The following field names were used in earlier omniclaude hook events. They are
-still accepted by `omnidash/shared/schemas/event-envelope.ts` during the
-transition period, but should not be used in new code.
+`metadata` is a separate model, `ModelEnvelopeMetadata` (`src/omnibase_core/models/core/model_envelope_metadata.py`). A `message_category` entry in its `tags` (`event`, `command` or `intent`) tells `infer_category()` what kind of message the envelope holds.
 
-| Legacy Name | Canonical Replacement |
-|-------------|----------------------|
-| `entity_id` | `envelope_id` |
-| `emitted_at` | `envelope_timestamp` |
+`causation_id`, `message_id`, `emitted_at` and `entity_id` are fields of `ModelEnvelope` (`src/omnibase_core/models/common/model_envelope.py`), a separate payload-less tracing model. They are not fields of `ModelEventEnvelope`, which rejects them.
 
-## Domain Fields vs Envelope Fields
+## Example producer
 
-`entity_id` and `emitted_at` may still appear as **domain-level payload fields**
-inside the event payload object (not as top-level envelope fields). This is
-legitimate:
-
-- `entity_id` inside a payload may refer to a domain entity (e.g., the session
-  being tracked), not the envelope identifier.
-- `emitted_at` inside a payload may record when a hook ran.
-
-These domain uses are separate from the envelope wrapper and do not conflict
-with the canonical envelope field names.
-
-## Producer Requirements (omniclaude)
-
-Hook events emitted via `embedded_publisher` that use `ModelEventEnvelope`
-wrapping must use:
+From `omniclaude`, `src/omniclaude/handlers/handler_hook_local_bus_publish.py`:
 
 ```python
-{
-    "envelope_id": str(uuid4()),        # unique ID for this envelope
-    "envelope_timestamp": datetime.now(UTC).isoformat(),
-    "correlation_id": ...,
-    "payload": { ... }
+envelope = {
+    "envelope_id": str(uuid.uuid4()),
+    "envelope_timestamp": fired_at,
+    "event_type": contract["command_topic"],
+    "source_tool": contract["source_tool"],
+    "payload": {
+        "event_type": request.event_type,
+        "correlation_id": correlation_id,
+        "payload": payload,
+    },
 }
 ```
 
-## Consumer Requirements (omnidash)
+Every top-level key is an envelope field. This producer puts `correlation_id` inside the payload rather than at the top level of the envelope.
 
-`omnidash/shared/schemas/event-envelope.ts` normalizes both naming conventions
-into the canonical names via Zod transform. All code that accesses parsed
-envelopes must use `envelope_id` and `envelope_timestamp`.
+## Current limits
 
-The OR detection checks in `event-consumer.ts` for canonical envelope format
-detection use only `envelope_id` and `envelope_timestamp`.
+- `omnibase_core`: unlike the envelope, `ModelEnvelopeMetadata` is `extra="ignore"`, so a key it does not declare is dropped without an error.
 
 ## References
 
-- `omnibase_core/src/omnibase_core/models/events/model_event_envelope.py`
-- `omnidash/shared/schemas/event-envelope.ts`
-- Gap fingerprint: `a319201c` (CONTRACT_DRIFT: event-envelope-field-names)
+- `omnibase_core`: `src/omnibase_core/models/events/model_event_envelope.py`
+- `omnibase_core`: `src/omnibase_core/models/core/model_envelope_metadata.py`
+- `omnibase_core`: `src/omnibase_core/models/common/model_envelope.py`
+- `omniclaude`: `src/omniclaude/handlers/handler_hook_local_bus_publish.py`
