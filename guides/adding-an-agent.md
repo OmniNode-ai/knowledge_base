@@ -61,7 +61,7 @@ activation_patterns:
 | `domain` | Domain classification (e.g., `api_design`) |
 | `purpose` | Why the agent exists, at least 20 characters |
 
-Every shipped config also carries `schema_version: "1.0.0"`, `agent_type` (a
+Nearly every shipped config also carries `schema_version: "1.0.0"`, `agent_type` (a
 snake-case identifier such as `api_architect`, which the routing input model
 requires) and `context_triggers`; the CI contract does not check them. Run
 `bash plugins/onex/scripts/validate-all-agents.sh` to check your file against
