@@ -34,6 +34,7 @@ Knowledge base artifacts grouped by topic.
 
 ## adapters
 
+- **[Delegation thin-shim architecture: the delegate skill as a shim over one market node](../plans/2026-05-12-delegation-thin-shim-architecture.md)** (plan)
 - **[OmniMarket Claude Code Adapter](../guides/omnimarket-claude-code-adapter.md)** (guide)
 - **[OmniMarket Codex Adapter](../guides/omnimarket-codex-adapter.md)** (guide)
 - **[OmniMarket Cursor Adapter](../guides/omnimarket-cursor-adapter.md)** (guide)
@@ -232,6 +233,7 @@ Knowledge base artifacts grouped by topic.
 ## benchmarking
 
 - **[ONEX Baseline Evaluation Framework](../architecture/onex-baseline-evaluation-framework.md)** (architecture)
+- **[A/B model cost comparison: one task through several models, compared side by side](../plans/2026-05-01-ab-model-cost-comparison.md)** (plan)
 
 ## benchmarks
 
@@ -417,12 +419,15 @@ Knowledge base artifacts grouped by topic.
 
 ## claude-code
 
+- **[Delegation thin-shim architecture: the delegate skill as a shim over one market node](../plans/2026-05-12-delegation-thin-shim-architecture.md)** (plan)
 - **[OmniMarket Claude Code Adapter](../guides/omnimarket-claude-code-adapter.md)** (guide)
 - **[Claude Code PostToolUse updatedToolOutput Shape](../reference/claude-code-posttooluse-output-shape.md)** (reference)
 
 ## cli
 
 - **[Package install CLI and channel-adapter scaffold generator](../plans/2026-04-01-package-install-cli-and-scaffold-generator.md)** (plan)
+- **[Local workflow runner: finishing RuntimeLocal so a workflow runs with no infrastructure](../plans/2026-04-04-local-workflow-runner.md)** (plan)
+- **[A/B model cost comparison: one task through several models, compared side by side](../plans/2026-05-01-ab-model-cost-comparison.md)** (plan)
 - **[Fix onex run-node to publish to contract-declared topics](../plans/2026-05-02-run-node-contract-topic-resolution.md)** (plan)
 
 ## client-state
@@ -596,6 +601,7 @@ Knowledge base artifacts grouped by topic.
 - **[Wire Schema Contract Specification](../architecture/wire-schema-contract-spec.md)** (architecture)
 - **[Package install CLI and channel-adapter scaffold generator](../plans/2026-04-01-package-install-cli-and-scaffold-generator.md)** (plan)
 - **[Fix onex run-node to publish to contract-declared topics](../plans/2026-05-02-run-node-contract-topic-resolution.md)** (plan)
+- **[Delegation thin-shim architecture: the delegate skill as a shim over one market node](../plans/2026-05-12-delegation-thin-shim-architecture.md)** (plan)
 - **[Authoring Governance YAML Artifacts](../guides/authoring-governance-yaml-artifacts.md)** (guide)
 - **[Handler Contract Guide](../guides/onex-handler-contracts.md)** (guide)
 - **[Contract.yaml Reference](../reference/omnibase-core-contracts.md)** (reference)
@@ -629,6 +635,7 @@ Knowledge base artifacts grouped by topic.
 
 ## cost
 
+- **[A/B model cost comparison: one task through several models, compared side by side](../plans/2026-05-01-ab-model-cost-comparison.md)** (plan)
 - **[ADR-009: LLM Cost Tracking at the Infrastructure Layer](../reference/omnibase-infra-adr-llm-cost-tracking-spi.md)** (reference)
 
 ## cost-model
@@ -749,6 +756,7 @@ Knowledge base artifacts grouped by topic.
 - **[Delegation Dispatch Architecture](../architecture/delegation-dispatch.md)** (architecture)
 - **[Delegation Routing Contract](../architecture/delegation-routing-contract.md)** (architecture)
 - **[OmniMarket Delegation Routing Boundary](../architecture/omnimarket-delegation-routing-boundary.md)** (architecture)
+- **[Delegation thin-shim architecture: the delegate skill as a shim over one market node](../plans/2026-05-12-delegation-thin-shim-architecture.md)** (plan)
 - **[Escalation proof corpus — specification](../plans/2026-07-02-escalation-proof-corpus-spec.md)** (plan)
 - **[Delegation to CI integration — design](../plans/2026-07-05-delegation-ci-integration-design.md)** (plan)
 - **[Shared delegation dispatch port: one protocol, one model, validators that read only their own repo](../plans/2026-09-27-shared-delegation-dispatch-port.md)** (plan)
@@ -1050,6 +1058,7 @@ Knowledge base artifacts grouped by topic.
 - **[OmniIntelligence Contract Package Specification](../architecture/omniintelligence-contract-package-spec.md)** (architecture)
 - **[ARCH-002: Kafka Abstraction Rule (OmniMemory)](../architecture/omnimemory-arch-002-kafka-abstraction.md)** (architecture)
 - **[Technical Design: OmniNode Platform Architecture](../architecture/omninode-architecture-technical-design.md)** (architecture)
+- **[Local workflow runner: finishing RuntimeLocal so a workflow runs with no infrastructure](../plans/2026-04-04-local-workflow-runner.md)** (plan)
 - **[Combining Deployment Tiers](../guides/combining-deployment-tiers.md)** (guide)
 - **[Building on the ONEX runtime](../guides/getting-started-local.md)** (guide)
 - **[How OmniNode works](../guides/how-omninode-works.md)** (guide)
@@ -1523,6 +1532,7 @@ Knowledge base artifacts grouped by topic.
 
 - **[ADR-0018: Delegation Ladder Acceptance = Escalating-Complexity Graded Benchmark, Local Floor to Paid-Cloud Ceiling](../adrs/ADR-0018-delegation-graded-benchmark-ladder.md)** (adr)
 - **[ADR-0052: Adaptive Recursive Contract Bisection (Bisect-on-Contract-Failure)](../adrs/ADR-0052-adaptive-recursive-contract-bisection.md)** (adr)
+- **[Local workflow runner: finishing RuntimeLocal so a workflow runs with no infrastructure](../plans/2026-04-04-local-workflow-runner.md)** (plan)
 
 ## local-llm
 
@@ -1659,6 +1669,7 @@ Knowledge base artifacts grouped by topic.
 ## model-routing
 
 - **[Technical Design: OmniNode Platform Architecture](../architecture/omninode-architecture-technical-design.md)** (architecture)
+- **[A/B model cost comparison: one task through several models, compared side by side](../plans/2026-05-01-ab-model-cost-comparison.md)** (plan)
 
 ## model-scoring
 
@@ -2101,6 +2112,7 @@ Knowledge base artifacts grouped by topic.
 - **[OmniMarket Package Model](../architecture/omnimarket-package-model.md)** (architecture)
 - **[OmniMarket Projection API Materialization](../architecture/omnimarket-projection-api-materialization.md)** (architecture)
 - **[OmniMarket Skill, Package, and Node Boundaries](../architecture/omnimarket-skill-package-node-boundaries.md)** (architecture)
+- **[A/B model cost comparison: one task through several models, compared side by side](../plans/2026-05-01-ab-model-cost-comparison.md)** (plan)
 - **[OmniMarket Claude Code Adapter](../guides/omnimarket-claude-code-adapter.md)** (guide)
 - **[OmniMarket Codex Adapter](../guides/omnimarket-codex-adapter.md)** (guide)
 - **[OmniMarket Cursor Adapter](../guides/omnimarket-cursor-adapter.md)** (guide)
@@ -2701,6 +2713,7 @@ Knowledge base artifacts grouped by topic.
 - **[ADR-0003: Registration Runtime / Registry Boundary](../adrs/ADR-0003-registration-runtime-registry-boundary.md)** (adr)
 - **[ONEX Architecture Overview](../architecture/onex-runtime-overview.md)** (architecture)
 - **[Repository Map and Runtime Concepts](../architecture/repository-map-and-runtime-concepts.md)** (architecture)
+- **[Local workflow runner: finishing RuntimeLocal so a workflow runs with no infrastructure](../plans/2026-04-04-local-workflow-runner.md)** (plan)
 - **[Fix onex run-node to publish to contract-declared topics](../plans/2026-05-02-run-node-contract-topic-resolution.md)** (plan)
 - **[Combining Deployment Tiers](../guides/combining-deployment-tiers.md)** (guide)
 - **[Building on the ONEX runtime](../guides/getting-started-local.md)** (guide)
@@ -3053,6 +3066,7 @@ Knowledge base artifacts grouped by topic.
 
 - **[ONEX Event Streaming Topics - Specification (v1)](../architecture/event-streaming-topics.md)** (architecture)
 - **[Fix onex run-node to publish to contract-declared topics](../plans/2026-05-02-run-node-contract-topic-resolution.md)** (plan)
+- **[Delegation thin-shim architecture: the delegate skill as a shim over one market node](../plans/2026-05-12-delegation-thin-shim-architecture.md)** (plan)
 
 ## tracing
 
@@ -3269,6 +3283,7 @@ Knowledge base artifacts grouped by topic.
 
 ## workflows
 
+- **[Local workflow runner: finishing RuntimeLocal so a workflow runs with no infrastructure](../plans/2026-04-04-local-workflow-runner.md)** (plan)
 - **[Connecting to the OmniNode Cloud](../guides/connecting-to-the-cloud.md)** (guide)
 
 ## wrappers
