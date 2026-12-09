@@ -9,9 +9,8 @@ refs: []
 
 # MCP Integration Guide
 
-This guide shows a developer how to make a node's operation visible as an MCP tool,
-how to build tool definitions in code, and how to configure the `HandlerMCP` effect
-handler. MCP is the protocol AI agents such as Claude use to list a server's tools
+This guide shows a developer how to build tool definitions in code, and how to
+configure the `HandlerMCP` effect handler. MCP is the protocol AI agents such as Claude use to list a server's tools
 and call them.
 
 For how the pieces fit together (the MCP server node in omnimarket, the transport

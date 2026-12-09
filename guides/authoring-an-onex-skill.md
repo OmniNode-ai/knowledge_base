@@ -9,9 +9,7 @@ refs: ["guides/adding-a-skill.md"]
 
 # Authoring an ONEX Skill
 
-This page is the reference behind [Adding a Skill](adding-a-skill.md). Here are the rules a skill in
-omniclaude's `plugins/onex/skills/` must meet, the check that enforces them, and
-the conventions for skills whose prompts run shell commands.
+This page is the reference behind [Adding a Skill](adding-a-skill.md).
 
 ## The receipt-mode gate
 
@@ -88,10 +86,4 @@ The output suppression contract, written at the top of
 - `docker logs` calls include `--tail N`;
 - `pytest` calls do not use `-v` (use `-q --tb=short`).
 
-In practice that means one of three patterns: discard output Claude does not need
-(`> /dev/null 2>&1`, `--quiet`), trim output it needs part of (`| tail -50`,
-`| head -20`, `--tail 20`), or have the command print one compact JSON result on
-stdout, as `onex skill` does.
-
 That test does not scan a new skill automatically, so follow the contract by hand.
-Dispatch skills meet it by construction.
