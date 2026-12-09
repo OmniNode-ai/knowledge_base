@@ -23,9 +23,9 @@ class HandlerSomething:
 ```
 
 - **A class, with one entry point named `handle`.** It takes one typed request model and returns one typed response model. Both are Pydantic models named in the contract.
-- **No envelope.** The handler does not receive, read or return the event envelope (`ModelEventEnvelope`). The runtime adapter owns it: it unwraps the message, validates the payload into the request model, calls `handle`, and wraps and publishes the response with the same correlation id.
+- **No envelope.** The handler does not receive, read or return the event envelope (`ModelEventEnvelope`). The runtime adapter owns it: it unwraps the message, validates the payload into the request model and calls `handle`, and the runtime publishes what comes back.
 - **`async def handle` is allowed** when the handler awaits I/O. Both runtimes await a coroutine result.
-- **Dependencies come through the constructor**, so a test can pass its own.
+- **Dependencies can come through the constructor**, so a test can pass its own, as `HandlerAndonStop` below does.
 
 A real handler, from `omnimarket` (`src/omnimarket/nodes/node_andon_stop_reducer/handlers/handler_andon_stop.py`):
 
@@ -53,10 +53,10 @@ class HandlerAndonStop:
 |---|---|
 | `noncanonical_handle` | A `handle` that takes anything other than no parameter, keyword arguments, or one typed request. Extra positional values belong in the request model. |
 | `module_function_handler` | A `handler_*.py` module made of bare public functions instead of a handler class. |
-| `envelope_in_core` | A handler class whose core references `ModelEventEnvelope`. |
+| `envelope_in_core` | A `Handler*` class in a `handler_*.py` file that references `ModelEventEnvelope`. |
 | `mutating_public_method` | A public method other than `handle` (and `initialize`, `shutdown`, `close`) that mutates handler state. |
 
-In `omnibase_core` the validator runs as the `canonical-handler-shape-ratchet` pre-commit hook over the files of node packages.
+In `omnibase_core` the validator runs as the `canonical-handler-shape-ratchet` pre-commit hook over the Python files under its `nodes` directories. Not every repository runs the check as a gate.
 
 ## How the runtime finds the handler
 
@@ -72,7 +72,7 @@ handler_routing:
   default_handler: ${handler_module}:${handler_class}
 ```
 
-`handler_routing` (`ModelHandlerRoutingSubcontract`) can instead hold a `routing_strategy` and a list of `handlers` entries, each with a `handler` reference (`name`, `module`) and a key to match on: `operation`, `event_model`, `event_type` or `topic`. The strategies are `operation_match` (route by an operation field), `payload_type_match` (route by the event model's class name) and `topic_pattern` (route by topic glob, first match wins). A compute node in `omnimarket` routes by operation:
+`handler_routing` (`ModelHandlerRoutingSubcontract`) can instead hold a `routing_strategy` and a list of `handlers` entries, each with a `handler` reference (`name`, `module`) and the key it is matched on: `operation`, `event_model` or `event_type`. The strategies are `operation_match` (route by an operation field), `payload_type_match` (route by the event model's class name) and `topic_pattern` (a glob pattern held in `event_type`, matched against the topic, first match wins). A compute node in `omnimarket` routes by operation:
 
 ```yaml
 handler_routing:
@@ -86,20 +86,18 @@ handler_routing:
 
 Two runtimes call handlers:
 
-- **The local runtime**, `RuntimeLocal` (`omnibase_core.runtime.runtime_local`), imports the class named in the contract and instantiates it, passing `state_root` and `event_bus` only if the constructor declares parameters with those names. If the handler has an `initialize()` method, it is called first. The entry method is `handle`; only if there is none does the runtime fall back to `run_full_cycle`, `run` or `execute`.
+- **The local runtime**, `RuntimeLocal` (`omnibase_core.runtime.runtime_local`), imports the class named in the contract and instantiates it, passing `state_root` and `event_bus` only if the constructor declares parameters with those names (and, for `event_bus`, only when the runtime has a bus). Before it calls the entry method it calls `initialize()` if the handler has one and does not already report itself initialized. The entry method is `handle`; only if there is none does the runtime fall back to `run_full_cycle`, `run` or `execute`.
 - **The bus runtime** in `omnibase_infra` wires handlers from contracts in `src/omnibase_infra/runtime/auto_wiring/handler_wiring.py`. It reads the request type from the `handle` annotation; a handler declared that way receives a validated payload model and may be sync or async. Handlers that still declare an envelope-shaped signature keep receiving an envelope; that is the older shape.
-
-Handlers registered with the dispatch layer can be looked up through `ProtocolHandlerRegistry` (`omnibase_core.protocols.runtime.protocol_handler_registry`), which offers `get_handler_by_id(handler_id)`, `get_handlers(category, message_type=None)`, `handler_count` and `is_frozen`.
 
 ## What a handler may return
 
 The bus runtime turns the return value into a dispatch result:
 
-- a typed model from a node whose contract says `REDUCER_GENERIC` becomes **projections**, unless the contract's `published_events` declares that model as an event;
-- a typed model from any other node becomes an **event**, and a sequence of models fans out into several events;
-- a `ModelHandlerOutput` is taken apart into its events, intents and projections.
+- a typed model from a node whose contract `node_type` begins with `REDUCER` (in any case) becomes **projections**, unless the returned single model is one the contract's `published_events` declares as an event; a sequence of models from such a node becomes several projections;
+- a typed model from any other node, including a COMPUTE node, becomes an **event**, and a sequence of models fans out into several events;
+- a `ModelHandlerOutput` is taken apart into its events, intents and projections, and its `result` (a `ModelIntent` becomes an intent, any other model an event).
 
-`ModelHandlerOutput` (`omnibase_core.models.dispatch.model_handler_output`) is the dispatch layer's output wrapper. A canonical handler returns its own typed response model and does not need it. Its validator is still the precise statement of what each archetype may produce:
+`ModelHandlerOutput` (`omnibase_core.models.dispatch.model_handler_output`) is the dispatch layer's output wrapper. A canonical handler returns its own typed response model and does not need it. When one is constructed, its validator states what each archetype may produce:
 
 | Archetype | events | intents | projections | result |
 |---|---|---|---|---|
@@ -118,7 +116,7 @@ Because the handler is only `handle(request) -> response`, a unit test construct
 
 - The `handle(self, request: ModelX) -> ModelY` shape is canonical, and new handlers must follow it.
 - Not every handler on disk matches it yet. Some older handlers take the envelope, return `ModelHandlerOutput` directly, or use `execute` as the entry point; the runtimes still call them, and the migration is tracked as debt. Do not copy them.
-- The output constraints in the table above are enforced by the model's validator and cannot be bypassed.
+- The output constraints in the table above are checked by the model's validator each time a `ModelHandlerOutput` is constructed. A handler that returns its own typed model is not checked against the table; the runtime classifies it as described above.
 
 ## Related
 
