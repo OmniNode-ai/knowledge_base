@@ -17,13 +17,11 @@ summary: "Defines the Pure FSM Reducer pattern, in which Reducer nodes operate a
 
 ## What the pattern is
 
-A reducer in ONEX is the node kind that holds state.
-
 An **intent** is a typed description of a side effect ("persist this state", "record this metric").
 
 ## Form 1: a reducer handler that returns projections
 
-A reducer handler takes one typed request, folds it into state, and returns the new state as a **projection** (a read-optimised copy of the state) through `ModelHandlerOutput.for_reducer`. The output model rejects events, intents and a result from a reducer (`src/omnibase_core/models/dispatch/model_handler_output.py`), so side effects are requested by an orchestrator, not by the reducer.
+A reducer handler takes one typed request, folds it into state, and returns the new state as a **projection** (a read-optimised copy of the state) through `ModelHandlerOutput.for_reducer`. The output model rejects events, intents and a result from a reducer (`src/omnibase_core/models/dispatch/model_handler_output.py`).
 
 `node_redeploy_fsm_reducer` in `omnimarket` is a complete example. The request carries the prior state, so the handler keeps nothing between calls. The [REDUCER Node Template](../guides/onex-reducer-node-template.md) walks through building one.
 

@@ -16,7 +16,7 @@ summary: "A template for the unified REDUCER node pattern, where FSM-driven stat
 
 ## Overview
 
-A REDUCER node holds state. The background is in [Pure FSM Reducer Pattern](../architecture/onex-pure-fsm-reducer-pattern.md); this page is the practical template.
+The background is in [Pure FSM Reducer Pattern](../architecture/onex-pure-fsm-reducer-pattern.md); this page is the practical template.
 
 The template follows a real node, `node_redeploy_fsm_reducer` in the public `omnimarket` repository (`src/omnimarket/nodes/node_redeploy_fsm_reducer/`). It folds "a deploy phase finished" events into a redeploy state and trips a circuit breaker after repeated failures. The excerpts below are copied from it; replace its names with your own. The node's directory holds:
 
@@ -42,7 +42,7 @@ For a reducer, `ModelHandlerOutput` (`src/omnibase_core/models/dispatch/model_ha
 | `intents` | No |
 | `result` | No |
 
-Building a reducer output with events, intents or a result raises `ModelOnexError` with error code `CONTRACT_VIOLATION`. `ModelHandlerOutput.for_reducer(...)` only accepts `projections`, so using the builder avoids the mistake.
+Building a reducer output with events, intents or a result raises `ModelOnexError` with error code `CONTRACT_VIOLATION`.
 
 ## 1. The contract (`contract.yaml`)
 
