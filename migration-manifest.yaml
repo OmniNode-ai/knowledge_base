@@ -633,8 +633,13 @@ repos:
           into the reconciled document's directory-role table rather than
           kept verbatim. Marked status: stale for the original reason, not
           deprecated.
-        pointer_redirect: "Full documentation → https://github.com/OmniNode-ai/knowledge-base/blob/main/reference/standard-doc-layout.md"
-        cutover_state: moved
+          Removed from the knowledge base 2026-12-09: the page described a docs/
+          tree and a docs/INDEX.md that no longer exist in any source repository,
+          and where a document lives is carried by docs-taxonomy.md. The destination
+          path above no longer exists; it is kept here as the record of where the
+          page was.
+        triage_verdict: DELETE
+        cutover_state: deleted
       - source_path: docs/troubleshooting/ASYNC_HANG_DEBUGGING.md
         bucket: A
         destination: guides/async-hang-debugging.md
@@ -1389,8 +1394,13 @@ repos:
           the independently-diverged omniclaude, omnibase_core, and
           omniintelligence copies into one canonical document rather than
           migrating omnibase_infra's copy unchanged.
-        pointer_redirect: "Full documentation → https://github.com/OmniNode-ai/knowledge-base/blob/main/reference/standard-doc-layout.md"
-        cutover_state: moved
+          Removed from the knowledge base 2026-12-09: the page described a docs/
+          tree and a docs/INDEX.md that no longer exist in any source repository,
+          and where a document lives is carried by docs-taxonomy.md. The destination
+          path above no longer exists; it is kept here as the record of where the
+          page was.
+        triage_verdict: DELETE
+        cutover_state: deleted
 
 
 
@@ -1827,8 +1837,13 @@ repos:
           `node_delegate_skill_orchestrator` in omnimarket. Migrated verbatim;
           frontmatter status set to deprecated (self-declared historical) rather
           than accepted, since the doc documents a removed design.
-        pointer_redirect: "Full documentation → https://github.com/OmniNode-ai/knowledge-base"
-        cutover_state: moved
+          Removed from the knowledge base 2026-12-09: the hook-driven bridge it
+          described is not wired, and architecture/delegation-dispatch.md and
+          architecture/delegation-routing-contract.md describe the current flow. The
+          destination path above no longer exists; it is kept here as the record of
+          where the page was.
+        triage_verdict: DELETE
+        cutover_state: deleted
       - source_path: docs/architecture/EMIT_DAEMON_ARCHITECTURE.md
         bucket: A
         destination: architecture/emit-daemon-architecture.md
@@ -1856,8 +1871,14 @@ repos:
           (docs/observability/AGENT_TRACEABILITY.md) so the KB copy has no
           broken links. Kept — it is referenced by
           plugins/onex/skills/routing/request-agent-routing/SKILL.md.
-        pointer_redirect: "Full documentation → https://github.com/OmniNode-ai/knowledge-base"
-        cutover_state: moved
+          Removed from the knowledge base 2026-12-09: a superseded proposal whose
+          service, topics and phases do not match what shipped, and the keep-reason
+          above no longer holds (no source repository links to the page). The
+          current design is architecture/agent-routing-architecture.md. The
+          destination path above no longer exists; it is kept here as the record of
+          where the page was.
+        triage_verdict: DELETE
+        cutover_state: deleted
       - source_path: docs/architecture/HOOK_DATA_FLOW.md
         bucket: A
         destination: architecture/hook-data-flow.md
@@ -1898,8 +1919,13 @@ repos:
           a completed migration; the "before" state no longer exists). Migrated
           verbatim; frontmatter status set to superseded. Kept — referenced by
           plugins/onex/skills/routing/request-agent-routing/SKILL.md.
-        pointer_redirect: "Full documentation → https://github.com/OmniNode-ai/knowledge-base"
-        cutover_state: moved
+          Removed from the knowledge base 2026-12-09: it compared a standalone
+          routing service that was never built, and the keep-reason above no longer
+          holds (no source repository links to the page). The current design is
+          architecture/agent-routing-architecture.md. The destination path above no
+          longer exists; it is kept here as the record of where the page was.
+        triage_verdict: DELETE
+        cutover_state: deleted
       - source_path: docs/architecture/SERVICE-BOUNDARIES.md
         bucket: A
         destination: architecture/service-boundaries.md
@@ -2026,8 +2052,13 @@ repos:
           was merged into the single reconciled reference/standard-doc-layout.md
           together with omnibase_core's, omnibase_infra's, and
           omniintelligence's copies — see that file's own reconciliation note.
-        pointer_redirect: "Full documentation → https://github.com/OmniNode-ai/knowledge-base/blob/main/reference/standard-doc-layout.md"
-        cutover_state: moved
+          Removed from the knowledge base 2026-12-09: the page described a docs/
+          tree and a docs/INDEX.md that no longer exist in any source repository,
+          and where a document lives is carried by docs-taxonomy.md. The destination
+          path above no longer exists; it is kept here as the record of where the
+          page was.
+        triage_verdict: DELETE
+        cutover_state: deleted
       - source_path: docs/standards/TEST_DISCIPLINE.md
         bucket: A
         destination: reference/omniclaude-test-discipline.md
@@ -2229,8 +2260,13 @@ repos:
           the independently-diverged omniclaude, omnibase_core, and
           omnibase_infra copies into one canonical document rather than
           migrating omniintelligence's copy unchanged.
-        pointer_redirect: "Full documentation → https://github.com/OmniNode-ai/knowledge-base/blob/main/reference/standard-doc-layout.md"
-        cutover_state: moved
+          Removed from the knowledge base 2026-12-09: the page described a docs/
+          tree and a docs/INDEX.md that no longer exist in any source repository,
+          and where a document lives is carried by docs-taxonomy.md. The destination
+          path above no longer exists; it is kept here as the record of where the
+          page was.
+        triage_verdict: DELETE
+        cutover_state: deleted
 
   - repo: omnimarket
     visibility: public
@@ -2676,7 +2712,7 @@ shared_layout_template:
     Reconcile to one canonical template here; repositories point at it rather
     than carrying a copy.
   destination: reference/standard-doc-layout.md
-  cutover_state: moved
+  cutover_state: deleted
   notes: >-
     2026-08-25 (Wave-2 item C7): reconciled four independently-
     diverged copies (omniclaude, omnibase_core, omnibase_infra,
@@ -2684,6 +2720,11 @@ shared_layout_template:
     Each source repo's docs/standards/STANDARD_DOC_LAYOUT.md is thinned to a
     pointer stub at that path (per-repo rows above under each repo's `rows:`
     list carry the individual verification evidence).
+    2026-12-09: the reconciled page was removed from the knowledge base. The
+    source repositories no longer carry a docs/ prose tree or a pointer stub
+    at that path, and where a document lives is carried by docs-taxonomy.md.
+    The destination path above no longer exists; it is kept here as the
+    record of where the page was.
 
 # ---------------------------------------------------------------------------
 # Rollup — what the catalog pass found across every assessed repository
@@ -2702,6 +2743,6 @@ rollup:
   # (30) had gone stale as later repositories added rows without updating this
   # rollup. Measured by counting every row whose cutover_state is `moved` or
   # `pointer-live`, and every row whose cutover_state is `deleted`.
-  rows_moved: 111
-  rows_deleted_not_migrated: 5
+  rows_moved: 94
+  rows_deleted_not_migrated: 13
   rows_verified_post_move: 0

@@ -256,7 +256,7 @@ Model names must be non-empty and non-whitespace (validated by `validate_model_n
 | `src/omniclaude/config/model_local_llm_config.py` | Removed (removed `LocalLlmEndpointRegistry`, `LlmEndpointPurpose` and `LlmEndpointConfig`); see `src/omniclaude/handlers/handler_contract_endpoint_resolver.py` |
 | `plugins/onex/hooks/lib/route_via_events_wrapper.py` | LLM routing pipeline integration (`_route_via_llm`, `_get_llm_routing_url`) |
 | `plugins/onex/hooks/lib/latency_guard.py` | P95 SLO and agreement rate circuit breaker |
-| `delegation_orchestrator.py` | Removed from the tree; see [delegation architecture](delegation-architecture.md) — endpoint selection now happens inside `node_delegate_skill_orchestrator` (omnimarket), invoked via the `/onex:delegate` skill |
+| `delegation_orchestrator.py` | Removed from the tree; delegation now runs as described in [delegation dispatch](delegation-dispatch.md) and [delegation routing contract](delegation-routing-contract.md) |
 | `src/omniclaude/hooks/topics.py` (`LLM_ROUTING_DECISION`, `LLM_ROUTING_FALLBACK`) | Kafka topic definitions |
 | `src/omniclaude/nodes/node_agent_routing_compute/handler_routing_llm.py` | LLM routing handler (ONEX node) |
 
