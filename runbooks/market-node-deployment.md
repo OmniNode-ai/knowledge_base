@@ -1,6 +1,6 @@
 ---
 type: runbook
-status: current
+status: stale
 date: "2026-07-30"
 title: "Market Node Deployment Runbook"
 topics: [omnibase-infra, market, node, deployment]
@@ -8,6 +8,8 @@ refs: []
 ---
 
 # Market Node Deployment Runbook
+
+> **Stale: this page describes how a merged market node reached the runtime, as the path stood in early 2026, and is kept for reference.** The merge target, rebuild trigger, deploy steps and node discovery have all changed since; the current path starts at `.github/workflows/runtime-rebuild-trigger.yml` in the `omnimarket` repository and continues in the deploy agent under `scripts/deploy-agent/` in the `omnibase_infra` repository.
 
 **Status:** documents current ad-hoc path as of 2026-04-25; gaps identified for closure
 **Source plan:** docs/plans/2026-04-25-platform-hardening-and-correctness.md (Track F/F2)
