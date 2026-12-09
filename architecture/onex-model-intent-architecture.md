@@ -23,7 +23,7 @@ An intent is a side effect written down as data instead of performed. A reducer 
 delta(state, action) -> (new_state, intents[])
 ```
 
-so when a state change should also cause a log line, a metric, a database write or a notification, the reducer does not do it. It returns an intent object describing it, and the runtime hands that intent to an effect handler that does the I/O. This keeps the state transition testable and replayable on its own, and puts every side effect in one visible place.
+so when a state change should also cause a log line, a metric, a database write or a notification, the reducer does not do it. It returns an intent object describing it. This keeps the state transition testable and replayable on its own, and puts every side effect in one visible place.
 
 `omnibase_core` has two kinds of intent:
 
