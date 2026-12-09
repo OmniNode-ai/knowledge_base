@@ -22,8 +22,7 @@ This document describes the validation domain's protocol compliance with Core-na
 > Protocol definitions are now Core-native in `omnibase_core.protocols`.
 > References to `omnibase_spi` protocols in this document are preserved for historical
 > context but should be understood as referring to the current `omnibase_core.protocols`
-> module. See the Import Compatibility Matrix for
-> current import paths.
+> module.
 
 ## Overview
 
@@ -236,9 +235,7 @@ This allows:
 
 - Contract Validator
 - Protocol Auditor
-- Import Compatibility Matrix - Current import paths for protocols
 - Protocol Architecture - Comprehensive protocol documentation
 
 > **Note (v0.3.6+)**: Protocol definitions are now Core-native in `omnibase_core.protocols`.
-> SPI depends on Core for protocol definitions. See the Import Compatibility Matrix for
-> the current import paths.
+> SPI depends on Core for protocol definitions.

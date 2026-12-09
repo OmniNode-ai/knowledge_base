@@ -1,6 +1,6 @@
 ---
 type: reference
-status: current
+status: stale
 date: "2026-09-02"
 title: "Validation Performance Notes"
 topics: [omnibase-infra, validation, performance, notes]
@@ -10,6 +10,8 @@ refs: []
 <!-- Migrated from omnibase_infra:docs/validation/performance_notes.md on 2026-09-02. -->
 
 # Validation Performance Notes
+
+> **Stale: this page describes the `omnibase_infra` validation run as it was, and is kept for reference.** The validator count, command flags, helper scripts and timings it gives no longer match; the current entry point is `scripts/validate.py` in the `omnibase_infra` repository, whose header lists the validators it runs.
 
 Performance considerations and optimization strategies for ONEX infrastructure validation.
 

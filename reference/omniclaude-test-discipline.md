@@ -1,6 +1,6 @@
 ---
 type: reference
-status: current
+status: stale
 date: "2026-06-24"
 title: "Test Discipline"
 topics: ["omniclaude", "testing", "standards"]
@@ -8,6 +8,8 @@ refs: []
 ---
 
 # Test Discipline
+
+> **Stale: this page describes a test-discipline skill of `omniclaude` that has since been removed, and is kept for reference.** Its modes can no longer be invoked and its examples are not about this repository; the current test setup is the pytest settings in `pyproject.toml` and the `tests/` tree in the `omniclaude` repository.
 
 > Moved from `plugins/onex/skills/test_discipline/SKILL.md` in an earlier refactor.
 

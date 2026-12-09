@@ -19,7 +19,7 @@ summary: "Documents the ONEX Four-Node Architecture design pattern and each node
 # ONEX Four-Node Architecture Documentation
 
 > **Status**: Production
-> **See Also**: ONEX Terminology Guide for canonical definitions of all ONEX concepts.
+> **See Also**: [ONEX Terminology](../reference/onex-terminology.md) for canonical definitions of all ONEX concepts.
 
 ## Overview
 
