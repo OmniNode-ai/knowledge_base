@@ -37,8 +37,6 @@ A reducer or pure COMPUTE handler takes everything that decides authoritative st
 ## Where it is enforced
 
 - `omnibase_core` runs its node purity check, `scripts/check_node_purity.py`, as the `check-node-purity` pre-push hook in `.pre-commit-config.yaml` and as the `node-purity-check` job in `.github/workflows/ci.yml`.
-- In `omnibase_core`, `ServiceReplaySafetyEnforcer` (`src/omnibase_core/services/replay/service_replay_safety_enforcer.py`) classifies each effect as deterministic or not, and in its default `STRICT` mode a non-deterministic effect raises `ModelOnexError` with `REPLAY_ENFORCEMENT_BLOCKED`.
-- In `omnibase_core`, `tests/unit/services/replay/test_service_replay_safety_enforcer.py` pins the enforcer's behaviour.
 
 ## Current limits
 
