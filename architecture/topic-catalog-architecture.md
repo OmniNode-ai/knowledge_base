@@ -11,8 +11,7 @@ refs: []
 
 ## What the topic catalog is
 
-The catalog does not create topics or decide where messages go. Topics are created from node
-contracts at runtime start (see [Event streaming topics](event-streaming-topics.md)).
+The catalog does not create topics or decide where messages go.
 
 ## How it works
 

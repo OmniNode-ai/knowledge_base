@@ -26,8 +26,6 @@ to a message category is on [Message category to topic mapping](../architecture/
 1. **Declare the name.** A node declares the topics it publishes and subscribes to in its
    `contract.yaml`, and the runtime resolves those topics and wires the bus; see
    [Repository map and runtime concepts](../architecture/repository-map-and-runtime-concepts.md).
-   Names that several repositories share are in `omnibase_core.topics.TopicBase`;
-   `build_topic(base)` validates one and returns it unchanged.
    `omnibase_core/contracts/topic_registry.yaml` records registered topics with an owner and a
    durability tier (`durable`, `transient` or `ephemeral`).
 
