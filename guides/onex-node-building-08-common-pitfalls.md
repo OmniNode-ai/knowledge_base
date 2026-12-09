@@ -16,8 +16,6 @@ refs: []
 
 The mistakes below are the ones that most often make an ONEX node wrong, slow or hard to test. Each says what goes wrong and what to do instead. The fixes all come back to the same shape: a contract, a handler with one `handle(self, request: ModelX) -> ModelY` method, and frozen, `extra="forbid"` models, as built in the [node tutorials](onex-node-building-03-compute-node-tutorial.md) and the [Handler Authoring Guide](handler-authoring-guide.md).
 
-Where `onex validate` catches a mistake, the message it prints is quoted. Where it does not, the pitfall says so: those are caught only by review and tests.
-
 ## Architecture pitfalls
 
 ### 1. Putting logic in the node class
@@ -30,23 +28,9 @@ The node class is a stub the scaffold writes. Logic added to it is invisible to 
 
 A COMPUTE handler that writes a file, a REDUCER that calls an API, or an ORCHESTRATOR that copies data itself. Each breaks a promise the contract makes: `purity: pure` for compute and reducer means the same input always gives the same output and nothing outside changes.
 
-**Do instead**: split the work. I/O goes into an EFFECT node. A reducer that decides something should happen returns an intent (a `ModelIntent` with a typed payload from `omnibase_core.models.reducer.payloads`) for an EFFECT node to carry out. An orchestrator returns the work for other nodes and does none of it. See [Pattern 5](onex-node-building-07-patterns-catalog.md#pattern-5-order-state-machine) and [Pattern 8](onex-node-building-07-patterns-catalog.md#pattern-8-fan-out).
+**Do instead**: split the work. I/O goes into an EFFECT node. A reducer that decides something should happen returns an intent (a `ModelIntent` with a typed payload from `omnibase_core.models.reducer.payloads`) for an EFFECT node to carry out. An orchestrator returns the work for other nodes and does none of it. See [Pattern 5](onex-node-building-07-patterns-catalog.md#pattern-5-order-state-machine) and [Pattern 6](onex-node-building-07-patterns-catalog.md#pattern-6-fan-out).
 
-### 3. Writing a node handler in the dispatch-engine shape
-
-A handler that takes an event envelope, reads ids out of it, or builds a `ModelHandlerOutput` itself has the interface of a dispatch-engine message handler (`ProtocolMessageHandler`), not of a node handler. Naming the method `execute` or `process` is a related mistake: `onex validate` reports the name:
-
-```text
-  [PASS] patterns
-       Issues: 1
-         - src/pitfalls/nodes/price_check/handlers/handler_price_check.py: Line 28: Function name 'execute' is too generic - use specific domain terminology
-```
-
-The check passes with an issue listed, and plain `onex validate` does not list the issues at all: run `onex --verbose validate .` and read them, not only the verdict. `onex validate --strict` makes the `patterns` check fail on them.
-
-**Do instead**: one method, `handle(self, request: ModelX) -> ModelY`, no envelope in the arguments, body or return value.
-
-### 4. Calling other nodes directly
+### 3. Calling other nodes directly
 
 A handler that imports another node's handler and calls it, or reaches into another node's state, ties the two together: neither can be deployed, replaced or tested alone.
 
@@ -56,19 +40,13 @@ A handler that imports another node's handler and calls it, or reaches into anot
 service = container.get_service(ProtocolUserRepository)
 ```
 
-### 5. Confusing `ModelContainer` with `ModelONEXContainer`
+### 4. Confusing `ModelContainer` with `ModelONEXContainer`
 
 `ModelContainer` (`omnibase_core.models.core.model_container`) is a generic value wrapper. `ModelONEXContainer` (`omnibase_core.models.container.model_onex_container`) is the dependency-injection container that the node base classes take in their constructor. They are not interchangeable.
 
-### 6. Two models in one file
+### 5. Two models in one file
 
-`onex validate` allows one model class per file and fails the architecture check otherwise:
-
-```text
-  [FAIL] architecture
-       Issues: 1
-         - src/pitfalls/nodes/price_check/models/model_price_check_input.py: 2 models in one file: ModelPriceCheckInput, ModelExtra
-```
+`onex validate` allows one model class per file and fails the architecture check otherwise.
 
 **Do instead**: one `model_*.py` file per class in the node's `models/` package.
 
@@ -78,19 +56,9 @@ service = container.get_service(ProtocolUserRepository)
 
 Pydantic's default ignores unknown fields, so a typo in a request field name is silently dropped and the handler sees the default. `onex validate` does not catch a model without `extra="forbid"`.
 
-**Do instead**: `model_config = ConfigDict(frozen=True, extra="forbid")` on every request, response and state model, as the scaffold's models start.
+**Do instead**: `model_config = ConfigDict(frozen=True, extra="forbid")` on every request, response and state model.
 
-### 2. Identifiers typed as `str`
-
-`onex validate` lists a field named `*_id` typed `str`:
-
-```text
-         - src/pitfalls/nodes/price_check_two/models/model_price_check_two_input.py: Line 20: Field 'order_id' should use UUID type instead of str
-```
-
-**Do instead**: type identifiers as `UUID`.
-
-### 3. Dicts where a typed payload is required
+### 2. Dicts where a typed payload is required
 
 `ModelIntent.payload` must implement `ProtocolIntentPayload`, and `ModelAction.payload` must implement `ProtocolActionPayload`. A plain `dict` is rejected.
 
@@ -143,13 +111,13 @@ Catching `asyncio.CancelledError` and re-raising it as `ModelOnexError` stops a 
 
 A cache or result list kept on a handler instance grows without bound and makes the handler's output depend on what it handled before. That breaks purity for compute and reducer handlers and makes every handler harder to test.
 
-**Do instead**: handlers hold only their injected dependencies. Reducer state travels in the request and response ([Pattern 6](onex-node-building-07-patterns-catalog.md#pattern-6-metrics-aggregation)). If a cache is worth having, it belongs behind a protocol in an EFFECT node or at the caller.
+**Do instead**: handlers hold only their injected dependencies. Reducer state travels in the request and response ([Pattern 5](onex-node-building-07-patterns-catalog.md#pattern-5-order-state-machine)). If a cache is worth having, it belongs behind a protocol in an EFFECT node or at the caller.
 
 ## Threading pitfalls
 
 ### Sharing node instances across threads
 
-The node base classes are not thread-safe. `NodeReducer` and `NodeOrchestrator` keep FSM and workflow state on the instance, and concurrent use corrupts it. With `ONEX_DEBUG_THREAD_SAFETY=1` in the environment when the process starts, a `NodeEffect` used from a thread other than the one that created it raises `ModelOnexError` with `THREAD_SAFETY_VIOLATION`.
+The node base classes are not thread-safe. `NodeReducer` and `NodeOrchestrator` keep FSM and workflow state on the instance, and concurrent use corrupts it.
 
 **Do instead**: one instance per thread or per request, or an external lock around a shared instance. Share data between threads through immutable snapshots, not live instances. See [Threading](onex-threading.md).
 
@@ -188,10 +156,10 @@ A setting read as a bare string and used later fails far from its cause.
 - Logic lives in the handler; the node class stays a stub.
 - One node kind per node: I/O only in EFFECT nodes, intents from reducers, work lists from orchestrators.
 - `handle(self, request: ModelX) -> ModelY`, no envelope.
-- Frozen, `extra="forbid"` models, one per file, identifiers typed `UUID`, typed payloads instead of dicts.
+- Frozen, `extra="forbid"` models, one per file, typed payloads instead of dicts.
 - `ModelOnexError` with a specific code and the original exception chained; cancellation propagates.
 - Dependencies through the constructor; fakes in tests.
-- Topics in the contract; read every issue `onex validate` lists.
+- Topics in the contract.
 
 ## Related documentation
 

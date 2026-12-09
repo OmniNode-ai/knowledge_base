@@ -15,18 +15,18 @@ summary: "A catalog of handler-based patterns for building ONEX nodes, where eac
 
 # Patterns Catalog -- Common ONEX Node Patterns
 
-This catalog collects the patterns that come up again and again when building ONEX nodes, grouped by node kind. Each one is a contract, a handler and its models, in the shape `onex new node` scaffolds. The handlers and tests shown here were run against the current `omnibase_core` source: the tests pass and `onex validate` passes on the project that holds them (the models the page only describes were written from those descriptions).
+This catalog collects the patterns that come up again and again when building ONEX nodes, grouped by node kind. Each one is a contract, a handler and its models, in the shape `onex new node` scaffolds.
 
-The node tutorials build complete examples step by step: [COMPUTE](onex-node-building-03-compute-node-tutorial.md), [EFFECT](onex-node-building-04-effect-node-tutorial.md), [REDUCER](onex-node-building-05-reducer-node-tutorial.md) and [ORCHESTRATOR](onex-node-building-06-orchestrator-node-tutorial.md). This page assumes you have read at least the COMPUTE one.
+The [COMPUTE Node Tutorial](onex-node-building-03-compute-node-tutorial.md) builds a complete node step by step; this page assumes you have read it. The [EFFECT](onex-node-building-04-effect-node-tutorial.md), [REDUCER](onex-node-building-05-reducer-node-tutorial.md) and [ORCHESTRATOR](onex-node-building-06-orchestrator-node-tutorial.md) pages explain the other three kinds.
 
 ## What every pattern shares
 
 - **A contract** (`contract.yaml`) classifies the node (`node_type: COMPUTE_GENERIC`, `EFFECT_GENERIC`, `REDUCER_GENERIC` or `ORCHESTRATOR_GENERIC`, plus `descriptor.node_archetype` and `descriptor.purity`), names the input and output models by dotted path, binds the handler through `handler` and `handler_routing.default_handler`, and declares the node's topics under `event_bus`.
-- **A handler class** with one method, `handle(self, request: ModelX) -> ModelY`. It takes no event envelope and returns no output wrapper; the runtime does that. Its dependencies are constructor arguments.
+- **A handler class** with one method, `handle(self, request: ModelX) -> ModelY`. It takes no event envelope and returns no output wrapper. Its dependencies are constructor arguments.
 - **Models** that are frozen and `extra="forbid"`, one class per file.
 - **A node class** that holds no logic. The scaffold writes a stub; leave it.
 
-`onex new node <name> --type <kind>` lays these out under `src/<package>/nodes/<name>/` with `handlers/` and `models/` packages. The examples here put the protocols a handler depends on in `src/<package>/protocols/`; `onex validate` does not require that. The omnimarket repository keeps its nodes under `src/omnimarket/nodes/node_<name>/`, and its [node tree](https://github.com/OmniNode-ai/omnimarket/tree/v0.4.320/src/omnimarket/nodes) shows the layout at scale.
+`onex new node <name> --type <kind>` lays these out under `src/<package>/nodes/<name>/` with `handlers/` and `models/` packages.
 
 What each kind may do:
 
@@ -136,7 +136,7 @@ A pure mapping from one model to another: a request goes in, a computed response
 
 ### Pattern 3: Storage behind an injected protocol
 
-The handler depends on a protocol, not on a database client. Production passes a real client; tests pass a fake. The protocol lives in the project's `protocols/` package:
+The handler depends on a protocol, not on a database client. Production passes a real client; tests pass a fake.
 
 **File**: `src/shop/protocols/protocol_user_repository.py`
 
@@ -197,7 +197,7 @@ class HandlerUserStore:
         return ModelUserStoreOutput(user_id=request.user_id, created=created)
 ```
 
-The request carries `user_id: UUID` and `email: str`; the response `user_id` and `created: bool`. `onex validate`'s `patterns` check reports a field named `*_id` that is typed `str` and asks for `UUID`. The driver's own exception is caught at the boundary and re-raised as `ModelOnexError` with the original chained, so callers see one error type.
+The request carries `user_id: UUID` and `email: str`; the response `user_id` and `created: bool`. The driver's own exception is caught at the boundary and re-raised as `ModelOnexError` with the original chained, so callers see one error type.
 
 ### Pattern 4: External API call
 
@@ -274,7 +274,7 @@ class HandlerPaymentCharge:
         )
 ```
 
-Because the call is idempotent, whoever sits above the handler can retry it safely. A handler that loops on failure itself hides the failure and multiplies wall time. The `NodeEffect` base class has its own contract-driven retry and circuit-breaker settings, with limits described in the [EFFECT Node Tutorial](onex-node-building-04-effect-node-tutorial.md#retries-timeouts-and-failures).
+Because the call is idempotent, whoever sits above the handler can retry it safely. A handler that loops on failure itself hides the failure and multiplies wall time.
 
 ---
 
@@ -366,46 +366,15 @@ class HandlerOrderState:
         return ModelOrderStateOutput(state=new_state, intents=[intent])
 ```
 
-The request model is `state: ModelOrderState` plus `trigger: Literal["payment_received", "shipped", "cancel"]`; the response is `state` plus `intents: list[ModelIntent]`. An intent's `payload` must be a typed payload from `omnibase_core.models.reducer.payloads`, never a `dict`. To declare the same states and transitions in the contract as a `state_machine` block, see [Declaring the state machine](onex-node-building-05-reducer-node-tutorial.md#declaring-the-state-machine); keep the contract's table and the handler's table in step, since the handler is what runs.
-
-### Pattern 6: Metrics aggregation
-
-A running aggregate (count, total, minimum, maximum) folded one sample at a time, with an intent when a value crosses a threshold. The [REDUCER Node Tutorial](onex-node-building-05-reducer-node-tutorial.md) builds it in full. The point of the pattern: the caller owns the state and passes it in with each event; the reducer keeps nothing between calls.
+The request model is `state: ModelOrderState` plus `trigger: Literal["payment_received", "shipped", "cancel"]`; the response is `state` plus `intents: list[ModelIntent]`. An intent's `payload` must be a typed payload from `omnibase_core.models.reducer.payloads`, never a `dict`.
 
 ---
 
 ## ORCHESTRATOR patterns
 
-### Pattern 7: Order processing workflow
+### Pattern 6: Fan-out
 
-The order of steps across nodes is declared in the orchestrator's contract as an execution graph. Each step names a node kind and the steps it depends on:
-
-```yaml
-workflow_coordination:
-  workflow_definition:
-    workflow_metadata:
-      workflow_name: order_processing
-      workflow_version: {major: 1, minor: 0, patch: 0}
-      description: Validate, charge, record and confirm one order.
-    execution_graph:
-      nodes:
-        - {node_id: validate_order, node_type: COMPUTE_GENERIC}
-        - node_id: charge_payment
-          node_type: EFFECT_GENERIC
-          depends_on: [validate_order]
-        - node_id: apply_payment
-          node_type: REDUCER_GENERIC
-          depends_on: [charge_payment]
-        - node_id: send_confirmation
-          node_type: EFFECT_GENERIC
-          depends_on: [apply_payment]
-```
-
-A `depends_on` entry that names an undeclared step is rejected when the block is validated as a `ModelContractWorkflowDefinition`, but `onex validate` does not do that for you. The keys are explained in [Declaring the workflow in the contract](onex-node-building-06-orchestrator-node-tutorial.md#declaring-the-workflow-in-the-contract).
-
-### Pattern 8: Fan-out
-
-One request in, many units of work out: the orchestrator's handler discovers what has to be done and returns one request per item for another node. The [ORCHESTRATOR Node Tutorial](onex-node-building-06-orchestrator-node-tutorial.md) builds it for file backups, and omnibase_core's `node_compliance_orchestrator` does the same for contract checks. The handler decides; it performs none of the work it hands out.
+One request in, many units of work out: the orchestrator's handler discovers what has to be done and returns one request per item for another node. omnibase_core's `node_compliance_orchestrator` does this for contract checks. The handler decides; it performs none of the work it hands out.
 
 ---
 
@@ -433,7 +402,7 @@ Topics are declared in the contract's `event_bus` block, never hard-coded. The c
 onex.<kind>.<service>.<event>[.<more>].v<N>
 ```
 
-where `<kind>` is `cmd`, `evt`, `dlq`, `snapshot` or `intent`, for example `onex.cmd.shop.order_state-requested.v1` and `onex.evt.shop.order_state-completed.v1` as the scaffold writes them. There is no environment prefix. `build_topic` in `omnibase_core.topics` raises `ModelOnexError` for a name that does not match this form.
+where `<kind>` is `cmd`, `evt`, `dlq`, `snapshot` or `intent`, for example `onex.cmd.shop.order_state-requested.v1` and `onex.evt.shop.order_state-completed.v1` as the scaffold writes them. There is no environment prefix.
 
 ---
 
@@ -441,7 +410,7 @@ where `<kind>` is `cmd`, `evt`, `dlq`, `snapshot` or `intent`, for example `onex
 
 Handlers are ordinary classes: build a request, call `handle()`, assert on the response. No container, runtime or envelope is involved.
 
-### Pattern 9: Testing a COMPUTE handler
+### Pattern 7: Testing a COMPUTE handler
 
 ```python
 """Tests for the record-validator handler (pattern: testing a COMPUTE handler)."""
@@ -486,7 +455,7 @@ def test_each_rule_reports_its_error(
     assert response.errors == [expected]
 ```
 
-### Pattern 10: Testing a REDUCER handler
+### Pattern 8: Testing a REDUCER handler
 
 ```python
 """Tests for the order-state handler (pattern: testing a REDUCER handler)."""
