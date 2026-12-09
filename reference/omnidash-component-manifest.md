@@ -181,7 +181,7 @@ Notably, `upstream-blocked` MUST be declared for any widget whose `projectionSch
 
 ## implementationKey Convention
 
-The `implementationKey` matches an entry in the `componentImports` lazy-import map in `src/components/dashboard/index.ts`. Most keys are adapter keys:
+The `implementationKey` matches an entry in the `componentImports` lazy-import map in `src/components/dashboard/index.ts`. Some keys are adapter keys:
 
 ```ts
 // index.ts
