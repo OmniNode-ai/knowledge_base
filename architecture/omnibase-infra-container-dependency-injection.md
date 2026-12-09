@@ -1,6 +1,6 @@
 ---
 type: architecture
-status: accepted
+status: deprecated
 date: "2026-09-02"
 title: "Container-Based Dependency Injection"
 topics: [omnibase-infra, container, dependency, injection]
@@ -10,6 +10,8 @@ refs: []
 <!-- Migrated from omnibase_infra:docs/patterns/container_dependency_injection.md on 2026-09-02. -->
 
 # Container-Based Dependency Injection
+
+> **Deprecated: this page describes container-based dependency injection in `omnibase_infra` as it was, and is kept for reference.** Its registry and wiring names have been renamed, the container calls it shows are now asynchronous, and several example classes and helper functions it uses do not exist; the current wiring is `wire_infrastructure_services` in `src/omnibase_infra/runtime/util_container_wiring.py` in the `omnibase_infra` repository, on top of `ModelONEXContainer` in `omnibase_core.container`.
 
 ## Overview
 

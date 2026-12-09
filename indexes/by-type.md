@@ -77,9 +77,7 @@ Knowledge base artifacts grouped by type.
 
 ## Architecture
 
-- **[(historical) Agent Routing Before and After the Event-Driven Migration](../architecture/routing-architecture-comparison.md)** — superseded
 - **[Technical Design: OmniNode Platform Architecture](../architecture/omninode-architecture-technical-design.md)** — accepted
-- **[(historical) Delegation Bridge Architecture, Hook-Driven](../architecture/delegation-architecture.md)** — deprecated. Historical. Describes a hook-driven delegation bridge that is no longer wired. For current delegation read Delegation Dispatch Architecture and Delegation Routing Contract.
 - **[Agent Routing Architecture](../architecture/agent-routing-architecture.md)** — accepted
 - **[Compliance Enforcement Architecture](../architecture/compliance-enforcement-architecture.md)** — accepted
 - **[Context Enrichment Pipeline Architecture](../architecture/context-enrichment-pipeline.md)** — accepted
@@ -100,7 +98,6 @@ Knowledge base artifacts grouped by type.
 - **[Untitled](../architecture/shared-enum-ownership.md)** — accepted
 - **[Snapshot Publishing Architecture](../architecture/snapshot-publishing.md)** — accepted
 - **[Topic Catalog Architecture](../architecture/topic-catalog-architecture.md)** — accepted
-- **[(historical) Event-Driven Agent Routing Proposal](../architecture/event-driven-routing-proposal.md)** — superseded. A historical, superseded proposal for migrating agent routing to an event-driven Kafka architecture; the routing migration it describes is complete. The page is kept because the omniclaude routing skill still links to it, and the current design is the Agent Routing Architecture page. Useful as background on the proposal's analysis and plans.
 - **[Delegation Dispatch Architecture](../architecture/delegation-dispatch.md)** — accepted
 - **[Delegation Routing Contract](../architecture/delegation-routing-contract.md)** — accepted
 - **[OmniIntelligence Deterministic Code Projection v2](../architecture/omniintelligence-code-projection-v2.md)** — accepted
@@ -129,12 +126,12 @@ Knowledge base artifacts grouped by type.
 - **[Architecture Overview - omnibase_core](../architecture/omnibase-core-overview.md)** — accepted
 - **[Async Thread Safety Pattern](../architecture/omnibase-infra-async-thread-safety.md)** — accepted
 - **[Compute Plugin Determinism](../architecture/omnibase-infra-compute-plugin-determinism.md)** — accepted
-- **[Container-Based Dependency Injection](../architecture/omnibase-infra-container-dependency-injection.md)** — accepted
+- **[Container-Based Dependency Injection](../architecture/omnibase-infra-container-dependency-injection.md)** — deprecated
 - **[Correlation ID Tracking](../architecture/omnibase-infra-correlation-id-tracking.md)** — accepted
-- **[Environment-Aware Topic Naming Pattern](../architecture/omnibase-infra-environment-aware-topic-naming.md)** — accepted
+- **[Environment-Aware Topic Naming Pattern](../architecture/omnibase-infra-environment-aware-topic-naming.md)** — deprecated
 - **[Kafka Schema Handshake Gate](../architecture/omnibase-infra-kafka-schema-handshake-gate.md)** — accepted
 - **[Operation Bindings: Declarative Handler Parameter Resolution](../architecture/omnibase-infra-operation-bindings.md)** — accepted
-- **[Operation Routing Pattern](../architecture/omnibase-infra-operation-routing.md)** — accepted
+- **[Operation Routing Pattern](../architecture/omnibase-infra-operation-routing.md)** — deprecated
 - **[Policy Registry Trust Model](../architecture/omnibase-infra-policy-registry-trust-model.md)** — accepted
 - **[Protocol Patterns](../architecture/omnibase-infra-protocol-patterns.md)** — accepted
 - **[ONEX Anti-Patterns Documentation](../architecture/onex-anti-patterns.md)** — accepted
@@ -151,7 +148,6 @@ Knowledge base artifacts grouped by type.
 - **[Dependency Injection](../architecture/onex-dependency-injection.md)** — accepted
 - **[Dependency Inversion in ONEX Architecture](../architecture/onex-dependency-inversion.md)** — accepted
 - **[Dict[str, Any] Prevention Guide](../architecture/onex-dict-str-any-prevention.md)** — accepted
-- **[ONEX Ecosystem Directory Structure](../architecture/onex-ecosystem-directory-structure.md)** — accepted
 - **[Effect Timeout Behavior](../architecture/onex-effect-timeout-behavior.md)** — accepted
 - **[Envelope Flow Architecture](../architecture/onex-envelope-flow-architecture.md)** — accepted
 - **[Event-Driven Architecture -- omnibase_core](../architecture/onex-event-driven-architecture.md)** — accepted
@@ -159,7 +155,6 @@ Knowledge base artifacts grouped by type.
 - **[ONEX Four-Node Architecture Documentation](../architecture/onex-four-node-architecture.md)** — accepted. Documents the ONEX Four-Node Architecture design pattern and each node's responsibilities in the processing pipeline. Covers v0.4.0 changes, inter-node communication, error handling patterns, performance, monitoring, and testing. Intended for developers building or maintaining nodes within this architecture.
 - **[Handler Architecture](../architecture/onex-handler-architecture.md)** — accepted
 - **[Handler Classification: omnibase_core File I/O Services (Epic 3 — Ticket 3.4)](../architecture/onex-handler-classification-file-io-services.md)** — accepted
-- **[Import Compatibility Matrix](../architecture/onex-import-compatibility-matrix.md)** — accepted
 - **[Lease Management Pattern](../architecture/onex-lease-management-pattern.md)** — accepted
 - **[Message Category to Topic Mapping](../architecture/onex-message-topic-mapping.md)** — accepted
 - **[ONEX Mixin Architecture](../architecture/onex-mixin-architecture.md)** — accepted
@@ -197,11 +192,14 @@ Knowledge base artifacts grouped by type.
 - **[Package install CLI and channel-adapter scaffold generator](../plans/2026-04-01-package-install-cli-and-scaffold-generator.md)** — historical
 - **[Test-driven ticket-pipeline iteration loop](../plans/2026-04-01-test-driven-pipeline-iteration-loop.md)** — historical
 - **[Plugin cache freshness — preventing stale plugin deployments](../plans/2026-04-02-plugin-cache-freshness.md)** — completed
+- **[Local workflow runner: finishing RuntimeLocal so a workflow runs with no infrastructure](../plans/2026-04-04-local-workflow-runner.md)** — completed. Plans the completion of RuntimeLocal in omnibase_core so a workflow contract runs in one process on an in-memory bus, with no broker, database or container runtime, and reports its outcome as a JSON file and an exit code. RuntimeLocal shipped and is the local runtime the guides use; the command-line shape changed, and the details are listed at the end.
 - **[Platform readiness gap closure plan](../plans/2026-04-07-platform-readiness-gap-closure.md)** — historical
 - **[Validation stack architecture — implementation plan](../plans/2026-04-11-validation-stack-architecture-plan.md)** — historical
 - **[Skills-to-market phase 2: validator gates](../plans/2026-04-27-skills-to-market-phase-2-validator-gates.md)** — superseded
+- **[A/B model cost comparison: one task through several models, compared side by side](../plans/2026-05-01-ab-model-cost-comparison.md)** — completed. Plans a command that runs one coding task through several models in parallel and prints tokens, cost, latency and an optional lint check for each, with local models at zero cost and cloud models priced per token from a declared registry. The ab-compare command and its three nodes shipped in omnimarket; the command calls the orchestrator in process rather than over the bus, and the details that changed are listed at the end.
 - **[Fix onex run-node to publish to contract-declared topics](../plans/2026-05-02-run-node-contract-topic-resolution.md)** — completed
 - **[Canary-to-routing feedback loop](../plans/2026-05-11-canary-routing-feedback-loop.md)** — historical
+- **[Delegation thin-shim architecture: the delegate skill as a shim over one market node](../plans/2026-05-12-delegation-thin-shim-architecture.md)** — completed. Moves delegation out of the Claude Code skill and into one omnimarket node, node_delegate_skill_orchestrator, which owns the consumer-facing contract. The skill becomes a dispatch-only shim, topics come only from contract fields, and correlation ids are UUIDs. The node, its adapter and the dispatch-only skill shipped; several details changed, listed at the end.
 - **[Escalation proof corpus — specification](../plans/2026-07-02-escalation-proof-corpus-spec.md)** — historical
 - **[Delegation to CI integration — design](../plans/2026-07-05-delegation-ci-integration-design.md)** — historical
 - **[Shared delegation dispatch port: one protocol, one model, validators that read only their own repo](../plans/2026-09-27-shared-delegation-dispatch-port.md)** — historical
@@ -224,8 +222,7 @@ Knowledge base artifacts grouped by type.
 - **[Adding a Custom PostToolUse Handler](../guides/adding-a-posttooluse-handler.md)** — current
 - **[Authoring an ONEX Skill](../guides/authoring-an-onex-skill.md)** — current
 - **[omnibase_spi Developer Guide](../guides/omnibase-spi-developer-guide.md)** — current
-- **[omnibase_spi Documentation Templates](../guides/omnibase-spi-documentation-templates.md)** — current
-- **[omnibase_spi Implementation Examples](../guides/omnibase-spi-implementation-examples.md)** — current
+- **[omnibase_spi Implementation Examples](../guides/omnibase-spi-implementation-examples.md)** — stale
 - **[omnibase_spi Integration Testing](../guides/omnibase-spi-integration-testing.md)** — current
 - **[omnibase_spi Memory Protocols Guide](../guides/omnibase-spi-memory-protocols-guide.md)** — current
 - **[omnibase_spi Protocol Composition Patterns](../guides/omnibase-spi-protocol-composition-patterns.md)** — current
@@ -241,20 +238,18 @@ Knowledge base artifacts grouped by type.
 - **[Integration Testing Guide - omnibase_core](../guides/omnibase-core-integration-testing.md)** — current
 - **[Model Validation Demo: Support Ticket Classification](../guides/omnibase-core-model-validation-demo.md)** — current
 - **[Parallel Testing Architecture and Resource Management](../guides/omnibase-core-parallel-testing.md)** — current
-- **[ONEX Performance Testing Suite](../guides/omnibase-core-performance-benchmarks.md)** — current
 - **[Performance Testing Guide](../guides/omnibase-core-performance-testing.md)** — current. Covers performance testing in omnibase_core, which measures timing, memory usage, and scalability to catch regressions and quantify feature overhead. Explains when to add tests, statistical significance, benchmark stability, regression detection, and CI integration. For engineers maintaining performance as the codebase evolves.
-- **[Quick Start Guide](../guides/omnibase-core-quick-start.md)** — current
+- **[Quick Start Guide](../guides/omnibase-core-quick-start.md)** — stale
 - **[Code Coverage Testing](../guides/omnibase-core-test-coverage.md)** — current
-- **[Testing Guide - omnibase_core](../guides/omnibase-core-testing.md)** — current
+- **[Testing Guide - omnibase_core](../guides/omnibase-core-testing.md)** — stale
 - **[pytest-testmon Usage Guide](../guides/omnibase-core-testmon-usage.md)** — current
 - **[Chaos Tests](../guides/omnibase-infra-chaos-tests.md)** — current
 - **[CI Test Strategy](../guides/omnibase-infra-ci-test-strategy.md)** — current
-- **[Circuit Breaker Implementation Guide](../guides/omnibase-infra-circuit-breaker-implementation.md)** — current
-- **[Consul Integration Patterns](../guides/omnibase-infra-consul-integration.md)** — current
+- **[Circuit Breaker Implementation Guide](../guides/omnibase-infra-circuit-breaker-implementation.md)** — stale
 - **[Contributor Local Setup](../guides/omnibase-infra-contributor-local-setup.md)** — current
 - **[Effect Boundary Testing](../guides/omnibase-infra-effect-boundary-testing.md)** — current
-- **[Handler Integration Tests](../guides/omnibase-infra-handler-integration-tests.md)** — current
-- **[Integration Testing](../guides/omnibase-infra-integration-testing.md)** — current
+- **[Handler Integration Tests](../guides/omnibase-infra-handler-integration-tests.md)** — stale
+- **[Integration Testing](../guides/omnibase-infra-integration-testing.md)** — stale
 - **[Migration Upgrade Guide: 003a to 004](../guides/omnibase-infra-migration-upgrade-003a-to-004.md)** — current
 - **[PluginCompute Unit Tests](../guides/omnibase-infra-plugin-compute-unit-tests.md)** — current
 - **[Pydantic Best Practices](../guides/omnibase-infra-pydantic-best-practices.md)** — current
@@ -294,7 +289,6 @@ Knowledge base artifacts grouped by type.
 - **[ORCHESTRATOR Node Tutorial: Build a Data Processing Pipeline](../guides/onex-node-building-06-orchestrator-node-tutorial.md)** — current. A tutorial for building a Data Processing Pipeline Orchestrator that coordinates COMPUTE, EFFECT, and REDUCER nodes in workflows. Covers the rule that ORCHESTRATOR nodes emit events and intents but cannot return typed results, plus branching, execution modes, error handling, and testing. Aimed at advanced readers who have finished the other node tutorials.
 - **[Patterns Catalog -- Common ONEX Node Patterns](../guides/onex-node-building-07-patterns-catalog.md)** — current. A catalog of handler-based patterns for building ONEX nodes, where each pattern pairs a YAML contract, a thin node shell, and a handler class holding the business logic. Organized by COMPUTE, EFFECT, REDUCER, and ORCHESTRATOR patterns, plus testing patterns. For developers implementing nodes against the four-node architecture invariants.
 - **[Common Pitfalls - What to Avoid When Building Nodes](../guides/onex-node-building-08-common-pitfalls.md)** — current
-- **[Agent Templates for ONEX Node Development](../guides/onex-node-building-10-agent-templates.md)** — current. Copy-paste-ready templates for NodeCompute, NodeEffect, NodeReducer, and NodeOrchestrator development, formatted to be machine-parseable with explicit parameters. Includes a node type selection matrix, validation checklists, common patterns, and error recovery guidance. For developers or agents scaffolding new nodes.
 - **[ORCHESTRATOR Node Template](../guides/onex-orchestrator-node-template.md)** — current
 - **[Pipeline Runner and Hook Registry Guide](../guides/onex-pipeline-hook-registry.md)** — current. Documents the Pipeline Runner and Hook Registry, a declarative system that executes hooks in canonical phase order with dependency management, priority ordering, type validation, and thread safety. Includes a quick start, API reference, testing patterns, and troubleshooting. For developers extending pipeline execution with hooks.
 - **[Cache Tuning for Production Deployment](../guides/onex-production-cache-tuning.md)** — current
@@ -326,21 +320,20 @@ Knowledge base artifacts grouped by type.
 - **[Cross-Repo Merge Dependency Graph](../reference/merge-dependency-graph.md)** — current
 - **[Claude Code PostToolUse updatedToolOutput Shape](../reference/claude-code-posttooluse-output-shape.md)** — current
 - **[Event Envelope Canonical Field Names](../reference/event-envelope-field-names.md)** — current
-- **[Test Discipline](../reference/omniclaude-test-discipline.md)** — current
+- **[Test Discipline](../reference/omniclaude-test-discipline.md)** — stale
 - **[Verification Doctrine](../reference/omniclaude-verification-doctrine.md)** — current
 - **[AGENT.md Template](../reference/agent-md-template.md)** — current
 - **[CI Documentation Validation Setup](../reference/ci-validation-setup.md)** — current
 - **[DB Boundary Policy](../reference/db-boundary-policy.md)** — current
 - **[Dual-Binding Test Cases — the Harness Convention](../reference/dual-binding-cases.md)** — current
-- **[CI/CD Standards](../reference/omniclaude-ci-cd-standards.md)** — current
-- **[OmniIntelligence Event Surface](../reference/omniintelligence-event-surface.md)** — current
+- **[CI/CD Standards](../reference/omniclaude-ci-cd-standards.md)** — stale
+- **[OmniIntelligence Event Surface](../reference/omniintelligence-event-surface.md)** — stale
 - **[OmniIntelligence Node Inventory](../reference/omniintelligence-node-inventory.md)** — current
 - **[OmniMemory Data Ownership](../reference/omnimemory-memory-data-ownership.md)** — current
 - **[OmniMemory Runtime Plugin System](../reference/omnimemory-runtime-plugins.md)** — current
 - **[ONEX Core Terminology](../reference/onex-terminology.md)** — current
 - **[DoD Receipt Hashing, Append-Only, and Supersession](../reference/receipt-hashing-and-supersession.md)** — current
 - **[Repository Registry](../reference/repository-registry.md)** — current
-- **[Standard Documentation Layout](../reference/standard-doc-layout.md)** — current
 - **[Typed-Metadata Policy](../reference/typed-metadata-policy.md)** — current
 - **[OmniDash ComponentManifest Schema](../reference/omnidash-component-manifest.md)** — current
 - **[OmniDash DashboardDefinition Schema](../reference/omnidash-dashboard-definition.md)** — current
@@ -360,17 +353,17 @@ Knowledge base artifacts grouped by type.
 - **[DoD Receipt Locations](../reference/dod-receipt-locations.md)** — current
 - **[ONEX Core Public API Reference](../reference/omnibase-core-api-documentation.md)** — current
 - **[Enums API Reference - omnibase_core](../reference/omnibase-core-api-enums.md)** — current
-- **[Models API Reference - omnibase_core](../reference/omnibase-core-api-models.md)** — current
+- **[Models API Reference - omnibase_core](../reference/omnibase-core-api-models.md)** — stale
 - **[Nodes API Reference - omnibase_core](../reference/omnibase-core-api-nodes.md)** — current
 - **[Utils API Reference - omnibase_core](../reference/omnibase-core-api-utils.md)** — current
 - **[Contract Validator API](../reference/omnibase-core-contract-validator-api.md)** — current
-- **[Contract.yaml Reference](../reference/omnibase-core-contracts.md)** — current
+- **[Contract.yaml Reference](../reference/omnibase-core-contracts.md)** — stale
 - **[Example Contracts](../reference/omnibase-core-example-contracts.md)** — current
 - **[NodeEffect Contract Examples](../reference/omnibase-core-example-effect-contracts.md)** — current
 - **[Manifest Models](../reference/omnibase-core-manifest-models.md)** — current
 - **[Mixin Discovery API](../reference/omnibase-core-mixin-discovery-api.md)** — current
-- **[ONEX Service Wrappers - Pre-Composed Production-Ready Node Classes](../reference/omnibase-core-service-wrappers.md)** — current
-- **[Omnibase Core Validation Tools](../reference/omnibase-core-validation-framework.md)** — current
+- **[ONEX Service Wrappers - Pre-Composed Production-Ready Node Classes](../reference/omnibase-core-service-wrappers.md)** — stale
+- **[Omnibase Core Validation Tools](../reference/omnibase-core-validation-framework.md)** — stale
 - **[Validation Ownership](../reference/omnibase-core-validation-ownership.md)** — current
 - **[ADR: Use of Any Type as Pydantic 2.x JsonType Workaround](../reference/omnibase-infra-adr-any-type-pydantic-workaround.md)** — current
 - **[ADR-010: OmniBase Infra Owns Authoritative Environment Topology](../reference/omnibase-infra-adr-authoritative-environment-topology-owner.md)** — current
@@ -384,7 +377,7 @@ Knowledge base artifacts grouped by type.
 - **[ADR: EnumMessageCategory vs EnumNodeOutputType Distinction](../reference/omnibase-infra-adr-enum-message-category-vs-node-output-type.md)** — current
 - **[ADR: Error Context Factory Pattern with `with_correlation`](../reference/omnibase-infra-adr-error-context-factory-pattern.md)** — current
 - **[ADR-001: Graceful Shutdown with Drain Period](../reference/omnibase-infra-adr-graceful-shutdown-drain-period.md)** — current
-- **[ADR: Handler Contract Schema Evolution Strategy](../reference/omnibase-infra-adr-handler-contract-schema-evolution.md)** — current
+- **[ADR: Handler Contract Schema Evolution Strategy](../reference/omnibase-infra-adr-handler-contract-schema-evolution.md)** — stale
 - **[ADR: Handler Plugin Loader Security Model](../reference/omnibase-infra-adr-handler-plugin-loader-security.md)** — current
 - **[ADR: EnumHandlerType vs EnumHandlerTypeCategory Distinction](../reference/omnibase-infra-adr-handler-type-vs-handler-category.md)** — current
 - **[ADR: Kafka is Required Infrastructure (Rule #8)](../reference/omnibase-infra-adr-kafka-required-infrastructure.md)** — current
@@ -396,17 +389,17 @@ Knowledge base artifacts grouped by type.
 - **[ADR-003: Remove Health Check Methods from Handlers](../reference/omnibase-infra-adr-remove-handler-health-checks.md)** — current
 - **[ADR: Soft Validation for Environment Variable Parsing](../reference/omnibase-infra-adr-soft-validation-env-parsing.md)** — current
 - **[ADR: Two Handler Systems in omnibase_infra](../reference/omnibase-infra-adr-two-handler-systems.md)** — current
-- **[Contract.yaml Reference](../reference/omnibase-infra-contract-yaml-reference.md)** — current
+- **[Contract.yaml Reference](../reference/omnibase-infra-contract-yaml-reference.md)** — stale
 - **[DLQ Quarantine Ownership Semantics](../reference/omnibase-infra-dlq-quarantine-ownership.md)** — current
-- **[LLM Endpoint Service Level Objectives](../reference/omnibase-infra-llm-endpoint-slo.md)** — current
+- **[LLM Endpoint Service Level Objectives](../reference/omnibase-infra-llm-endpoint-slo.md)** — stale
 - **[Migration Versioning Convention](../reference/omnibase-infra-migration-versioning-convention.md)** — current
 - **[Naming Conventions](../reference/omnibase-infra-naming-conventions.md)** — current
 - **[Node Registration Orchestrator](../reference/omnibase-infra-node-registration-orchestrator.md)** — current
 - **[Per-Service Database URL Contract](../reference/omnibase-infra-per-service-database-url-contract.md)** — current
 - **[Terminology Guide](../reference/omnibase-infra-terminology-guide.md)** — current
-- **[ONEX Infrastructure Topic Taxonomy](../reference/omnibase-infra-topic-taxonomy.md)** — current
-- **[Utility Directory Structure](../reference/omnibase-infra-utility-directory-structure.md)** — current
-- **[Validation Performance Notes](../reference/omnibase-infra-validation-performance-notes.md)** — current
+- **[ONEX Infrastructure Topic Taxonomy](../reference/omnibase-infra-topic-taxonomy.md)** — stale
+- **[Utility Directory Structure](../reference/omnibase-infra-utility-directory-structure.md)** — stale
+- **[Validation Performance Notes](../reference/omnibase-infra-validation-performance-notes.md)** — stale
 - **[OmniMarket node_build_loop_orchestrator](../reference/omnimarket-node-build-loop-orchestrator.md)** — current
 - **[OmniMarket node_golden_chain_sweep](../reference/omnimarket-node-golden-chain-sweep.md)** — current
 - **[OmniMarket node_ticket_pipeline](../reference/omnimarket-node-ticket-pipeline.md)** — current
@@ -418,7 +411,6 @@ Knowledge base artifacts grouped by type.
 - **[File Header Conventions](../reference/onex-file-headers.md)** — current
 - **[ONEX Naming Conventions](../reference/onex-naming-conventions.md)** — current
 - **[Node Archetypes Reference](../reference/onex-node-archetypes.md)** — current
-- **[Terminology Guide](../reference/onex-terminology-guide.md)** — current
 - **[Version Field Semantics in ONEX Models](../reference/onex-version-semantics.md)** — current
 - **[Public proof index: delegation and the ONEX platform](../reference/public-proof-index.md)** — current. Public releases, reproducible entry points and test sources for delegation, with explicit limits on what publication, author reports and receipt hashes establish.
 - **[OmniUI ONEX models schema mirror and its provenance record](../reference/omniui-onex-models-schema-mirror.md)** — current
@@ -429,14 +421,14 @@ Knowledge base artifacts grouped by type.
 - **[Judge Compose Profile](../runbooks/judge-compose-profile.md)** — current
 - **[Repowise Freshness Receipt](../runbooks/repowise-freshness-receipt.md)** — current
 - **[Vendored Node Migration Runbook](../runbooks/vendored-node-migrations.md)** — current
-- **[Volume Config Drift Gate + Re-seed Procedure](../runbooks/volume-config-drift-and-reseed.md)** — current
+- **[Volume Config Drift Gate + Re-seed Procedure](../runbooks/volume-config-drift-and-reseed.md)** — stale
 - **[Node-skill package co-install (omnimarket) ](../runbooks/node-skill-package-install.md)** — current
-- **[Market Node Deployment Runbook](../runbooks/market-node-deployment.md)** — current
+- **[Market Node Deployment Runbook](../runbooks/market-node-deployment.md)** — stale
 - **[Application database cutover receipts](../runbooks/application-database-cutover-receipts.md)** — current
 - **[Apply Migrations Runbook](../runbooks/apply-migrations.md)** — current
 - **[Kafka/Redpanda Reconnect Tuning and Broker Recovery](../runbooks/kafka-reconnect-and-broker-recovery.md)** — current
 - **[Starting OmniMemory Services](../runbooks/omnimemory-starting-memory-services.md)** — current
 - **[Agent Actions Consumer - Operational Runbook](../runbooks/omnibase-infra-agent-actions-consumer.md)** — current
 - **[Database Index Monitoring Runbook](../runbooks/omnibase-infra-database-index-monitoring.md)** — current
-- **[Dead Letter Queue (DLQ) Replay Guide](../runbooks/omnibase-infra-dlq-replay.md)** — current
+- **[Dead Letter Queue (DLQ) Replay Guide](../runbooks/omnibase-infra-dlq-replay.md)** — stale
 - **[Event Bus Operations Runbook](../runbooks/omnibase-infra-event-bus-operations.md)** — current
