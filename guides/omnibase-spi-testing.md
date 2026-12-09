@@ -141,7 +141,7 @@ async def test_service_integration(service_registry, workflow_orchestrator):
 The mock mirrors the `publish(event)` / `subscribe(handler)` shape of
 `ProtocolHttpEventBusAdapter`. `ProtocolEventMessage` is a protocol, so the test
 passes a test-local class that defines its members (`topic`, `key`, `value`,
-`headers`, `offset`, `partition`).
+`headers`, `offset`, `partition`, and an `ack()` method).
 
 ```python
 async def test_event_bus_integration():

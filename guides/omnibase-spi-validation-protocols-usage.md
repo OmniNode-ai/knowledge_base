@@ -19,8 +19,7 @@ module-level `validate_protocol_implementation()` function and no module-level
 `validation_decorator()` (methods of those names are declared on
 `ProtocolValidationDecorator`), no `ArtifactContainerValidator`, and no `enable_protocol_validation()` toggle
 anywhere in `omnibase_spi`. What follows are the real protocols and how a
-caller typically uses an implementation you supply; no implementation of
-these validators ships in `omnibase_core` or `omnibase_infra` at this time.
+caller typically uses an implementation your application supplies.
 
 ## 1. Generic Protocol Conformance Check
 
