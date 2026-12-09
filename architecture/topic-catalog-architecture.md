@@ -19,9 +19,7 @@ contracts at runtime start (see [Event streaming topics](event-streaming-topics.
 1. A client publishes a `ModelTopicCatalogQuery` on `onex.cmd.platform.topic-catalog-query.v1`.
 2. The registration orchestrator subscribes to that topic.
 3. The handler returns exactly one event, a `ModelTopicCatalogResponse`, which is published on
-   `onex.evt.platform.topic-catalog-response.v1`. The response carries the correlation id of the
-   incoming request (a new one is generated when the request has none), which is how a client
-   matches a response to its query.
+   `onex.evt.platform.topic-catalog-response.v1`.
 
 The handler never raises to its caller. Problems come back in the response's `warnings` field.
 
@@ -37,9 +35,8 @@ The protocol is in
 - In `omnibase_infra`, the PostgreSQL service only knows about nodes that have registered; the
   contract service only knows about contracts in the directory it scans, and it builds its catalog
   once, on the first call, and keeps it for the life of the instance.
-- In `omnibase_infra`, there is no change notification today: the topic
-  `onex.evt.platform.topic-catalog-changed.v1` is declared in the orchestrator's contract, but no
-  code outside the model package constructs its event.
+- In `omnibase_infra`, there is no change notification today; the topic
+  `onex.evt.platform.topic-catalog-changed.v1` is declared in the orchestrator's contract.
 
 ## Related
 

@@ -58,7 +58,7 @@ created, and how code refers to it. The naming rules are on the
 3. **Referred to from code.** `omnibase_infra` keeps generated topic enums, one per producer, in
    `src/omnibase_infra/enums/generated/`, for example `EnumPlatformTopic` in
    `enum_platform_topic.py`. Each member's value is read from its contract at import time.
-   `omnibase_infra.topics` also exports `SUFFIX_*` constants for platform topics, for example
+   `omnibase_infra.topics` also exports `SUFFIX_*` constants, for example
    `SUFFIX_NODE_REGISTRATION`. Its docstring says domain services should not import them; they
    should take topic names from their own contracts.
 
