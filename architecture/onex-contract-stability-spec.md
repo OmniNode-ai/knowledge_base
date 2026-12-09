@@ -15,8 +15,8 @@ refs: []
 
 # Contract Stability Specification
 
-**Version**: 1.0.0
-**Status**: Draft (v0.4.0)
+**Version**: 1.0.1
+**Status**: Implemented in omnibase_core (applies to 0.47.x)
 **Scope**: Cross-repository (omnibase_core, omnibase_spi, omnibase_infra, omniintelligence)
 
 ---
@@ -44,6 +44,8 @@ class ModelContractVersion(BaseModel):
         return f"{self.major}.{self.minor}.{self.patch}"
 ```
 
+The shipped class is frozen and strict (`extra="forbid"`, non-negative integer fields) and also provides `from_string`, `from_tuple`, comparison operators and `bump_major` / `bump_minor` / `bump_patch`. Node contracts themselves carry their `contract_version` as a `ModelSemVer`; `ModelContractVersion` is the version type of the fingerprint and stability model.
+
 ### Version Progression Rules
 
 | Change Type | Version Bump | Example |
@@ -54,29 +56,22 @@ class ModelContractVersion(BaseModel):
 
 ### Downgrade Prevention
 
-- Contracts MUST NOT be downgraded without explicit `ALLOW_DOWNGRADE=true`
-- CI check blocks PRs that reduce contract versions
+- Contracts MUST NOT be downgraded without an explicit opt-in: `ModelContractVersion.validate_progression(from_version, allow_downgrade=False)` raises `ModelOnexError` when the version is lower than `from_version`, and `is_downgrade_from` / `is_upgrade_from` answer the comparison directly
 - Downgrades require documented rationale in the changelog
 
 ---
 
 ## Contract Normalization Pipeline
 
-All contracts MUST be normalized before fingerprint computation:
+All contracts MUST be normalized before fingerprint computation. The shipped
+`normalize_contract(contract, config=None)` in
+`omnibase_core.contracts.contract_hash_registry` takes a Pydantic contract model (not a
+dict) and a `ModelContractNormalizationConfig` that toggles each step. It converts the
+model with `model_dump(mode="json")` and then applies the steps below. Defaults are
+resolved when the Pydantic model is built, so the dump already contains them;
+`normalize_contract` does not run a separate resolve-defaults step.
 
-### Step 1: Resolve Defaults
-
-```python
-def resolve_defaults(contract: dict) -> dict:
-    """Insert default values for all optional fields."""
-    schema = get_contract_schema(contract["type"])
-    for field, spec in schema["properties"].items():
-        if field not in contract and "default" in spec:
-            contract[field] = spec["default"]
-    return contract
-```
-
-### Step 2: Remove Null Values
+### Step 1: Remove Null Values
 
 ```python
 def remove_nulls(contract: dict) -> dict:
@@ -85,7 +80,9 @@ def remove_nulls(contract: dict) -> dict:
             for k, v in contract.items() if v is not None}
 ```
 
-### Step 3: Canonical Ordering
+The shipped implementation also recurses into lists and omits nested dicts that become empty after null removal; empty lists are kept.
+
+### Step 2: Canonical Ordering
 
 ```python
 def canonical_order(contract: dict) -> dict:
@@ -94,7 +91,7 @@ def canonical_order(contract: dict) -> dict:
             for k, v in sorted(contract.items())}
 ```
 
-### Step 4: Stable Serialization
+### Step 3: Stable Serialization
 
 ```python
 import json
@@ -107,12 +104,9 @@ def stable_serialize(contract: dict) -> str:
 ### Full Pipeline
 
 ```python
-def normalize_contract(contract: dict) -> str:
-    """Complete normalization pipeline."""
-    contract = resolve_defaults(contract)
-    contract = remove_nulls(contract)
-    contract = canonical_order(contract)
-    return stable_serialize(contract)
+from omnibase_core.contracts.contract_hash_registry import normalize_contract
+
+normalized: str = normalize_contract(contract_model)  # contract_model: a Pydantic contract model
 ```
 
 ---
@@ -132,22 +126,20 @@ def normalize_contract(contract: dict) -> str:
 ### Computation
 
 ```python
-import hashlib
+from omnibase_core.contracts.contract_hash_registry import compute_contract_fingerprint
 
-def compute_fingerprint(contract: dict) -> str:
-    """Compute contract fingerprint after normalization."""
-    version = contract.get("version", "0.0.0")
-    normalized = normalize_contract(contract)
-    hash_bytes = hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:12]
-    return f"{version}:{hash_bytes}"
+fingerprint = compute_contract_fingerprint(contract_model)  # a ModelContractFingerprint
+str(fingerprint)  # "<semver>:<hash_prefix>"
 ```
+
+`compute_contract_fingerprint(contract, config=None, include_normalized_content=False)` reads the contract's `contract_version` attribute (a string, a `ModelContractVersion`, or any object with `major`, `minor` and `patch`; it defaults to `0.0.0`), normalizes the contract, hashes it with SHA-256 and keeps the first `hash_length` hex characters (8 to 64, default 12) from the config. The returned `ModelContractFingerprint` carries `version`, `hash_prefix`, `full_hash`, `computed_at` and, on request, `normalized_content`.
 
 ### Stability Guarantees
 
 | Guarantee | Scope |
 |-----------|-------|
 | Same contract -> same fingerprint | Within Python version |
-| Same contract -> same fingerprint | Across Python minor versions (3.10, 3.11, 3.12) |
+| Same contract -> same fingerprint | Across Python minor versions (3.12 and later) |
 | Same contract -> same fingerprint | Across OS platforms |
 | Normalization is idempotent | `normalize(normalize(c)) == normalize(c)` |
 
@@ -156,8 +148,8 @@ def compute_fingerprint(contract: dict) -> str:
 The fingerprint uses 12 hexadecimal characters (48 bits) from SHA-256:
 
 - **Unique combinations**: 2^48 = 281,474,976,710,656 (~281 trillion)
-- **Birthday paradox threshold**: ~17 million contracts before 50% collision probability
-- **Practical safety**: For typical deployments with <100,000 contracts, collision probability is negligible (<0.000002%)
+- **Birthday paradox threshold**: ~20 million contracts before 50% collision probability
+- **Practical safety**: For typical deployments with <100,000 contracts, collision probability is negligible (<0.002%)
 - **Mitigation**: Version prefix ensures collisions only matter within same semver, further reducing practical risk
 
 #### Detailed Collision Probability Table
@@ -168,7 +160,7 @@ The fingerprint uses 12 hexadecimal characters (48 bits) from SHA-256:
 | 10,000 | 0.000018% | Negligible |
 | 100,000 | 0.0018% | Very Low |
 | 1,000,000 | 0.18% | Low |
-| 17,000,000 | 50% | Birthday paradox threshold |
+| 20,000,000 | 50% | Birthday paradox threshold |
 
 ### Security Considerations
 
@@ -220,14 +212,11 @@ uv run python scripts/compute_contract_fingerprint.py path/to/contract.yaml
 uv run python scripts/compute_contract_fingerprint.py path/to/contract.yaml --validate
 ```
 
-See scripts/README.md for detailed regeneration procedures.
+To regenerate the fingerprints of many contracts at once, use `scripts/regenerate_fingerprints.py` (run it with `--help` for its options).
 
 ### Fingerprint Location
 
-Fingerprints appear in:
-1. `node.metadata.contract_fingerprint` - Node metadata
-2. Adapter response metadata - Tracing
-3. Contract validation logs - Debugging
+A fingerprint is carried by the `ModelContractFingerprint` model. Plan and ticket contracts also have a `contract_fingerprint` field, and `ContractHashRegistry` stores fingerprints by contract name.
 
 ---
 
@@ -243,18 +232,20 @@ Fingerprints appear in:
 class ContractHashRegistry:
     """Stores deterministic SHA256 fingerprints for loaded contracts."""
 
-    def register(self, contract_id: str, fingerprint: str) -> None:
+    def register(self, contract_name: str, fingerprint: ModelContractFingerprint | str) -> None:
         """Register a contract fingerprint."""
 
-    def lookup(self, contract_id: str) -> str | None:
+    def lookup(self, contract_name: str) -> ModelContractFingerprint | None:
         """Look up a contract fingerprint."""
 
-    def verify(self, contract_id: str, expected: str) -> bool:
+    def verify(self, contract_name: str, expected: ModelContractFingerprint | str) -> bool:
         """Verify a contract matches expected fingerprint."""
 
-    def detect_drift(self, contract_id: str, computed: str) -> bool:
+    def detect_drift(self, contract_name: str, computed: ModelContractFingerprint | str) -> ModelDriftResult:
         """Detect if contract has drifted from registered fingerprint."""
 ```
+
+`detect_drift` returns a `ModelDriftResult` with `has_drift`, a `drift_type` and `details`. The registry also offers `register_from_contract`, `lookup_string`, `detect_drift_from_contract`, `unregister` and `to_dict` / `from_dict`. It is not thread-safe.
 
 ### Use Cases
 
@@ -270,7 +261,7 @@ class ContractHashRegistry:
 
 ## Validation Phases
 
-Contract validation MUST proceed in this order:
+The phases below are design intent. omnibase_core does not implement them as a single phase-ordered pipeline; the fingerprint steps above are the shipped part.
 
 ### Phase 1: Structural Validation
 
@@ -298,13 +289,13 @@ Contract validation MUST proceed in this order:
 
 ### Error Format
 
-All validation errors MUST use this format:
+As a design intent, validation errors would use this format (in omnibase_core, errors are raised as `ModelOnexError` carrying an `EnumCoreErrorCode`, for example `VALIDATION_ERROR`):
 
 ```text
 ERR_CODE: message (path.to.field)
 ```
 
-**Examples**:
+**Illustrative examples** (these codes are not defined in omnibase_core):
 
 ```text
 CONTRACT_INVALID_TYPE: Expected string (input.name)
@@ -318,10 +309,10 @@ CONTRACT_UNSUPPORTED_CAPABILITY: Capability not available (capabilities[0])
 
 ### omnibase_core (Source of Truth)
 
-> **Note (v0.3.6+)**: Protocol definitions are now Core-native in `omnibase_core.protocols`.
+> **Note**: Protocol definitions are Core-native in `omnibase_core.protocols`.
 
-- Defines `ServiceContractValidator` interface (Core-native)
-- Implements validation logic
+- Owns contract fingerprinting (`compute_contract_fingerprint`, `ContractHashRegistry`)
+- Provides `ServiceContractValidator`, a concrete class that implements the SPI `ProtocolComplianceValidator`
 
 ### omnibase_spi
 
@@ -330,14 +321,11 @@ CONTRACT_UNSUPPORTED_CAPABILITY: Capability not available (capabilities[0])
 
 ### omnibase_infra
 
-- Consumes fingerprints for logging/tracing
-- Validates contracts at runtime load time
-- Reports fingerprint mismatches
+- No use of core's `ContractHashRegistry` or `compute_contract_fingerprint` was found; its Postgres repository runtime computes its own private contract fingerprint
 
 ### omniintelligence
 
-- Uses fingerprints for contract caching
-- Validates contracts on agent registration
+- No use of core's `ContractHashRegistry` or `compute_contract_fingerprint` was found
 
 ---
 
@@ -352,5 +340,5 @@ CONTRACT_UNSUPPORTED_CAPABILITY: Capability not available (capabilities[0])
 
 ## References
 
-- ONEX Four-Node Architecture
-- scripts/README.md - CLI documentation for fingerprint tools
+- [ONEX Four-Node Architecture](onex-four-node-architecture.md)
+- `scripts/compute_contract_fingerprint.py` and `scripts/regenerate_fingerprints.py` in omnibase_core - CLI tools for fingerprints

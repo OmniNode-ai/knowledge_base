@@ -41,12 +41,12 @@ authoritative home for reusable checks.
 
 The model-class-name check (a generated node's contract must reference a model
 class that exists in the declared model namespace) is a **contract-level** check.
-Its canonical home is `ValidatorContractLinter`, which already owns the
+Its canonical home is the contract linter module, which already owns the
 contract-level model checks -- see `_validate_model_prefix`
 (`validator_contract_linter.py`), the existing check that the `input_model` /
 `output_model` declared in a contract follow the `Model*` convention. The
-model-class-existence check is added alongside it in the same contract linter
-(Phase 1.1), not in `node_generation_consumer`.
+model-class-existence check lives alongside it in the same module as the
+function `validate_model_class_existence`, not in `node_generation_consumer`.
 
 ## The authority is wired (not just present)
 
@@ -55,56 +55,43 @@ The validator platform is enforced as a gate, not advisory detection:
 - **CLI surface.** `onex validate` routes into the platform facade
   `ServiceValidationSuite` -- `omnibase_core/src/omnibase_core/cli/cli_commands.py`
   (`from omnibase_core.validation.validator_cli import ServiceValidationSuite`,
-  `suite = ServiceValidationSuite()`). The module is runnable as
-  `python -m omnibase_core.validation`.
+  `suite = ServiceValidationSuite()`).
 - **Pre-commit.** Contract validation is a pre-commit hook:
   `validate-contracts` (`ONEX Contract Validation`) in
   `omnibase_core/.pre-commit-config.yaml`, which scans `contract.yaml` files.
-  Additional platform validators run as pre-commit hooks from the same package
-  (`python -m omnibase_core.validation.checker_naming_convention`,
-  `... .validator_requirements_consumer`, `... .validator_rollup_coverage`).
+  Naming conventions run as pre-push hooks from the same repository
+  (`scripts/validate_class_naming.py` and
+  `python -m omnibase_core.nodes.node_naming_convention_check_compute.runtime_naming_convention_check`).
 - **CI.** Platform validators run as required CI gates, e.g.
   `omnibase_core/.github/workflows/check-handshake.yml`
-  (`python -m omnibase_core.validation.validator_requirements_consumer`,
-  `... .validator_rollup_coverage`) and the cross-repo / DB validation workflows
+  (`python -m omnibase_core.nodes.node_requirements_consumer_check_compute.runtime_requirements_consumer_check`,
+  `... node_rollup_coverage_check_compute.runtime_rollup_coverage_check`) and the cross-repo / DB validation workflows
   under `omnibase_core/.github/workflows/`.
 
 ## Invocation path -- how `node_generation_consumer` calls the authority
 
 Generation lives in
 `omnimarket/src/omnimarket/nodes/node_generation_consumer/`. The contract /
-schema validation step today is the in-handler `_validate_generation`
+schema validation step is the in-handler `_validate_generation`
 (`handlers/handler_generation_consumer.py`), invoked from the generation attempt
-loop. It currently calls three local helpers -- `_check_contract_schema`,
-`_check_handler_syntax`, `_check_handler_security` -- and the semantic checks in
-`semantic_validation.py`. None of these invoke the canonical validator platform
-yet; the contract-level checks are still bespoke and node-local.
-
-Target invocation path (the boundary this gate establishes; built in Phase 1.1):
-
-1. The generation attempt loop in `handler_generation_consumer.py` produces a
-   candidate `contract.yaml` for the generated node.
-2. `_validate_generation` invokes the canonical authority on that candidate
-   contract -- `ValidatorContractLinter` (directly, or via
-   `validate_contracts_directory` / `ServiceValidationSuite`) from
-   `omnibase_core.validation`.
-3. The contract linter returns typed `ModelValidationIssue` results
-   (`omnibase_core.validation`); the generation node maps platform failures into
-   its `errors` / `checks_passed` verdict and retries or terminates per its
-   contract's retry budget.
-4. The model-class-name check is one of the platform checks returned in step 3.
-   It is added to `ValidatorContractLinter` (Phase 1.1) -- never re-implemented in
-   `node_generation_consumer`.
+loop. It runs three local checks -- `_check_contract_schema`,
+`_check_handler_syntax`, `_check_handler_security`. When the contract and the
+handler both parse, it then calls `_check_model_class_existence`, which delegates
+to `omnibase_core.validation.validator_contract_linter.validate_model_class_existence`
+and converts the returned `ModelValidationIssue` list into the node's `errors` /
+`checks_passed` verdict (a passing check adds `model_classes`). The behavioural
+checks in `semantic_validation.py` stay node-local. The node never re-implements
+the model-class check.
 
 This keeps the validator platform the single authority: `node_generation_consumer`
 is a caller of `omnibase_core.validation`, and reusable checks (including the
-model-class-name check) live in the contract linter, where the existing
-contract-level model checks already live.
+model-class-existence check) live in the contract linter module, where the
+existing contract-level model checks already live.
 
 ## Gate status
 
 - Validator authority named with file-path citation: **yes** (table above).
 - Invocation path documented: **yes** (section above).
 - No new validator platform logic created here: **correct** -- this is a name-only
-  gate. The model-class-name check is added to `ValidatorContractLinter` in
-  Phase 1.1, not in this change.
+  gate. The model-class-existence check lives in the contract linter module of
+  `omnibase_core.validation` and is invoked from the generation node.

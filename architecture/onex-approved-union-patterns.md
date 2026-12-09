@@ -13,19 +13,17 @@ refs: []
 
 <!-- Migrated from omnibase_core:docs/patterns/APPROVED_UNION_PATTERNS.md on 2026-09-02 -->
 
-> **Note**: For authoritative coding standards, see CLAUDE.md.
-
 # Approved Union Patterns for ONEX Development
 
 ## Overview
 
-This document defines the approved union patterns for ONEX projects. Our codebase currently uses **15 unions across 292 files**, all following these approved patterns.
+This document defines the approved union patterns for ONEX projects. New code follows these approved patterns; existing union findings are held by a shrink-only baseline (see Validation Rules).
 
 ## ✅ Approved Patterns
 
 ### Pattern 1: Modern Optional Fields
 **Use:** Optional fields that may be None
-**Syntax:** `T | None` (Python 3.10+ modern syntax)
+**Syntax:** `T | None` (Python 3.12+ modern syntax)
 
 ```
 # ✅ GOOD: Modern optional syntax
@@ -49,7 +47,7 @@ def find_user(user_id: UUID) -> User | None:
 ```
 # ✅ GOOD: Discriminated union with value_type discriminator
 class ModelSchemaValue(BaseModel):
-    value_type: Literal["string", "number", "boolean", "null", "array", "object"]
+    value_type: str  # one of "string", "number", "boolean", "null", "array", "object"
     string_value: str | None = None
     number_value: ModelNumericValue | None = None
     boolean_value: bool | None = None
@@ -59,7 +57,11 @@ class ModelSchemaValue(BaseModel):
 
 # ✅ GOOD: Migration conflict union with discriminator
 class ModelMigrationConflictUnion(BaseModel):
-    conflict_type: Literal["name_conflict", "exact_duplicate"]
+    conflict_type: EnumMigrationConflictType
+    protocol_name: str
+    source_file: str
+    spi_file: str
+    recommendation: str
     source_signature: str | None = None
     spi_signature: str | None = None
     # ... other discriminated fields
@@ -71,17 +73,12 @@ class ModelMigrationConflictUnion(BaseModel):
 
 ```
 # ✅ GOOD: Generic result patterns
-from typing import TypeVar, Generic
+from omnibase_core.models.infrastructure.model_result import ModelResult
 
-T = TypeVar('T')
-E = TypeVar('E')
+# ModelResult[T, E] is the shipped generic result type
 
-class Result(Generic[T, E]):
-    # Implementation for Result[Success, Error] patterns
-    pass
-
-# ✅ GOOD: Function signatures using Result patterns
-def safe_operation() -> Result[User, ValidationError]:
+# ✅ GOOD: Function signatures using ModelResult
+def safe_operation() -> ModelResult[User, ValidationError]:
     pass
 ```
 
@@ -138,17 +135,17 @@ str | None
 
 ## Validation Rules
 
-Our pre-commit hook enforces these patterns with:
-- **Max unions allowed:** 20 (current usage: 15)
-- **Complexity threshold:** 3+ types triggers review
-- **Pattern detection:** Automatically suggests discriminated union replacements
+The pre-commit hook `validate-union-usage` is a shrink-only ratchet:
+- **New union findings fail** in a staged file.
+- **Tolerated findings** are listed in `.onex_ratchets/validate-union-usage.yaml`; entries can only be removed, never added.
+- The standalone `union-usage` validator also accepts a `--max-unions` limit (default 100).
 
 ## How to Handle Union Violations
 
 ### Step 1: Identify the Union Purpose
 - **Optional field?** → Use `T | None`
 - **Multiple data types?** → Create discriminated union
-- **Error handling?** → Use Result[T, E] pattern
+- **Error handling?** → Use ModelResult[T, E] pattern
 
 ### Step 2: Create Discriminated Union Model
 ```
@@ -188,7 +185,7 @@ class ModelSchemaValue(BaseModel):
 ```
 # Replaces: Union[TypedDictMigrationDuplicateConflictDict, TypedDictMigrationNameConflictDict]
 class ModelMigrationConflictUnion(BaseModel):
-    conflict_type: Literal["name_conflict", "exact_duplicate"]  # Discriminator
+    conflict_type: EnumMigrationConflictType  # Discriminator
     # ... discriminated fields based on conflict_type
 ```
 
@@ -203,12 +200,5 @@ class ModelMigrationConflictUnion(BaseModel):
 
 ## Current Statistics
 
-- **Total unions:** 15 across 292 files
-- **Pattern distribution:**
-  - Modern optional (`T | None`): ~12 unions
-  - Discriminated unions: ~3 unions
-  - Problematic patterns: 0 unions
-- **Validation limit:** 20 unions maximum
-- **Compliance rate:** 100%
-
-This demonstrates excellent union hygiene across the codebase!
+Union counts are not printed on this page. The tolerated findings are the entries of
+`.onex_ratchets/validate-union-usage.yaml`, which shrinks toward zero.

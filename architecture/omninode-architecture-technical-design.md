@@ -202,18 +202,18 @@ Two boundaries are load-bearing. Orchestrators **delegate authoritative state**:
 
 The event bus is **the** inter-service transport. A synchronous HTTP edge is allowed only as a thin publisher or read edge during transition; direct browser reads, local fixtures, and skill output are explicitly not truth surfaces. Each node's contract is the single source of truth for subscribe/publish topics, handler routing, idempotency strategy, and retry policy — topics are never hardcoded in handlers.
 
-**Topic naming convention.** Canonical topics follow `{env}.onex.{evt|cmd}.{producer}.{action}.v{N}`; all topics are currently at `v1`.
+**Topic naming convention.** Canonical topics follow `{env}.onex.{evt|cmd}.{producer}.{action}.v{N}`; topics carry an explicit version suffix; most are `v1`, and a few are already `v2`.
 
 **Publish/retry/dead-letter/ordering live on the bus, not in handler code.** Handlers hold no direct bus access; only the coordinating layer publishes. The runtime publishes outputs in causality order: events, then projections, then intents (intents are runtime-internal by default).
 
-**Consumer resilience.** Consumer failures retry with exponential backoff (bounded attempts) and then route to a dead-letter topic (`{original_topic}-dlq`) and commit the offset; the dead-letter payload carries the original event, the error, the failure timestamp, and the consumer group. A circuit breaker (closed / open / half-open, with fast-fail and resilient presets) guards downstream dependency edges, complementing retry and dead-lettering as a degrade-safely mechanism.
+**Consumer resilience.** Consumer failures retry with exponential backoff (bounded attempts) and then route to a dead-letter topic (`onex.dlq.<producer>.<category>.v{N}`) and commit the offset; the dead-letter payload carries the original event, the error, the failure timestamp, and the consumer group. A circuit breaker (closed / open / half-open, with fast-fail and resilient presets) guards downstream dependency edges, complementing retry and dead-lettering as a degrade-safely mechanism.
 
 ```mermaid
 flowchart TD
     Deliver["deliver message"] --> Handle["consumer handles"]
     Handle -->|success| Commit["commit offset"]
     Handle -->|failure| Retry["retry with exponential backoff (bounded)"]
-    Retry -->|attempts exhausted| DLQ["route to {topic}-dlq + commit offset"]
+    Retry -->|attempts exhausted| DLQ["route to onex.dlq.{producer}.{category}.vN + commit offset"]
     Retry -->|succeeds| Commit
     Dep["downstream dependency call"] --> CB{circuit breaker}
     CB -->|closed| Call["call dependency"]
@@ -425,13 +425,13 @@ Honest labeling is mandatory. The canonical target — three primitives, one nod
 
 ### Dispatch seam
 
-- **Node-owned dispatch seam does not exist in source** *(divergent)* — the canonical node-owned dispatch mixin is target-only; it is absent from every layer. Only a dead predecessor routing mixin exists.
+- **Node-owned dispatch seam exists as selection only** *(divergent)* — `MixinNodeDispatch` in the core layer ports the live engine's selection semantics (register dispatcher, register route, freeze, dispatch) and is mixed into the effect and orchestrator node classes. It performs selection only; execution, metrics, binding resolution, and context injection stay in the runtime. The compute node still mixes in the predecessor routing mixin, and the reducer carries no routing.
 - **Node-owned routing path is dead code** *(divergent)* — the predecessor mixin's route helper has zero production callers; its only references are its own docstring and one comment in an orchestrator shell.
 - **Live dispatch is a freestanding runtime engine** *(divergent)* — production orchestrator/effect dispatch runs entirely inside a freestanding dispatch engine in the runtime/infra layer, wired across multiple runtime modules and driven by bus wiring on every consumed message. This is the live path the public demo runs on, and it must stay live through the demo. The seam's five-step shape and glob dialect described above are implemented in this live engine today; the divergence is **ownership and location**, not behavior.
-- **Two duplicate dispatch-engine classes** *(divergent)* — a dead/secondary reference copy in the core layer (zero production importers) coexists with the live infra engine. Both are slated for deletion after the node-owned seam reaches parity.
+- **One dispatch engine remains** *(divergent)* — the live engine is `MessageDispatchEngine` in the infra layer; the core layer no longer carries a second engine class, only the selection mixin above. The engine is slated for deletion after the node-owned seam reaches parity.
 - **Two divergent routing-entry models share one name** *(divergent)* — the core shape and the infra shape have incompatible required fields; the live contract corpus is authored in the infra shape, so the core class cannot construct from production contracts. A hard schema fork.
-- **Aggregation result model is forked** *(divergent)* — a thin dead copy in core and a rich live copy in infra; the dispatch-status enum diverges between them and is unreconciled. The target promotes the rich copy into core and deletes the thin one.
-- **Selection-parity is formally NO-GO** *(divergent)* — selecting via the (target) node/mixin path over a contract does not yield what the live engine selects; selection semantics are verified non-equivalent (different keys, a default-handler concept in one only, different glob dialect/case sensitivity, single-handler versus fan-out). Cutover is gated on a corpus-wide selection-parity test that does not yet exist.
+- **Aggregation result model lives in core** *(current)* — `ModelDispatchResult` is defined in the core layer only; the infra layer no longer defines a copy.
+- **A selection-parity gate pins the engine and compares the mixin** *(current)* — `tests/integration/runtime/test_dispatch_selection_parity.py` in the infra layer pins the live engine's selection against a committed oracle (`selection-oracle-v2.json`) and drives the same probe corpus through both `MessageDispatchEngine` and `MixinNodeDispatch`, asserting tuple equality. The production cutover that retires the engine is still a later stage.
 - **Four competing invocation conventions** *(divergent)* — against the target of one handler protocol, source carries multiple competing invocation conventions plus local reimplementations (kwargs flattening, duck-typed handle/run/execute, attribute dispatch). Across the capability-node fleet, only a tiny fraction of handle definitions are envelope-conformant and essentially none implement the canonical protocol — a large multi-handler migration, not a single ticket.
 - **Some dead routers deleted, others pending** *(divergent)* — one dead core router is confirmed deleted; two infra routers still exist on disk pending deletion, gated behind the cutover.
 - **Inline intent-routing duplication persists** *(divergent)* — a duplicated inline intent-to-handler map remains, intended to be replaced with contract-declared intent routing.
