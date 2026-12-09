@@ -34,7 +34,7 @@ A COMPUTE handler that writes a file, a REDUCER that calls an API, or an ORCHEST
 
 A handler that imports another node's handler and calls it, or reaches into another node's state, ties the two together: neither can be deployed, replaced or tested alone.
 
-**Do instead**: nodes talk through the topics declared in their contracts. A dependency that is a service rather than a node (a database client, an HTTP client) is a constructor argument typed by a protocol, as in [Pattern 3](onex-node-building-07-patterns-catalog.md#pattern-3-storage-behind-an-injected-protocol). Where code resolves services from the DI container, `ModelONEXContainer.get_service` takes the protocol class, not a string:
+**Do instead**: nodes talk through the topics declared in their contracts. Where code resolves services from the DI container, `ModelONEXContainer.get_service` takes the protocol class, not a string:
 
 ```python
 service = container.get_service(ProtocolUserRepository)
@@ -55,8 +55,6 @@ service = container.get_service(ProtocolUserRepository)
 ### 1. Leaving out `extra="forbid"`
 
 Pydantic's default ignores unknown fields, so a typo in a request field name is silently dropped. `onex validate` does not catch a model without `extra="forbid"`.
-
-**Do instead**: `model_config = ConfigDict(frozen=True, extra="forbid")` on every request, response and state model.
 
 ### 2. Dicts where a typed payload is required
 
@@ -93,7 +91,7 @@ Import `ModelOnexError` from `omnibase_core.errors.model_onex_error` and `EnumCo
 
 ### 2. Generic error messages
 
-"An error occurred" tells nobody anything. Name the operation and the thing it was operating on, and choose the most specific code (`FILE_NOT_FOUND`, `FILE_WRITE_ERROR`, `DIRECTORY_NOT_FOUND`, `TIMEOUT`, `VALIDATION_ERROR`). The error's string form starts with the code, for example `[ONEX_CORE_006_VALIDATION_ERROR] transition not allowed`. Never put secrets, connection strings or raw user input in a message. The [Error Handling Best Practices](onex-error-handling-best-practices.md) page has more.
+"An error occurred" tells nobody anything. Name the operation and the thing it was operating on, and choose the most specific code (`FILE_NOT_FOUND`, `FILE_WRITE_ERROR`, `DIRECTORY_NOT_FOUND`, `TIMEOUT`, `VALIDATION_ERROR`). The error's string form starts with the code, for example `[ONEX_CORE_006_VALIDATION_ERROR] transition not allowed`. The [Error Handling Best Practices](onex-error-handling-best-practices.md) page has more.
 
 ### 3. Turning cancellation into an error
 
@@ -131,8 +129,6 @@ Every `raise ModelOnexError` in a handler deserves a test that triggers it and a
 
 A handler that builds its own database or HTTP client cannot be tested without one.
 
-**Do instead**: inject the client through the constructor and pass a fake that implements the protocol's methods ([testing patterns](onex-node-building-07-patterns-catalog.md#testing-patterns)). Point file-writing handlers at pytest's `tmp_path` through a constructor argument such as `state_root`.
-
 ### 3. Forgetting that `async def handle` needs an async test
 
 Calling an async handler from a plain `def test_...` returns a coroutine instead of a response, and the handler body never runs. Write the test as `async def` with an async test plugin, or keep handlers synchronous when they have nothing to await.
@@ -143,13 +139,11 @@ Calling an async handler from a plain `def test_...` returns a coroutine instead
 
 A topic string in Python code goes stale when the contract changes and hides the node's real wiring. `onex validate` does not catch it.
 
-**Do instead**: declare topics in the contract's `event_bus` block, in the `onex.<kind>.<service>.<event>.v<N>` form with no environment prefix ([Topic names](onex-node-building-07-patterns-catalog.md#topic-names)). Pass settings a handler needs, such as a timeout or a location, as constructor arguments with defaults, as `HandlerPaymentCharge(gateway, timeout_s=10.0)` does.
+**Do instead**: declare topics in the contract's `event_bus` block, in the `onex.<kind>.<service>.<event>.v<N>` form with no environment prefix ([Topic names](onex-node-building-07-patterns-catalog.md#topic-names)).
 
 ### 2. Unvalidated configuration
 
 A setting read as a bare string and used later fails far from its cause.
-
-**Do instead**: give constructor arguments types, check them in `__init__`, and raise `ModelOnexError` with `CONFIGURATION_ERROR` when they are unusable.
 
 ## Summary
 
@@ -158,7 +152,6 @@ A setting read as a bare string and used later fails far from its cause.
 - `handle(self, request: ModelX) -> ModelY`, no envelope.
 - Frozen, `extra="forbid"` models, one per file, typed payloads instead of dicts.
 - `ModelOnexError` with a specific code and the original exception chained; cancellation propagates.
-- Dependencies through the constructor; fakes in tests.
 - Topics in the contract.
 
 ## Related documentation

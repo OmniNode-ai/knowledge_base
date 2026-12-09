@@ -31,9 +31,6 @@ class HandlerSomething:
         ...
 ```
 
-Two rules follow from doing I/O:
-
-- **Dependencies come in through the constructor.** A location, a client or a store is a constructor argument, so a test passes its own.
 - **Failures are raised as `ModelOnexError`** with an `EnumCoreErrorCode`, with the original exception chained by `from`.
 
 The [Handler Authoring Guide](handler-authoring-guide.md) covers the handler shape in full. To create a project, scaffold a node, test it and run it, follow [Build Your First Node](omnibase-core-first-node.md).
@@ -42,5 +39,4 @@ The [Handler Authoring Guide](handler-authoring-guide.md) covers the handler sha
 
 - [REDUCER Node Tutorial](onex-node-building-05-reducer-node-tutorial.md): fold events into state without I/O, and describe side effects as intents for an EFFECT node to carry out.
 - [ORCHESTRATOR Node Tutorial](onex-node-building-06-orchestrator-node-tutorial.md): coordinate several nodes.
-- [Patterns Catalog](onex-node-building-07-patterns-catalog.md): EFFECT handlers for storage behind a protocol and for an external API call.
 - [Node Class Hierarchy](../architecture/onex-node-class-hierarchy.md): the base classes in `omnibase_core.nodes`.

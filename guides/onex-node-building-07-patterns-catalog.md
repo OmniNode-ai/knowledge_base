@@ -26,7 +26,6 @@ What each kind may do:
 | COMPUTE | pure | Transforms its request into a response. No I/O. |
 | EFFECT | impure | Performs I/O and reports what happened. |
 | REDUCER | pure | Folds an event into state; describes side effects as intents. No I/O. |
-| ORCHESTRATOR | impure | Decides what work other nodes do, and in what order. |
 
 ---
 
@@ -120,152 +119,6 @@ Use the model for shape (types, required fields, ranges a field can carry on its
 ### Pattern 2: Data transformation
 
 A pure mapping from one model to another: a request goes in, a computed response comes out, nothing is stored. The price calculator in the [COMPUTE Node Tutorial](onex-node-building-03-compute-node-tutorial.md) is the worked example: lookup tables are module constants, the instance holds nothing, and two calls with the same request return equal responses. Do not add a cache to a compute handler; a cache is state. Cache at the caller or in an EFFECT node.
-
----
-
-## EFFECT patterns
-
-### Pattern 3: Storage behind an injected protocol
-
-The handler depends on a protocol, not on a database client.
-
-**File**: `src/shop/protocols/protocol_user_repository.py`
-
-```python
-"""The storage seam the user-store handler depends on."""
-
-from __future__ import annotations
-
-from uuid import UUID
-
-from typing import Protocol
-
-__all__ = ["ProtocolUserRepository"]
-
-
-class ProtocolUserRepository(Protocol):
-    """Whatever stores users: a database client in production, a fake in tests."""
-
-    def upsert_user(self, user_id: UUID, email: str) -> bool:
-        """Store the user; return True if a new row was created."""
-        ...
-```
-
-**File**: `handlers/handler_user_store.py`
-
-```python
-"""Handler for user-store: writes one user through an injected repository."""
-
-from __future__ import annotations
-
-from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
-from omnibase_core.errors.model_onex_error import ModelOnexError
-
-from shop.nodes.user_store.models.model_user_store_input import ModelUserStoreInput
-from shop.nodes.user_store.models.model_user_store_output import (
-    ModelUserStoreOutput,
-)
-from shop.protocols.protocol_user_repository import ProtocolUserRepository
-
-__all__ = ["HandlerUserStore"]
-
-
-class HandlerUserStore:
-    """The repository is a constructor argument typed by a protocol."""
-
-    def __init__(self, repository: ProtocolUserRepository) -> None:
-        self._repository = repository
-
-    def handle(self, request: ModelUserStoreInput) -> ModelUserStoreOutput:
-        try:
-            created = self._repository.upsert_user(request.user_id, request.email)
-        except ConnectionError as exc:
-            raise ModelOnexError(
-                error_code=EnumCoreErrorCode.DATABASE_OPERATION_ERROR,
-                message="could not store the user",
-                context={"user_id": str(request.user_id)},
-            ) from exc
-        return ModelUserStoreOutput(user_id=request.user_id, created=created)
-```
-
-The request carries `user_id: UUID` and `email: str`; the response `user_id` and `created: bool`. The driver's own exception is caught at the boundary and re-raised as `ModelOnexError` with the original chained, so callers see one error type.
-
-### Pattern 4: External API call
-
-A call to a third-party service, kept safe to repeat. Three rules: the call has a bounded timeout, it carries an idempotency key derived from the request so that a repeat cannot charge twice, and the handler does not retry by itself.
-
-**File**: `src/shop/protocols/protocol_payment_gateway.py`
-
-```python
-"""The payment-provider seam the payment-charge handler depends on."""
-
-from __future__ import annotations
-
-from typing import Protocol
-
-__all__ = ["ProtocolPaymentGateway"]
-
-
-class ProtocolPaymentGateway(Protocol):
-    """A payment provider client. It must honour the idempotency key."""
-
-    def charge(
-        self, amount_cents: int, currency: str, idempotency_key: str, timeout_s: float
-    ) -> str:
-        """Charge once per idempotency key and return the provider's reference."""
-        ...
-```
-
-**File**: `handlers/handler_payment_charge.py`
-
-```python
-"""Handler for payment-charge: one idempotent call to a payment provider."""
-
-from __future__ import annotations
-
-from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
-from omnibase_core.errors.model_onex_error import ModelOnexError
-
-from shop.nodes.payment_charge.models.model_payment_charge_input import (
-    ModelPaymentChargeInput,
-)
-from shop.nodes.payment_charge.models.model_payment_charge_output import (
-    ModelPaymentChargeOutput,
-)
-from shop.protocols.protocol_payment_gateway import ProtocolPaymentGateway
-
-__all__ = ["HandlerPaymentCharge"]
-
-
-class HandlerPaymentCharge:
-    """Bounded, idempotent, and silent about retries: the caller decides."""
-
-    def __init__(
-        self, gateway: ProtocolPaymentGateway, timeout_s: float = 10.0
-    ) -> None:
-        self._gateway = gateway
-        self._timeout_s = timeout_s
-
-    def handle(self, request: ModelPaymentChargeInput) -> ModelPaymentChargeOutput:
-        try:
-            reference = self._gateway.charge(
-                amount_cents=request.amount_cents,
-                currency=request.currency,
-                idempotency_key=f"order-{request.order_id}",
-                timeout_s=self._timeout_s,
-            )
-        except TimeoutError as exc:
-            raise ModelOnexError(
-                error_code=EnumCoreErrorCode.TIMEOUT,
-                message="payment provider did not answer in time",
-                context={"order_id": str(request.order_id)},
-            ) from exc
-        return ModelPaymentChargeOutput(
-            order_id=request.order_id, provider_reference=reference
-        )
-```
-
-Because the call is idempotent, whoever sits above the handler can retry it safely. A handler that loops on failure itself hides the failure and multiplies wall time.
 
 ---
 
@@ -399,7 +252,7 @@ where `<kind>` is `cmd`, `evt`, `dlq`, `snapshot` or `intent`, for example `onex
 
 ## Testing patterns
 
-Handlers are ordinary classes: build a request, call `handle()`, assert on the response. No container, runtime or envelope is involved.
+Handlers are ordinary classes: build a request, call `handle()`, assert on the response.
 
 ### Pattern 7: Testing a COMPUTE handler
 
@@ -491,33 +344,6 @@ def test_shipping_an_unpaid_order_is_refused() -> None:
 
 def test_same_input_same_state() -> None:
     assert _apply("paid", "shipped").state == _apply("paid", "shipped").state
-```
-
-An EFFECT handler is tested the same way, with a fake passed to its constructor. A fake only needs the methods the protocol declares (excerpt; imports omitted):
-
-```python
-class FakeGateway:
-    def __init__(self, fail_with: Exception | None = None) -> None:
-        self.keys: list[str] = []
-        self._fail_with = fail_with
-
-    def charge(
-        self, amount_cents: int, currency: str, idempotency_key: str, timeout_s: float
-    ) -> str:
-        if self._fail_with is not None:
-            raise self._fail_with
-        self.keys.append(idempotency_key)
-        return f"ch_{len(self.keys)}"
-
-
-def test_charge_uses_the_order_as_idempotency_key() -> None:
-    gateway, order_id = FakeGateway(), uuid4()
-    request = ModelPaymentChargeInput(
-        order_id=order_id, amount_cents=500, currency="EUR"
-    )
-    HandlerPaymentCharge(gateway).handle(request)
-    HandlerPaymentCharge(gateway).handle(request)
-    assert gateway.keys == [f"order-{order_id}"] * 2
 ```
 
 ---

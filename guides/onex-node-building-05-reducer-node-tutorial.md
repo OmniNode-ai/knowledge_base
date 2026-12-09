@@ -39,4 +39,3 @@ To create a project, scaffold a node, test it and run it, follow [Build Your Fir
 
 - [ORCHESTRATOR Node Tutorial](onex-node-building-06-orchestrator-node-tutorial.md): coordinate other nodes.
 - [Model Intent Architecture](../architecture/onex-model-intent-architecture.md): how intents travel from reducers to effects.
-- [Patterns Catalog](onex-node-building-07-patterns-catalog.md): the reducer pattern next to the other three.
