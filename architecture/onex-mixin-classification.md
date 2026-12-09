@@ -16,7 +16,7 @@ refs: []
 
 > **Version**: 1.1.0
 
-> **Note**: The Target Location column is a proposed migration that has not been done; every mixin below still lives in `src/omnibase_core/mixins/`. Under the canon in [Repository Map and Runtime Concepts](./repository-map-and-runtime-concepts.md) ("Current Versus Target State"), legacy plugin-style base classes and mixins are migration debt with a target of zero. The R/H/D classification below describes each mixin's responsibility.
+> **Note**: The Target Location column is a proposed migration that has not been done; every mixin below still lives in `src/omnibase_core/mixins/`. Under the canon in [Repository Map and Runtime Concepts](./repository-map-and-runtime-concepts.md) ("Current Versus Target State"), new work does not subclass legacy plugin-style base classes. The R/H/D classification below describes each mixin's responsibility.
 
 ---
 

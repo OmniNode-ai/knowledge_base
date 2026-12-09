@@ -205,12 +205,7 @@ Environment variables are for **bootstrap only** — enough to find the configur
 
 ## Current Versus Target State
 
-Two divergences are worth stating plainly rather than smoothing over, because a reader will encounter both:
-
-- **Handler-shape migration is in flight.** The typed-request core is canonical and enforced for new work, and a growth ratchet prevents the non-conforming population from increasing. A frozen baseline of existing non-conforming nodes is known debt that shrinks only against explicit proof. You will therefore encounter handlers on disk that do not yet match the canonical shape. The shape above is what new work must be, and what the gate enforces.
-- **Legacy plugin-style base classes still exist in the implementation layer.** They are migration debt, not architecture. Do not subclass them for new work; the steady-state target is zero.
-
-The honest summary: the three primitives and the four archetypes are settled and enforced. Migrating the existing node population to the canonical handler shape is real, ratcheted, and incomplete.
+The three primitives, the four archetypes and the canonical handler shape described above are the design, and new work follows them. Some existing code does not yet follow the handler shape, and some legacy plugin-style base classes remain in the implementation layer; do not subclass them for new work.
 
 ## Acceptance Criteria
 
