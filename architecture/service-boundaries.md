@@ -963,7 +963,6 @@ curl ${QDRANT_URL}/collections/code_patterns | jq '.result.points_count'
 
 - **Shared Infrastructure**: `~/.claude/CLAUDE.md` (PostgreSQL, Kafka, remote server topology)
 - **omniclaude Architecture**: `$OMNI_HOME/omniclaude/CLAUDE.md` (agents, routing, manifest injection)
-- **Event-Driven Routing**: `docs/architecture/EVENT_DRIVEN_ROUTING_PROPOSAL.md`
 - **Agent Traceability**: `docs/observability/AGENT_TRACEABILITY.md`
 
 (A "Manifest Intelligence" architecture doc and a standalone `SECURITY_KEY_ROTATION.md` were referenced here previously; neither exists in the current tree — removed rather than left as dead links.)
