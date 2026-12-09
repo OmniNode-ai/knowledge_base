@@ -53,7 +53,7 @@ Every top-level key is an envelope field. This producer puts `correlation_id` in
 
 ## Current limits
 
-- `omnibase_core`: because the envelope refuses undeclared fields, a consumer on an `omnibase_core` release that predates a field rejects an envelope that carries it; `envelope_version` is raised when a field is added so a reader can tell.
+- `omnibase_core`: because the envelope refuses undeclared fields, a consumer on an `omnibase_core` release that predates a field rejects an envelope that carries it.
 - `omnibase_core`: unlike the envelope, `ModelEnvelopeMetadata` is `extra="ignore"`, so a key it does not declare is dropped without an error.
 
 ## References

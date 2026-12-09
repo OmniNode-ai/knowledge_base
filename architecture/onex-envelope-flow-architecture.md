@@ -50,7 +50,7 @@ The runtime that does the envelope work lives in `omnibase_infra`, under `src/om
 2. **Dispatch.** Each received message goes to the `MessageDispatchEngine`, which routes it to the matching handler.
 3. **Classifying the result.** The returned value is sorted by the node's archetype: a REDUCER's returned models become projections (writes to a read model) unless the model is one of the contract's declared published events, a single returned model becomes an output event, a returned sequence becomes several output events, and a `ModelHandlerOutput` is unpacked into its events, intents and projections.
 4. **Applying the result.** `DispatchResultApplier` applies it in a fixed order: projections first, then intents (handed to the intent executor), then output events.
-5. **Wrapping and publishing.** For each output event the applier builds a new `ModelEventEnvelope`. Its `envelope_id` is `uuid5(correlation_id, "<event class name>:<index>")`, so a redelivered input produces the same output ids and consumers can de-duplicate. Its `parent_envelope_id` is the `envelope_id` of the consumed envelope; the runtime sets it, no handler does. The message key used for partitioning is the first of `entity_id`, `node_id`, `session_id` or `correlation_id` found on the payload, and the topic is a topic the event itself names, otherwise the contract's mapping from event class to topic, otherwise the node's declared output topic.
+5. **Wrapping and publishing.** For each output event the applier builds a new `ModelEventEnvelope`. Its `envelope_id` is `uuid5(correlation_id, "<event class name>:<index>")`. Its `parent_envelope_id` is the `envelope_id` of the consumed envelope. The message key used for partitioning is the first of `entity_id`, `node_id`, `session_id` or `correlation_id` found on the payload.
 
 ## Where it lives
 
@@ -67,4 +67,4 @@ The runtime that does the envelope work lives in `omnibase_infra`, under `src/om
 
 - [Repository map and runtime concepts](repository-map-and-runtime-concepts.md): the handler shape, the bus and contracts in context
 - [Event-Driven Architecture](onex-event-driven-architecture.md): topics, archetype output rules, intents and failure handling
-- [Event Envelope Canonical Field Names](../reference/event-envelope-field-names.md): every envelope field with its type
+- [Event Envelope Canonical Field Names](../reference/event-envelope-field-names.md)
