@@ -237,12 +237,12 @@ Use this checklist when reviewing PRs that add or modify protocols:
 
 ## Related Documentation
 
-- **Protocol Patterns** - Detailed implementation patterns and exemplars
-- **Circuit Breaker Implementation** - Uses `ProtocolCircuitBreakerAware` for mixin composition
-- **Container Dependency Injection** - Protocols as DI boundaries
+- [Protocol Patterns](../architecture/omnibase-infra-protocol-patterns.md) - Detailed implementation patterns and exemplars
+- [Circuit Breaker Implementation](../guides/omnibase-infra-circuit-breaker-implementation.md) - Uses `ProtocolCircuitBreakerAware` for mixin composition
+- [Container Dependency Injection](../architecture/omnibase-infra-container-dependency-injection.md) - Protocols as DI boundaries
 
 ## References
 
 - [PEP 544 - Protocols: Structural subtyping](https://peps.python.org/pep-0544/)
 - [typing.Protocol documentation](https://docs.python.org/3/library/typing.html#typing.Protocol)
-- CLAUDE.md "File & Class Naming" section - `protocol_<name>.py` naming convention
+- The repository CLAUDE.md "Pydantic Model Standards" section - file/class naming rule (`protocol_<name>.py` → `Protocol<Name>`)

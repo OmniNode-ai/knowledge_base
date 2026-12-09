@@ -489,6 +489,5 @@ Current validation performance is acceptable for infrastructure codebase size. F
 
 ## Next Steps
 
-- Validator Reference (internal knowledge base) - Detailed validator documentation
-- Framework Integration (internal knowledge base) - Integration patterns
-- Troubleshooting (internal knowledge base) - Performance troubleshooting
+- [CI Documentation Validation Setup](ci-validation-setup.md) - CI validation setup
+- [Omnibase Core Validation Tools](omnibase-core-validation-framework.md) - Validation framework

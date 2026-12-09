@@ -11,7 +11,7 @@ refs: []
 
 # ONEX Infrastructure Topic Taxonomy
 
-Kafka topic naming convention for `omnibase_infra`. Covers the realm-agnostic suffix format introduced in , the topic name construction pattern, and all defined topic suffix constants.
+Kafka topic naming convention for `omnibase_infra`. Covers the realm-agnostic suffix format, the topic name construction pattern, and all defined topic suffix constants.
 
 ---
 
@@ -33,7 +33,7 @@ Kafka topic naming convention for `omnibase_infra`. Covers the realm-agnostic su
 
 All Kafka topics in `omnibase_infra` are defined as **realm-agnostic suffixes** in `src/omnibase_infra/topics/platform_topic_suffixes.py`. The full topic name is composed at runtime by prepending a tenant or namespace prefix.
 
- changed the topic format from an environment-prefixed scheme (e.g., `dev.archon-intelligence.intelligence.code-analysis-requested.v1`) to the current realm-agnostic scheme (`onex.<kind>.<producer>.<event-name>.v<version>`). The new format does not encode environment or deployment context in the suffix itself — that is the caller's responsibility.
+The topic format changed from an environment-prefixed scheme (e.g., `dev.archon-intelligence.intelligence.code-analysis-requested.v1`) to the current realm-agnostic scheme (`onex.<kind>.<producer>.<event-name>.v<version>`). The new format does not encode environment or deployment context in the suffix itself — that is the caller's responsibility.
 
 ---
 
@@ -93,7 +93,7 @@ full_topic = compose_full_topic(tenant="dev", namespace="myservice", suffix=suff
 # -> "dev.myservice.onex.evt.platform.node-registration.v1"
 ```
 
-**E2E tests use suffixes directly** (no prefix) when interacting with the local Docker infrastructure. The topic `onex.evt.platform.node-introspection.v1` is used as-is. Note that as of  the runtime kernel no longer reads `ONEX_INPUT_TOPIC` / `ONEX_OUTPUT_TOPIC` — topics are derived from each node's `contract.yaml` `event_bus` declaration and setting those env vars raises `ProtocolConfigurationError` at bootstrap.
+**E2E tests use suffixes directly** (no prefix) when interacting with the local Docker infrastructure. The topic `onex.evt.platform.node-introspection.v1` is used as-is. Note that the runtime kernel no longer reads `ONEX_INPUT_TOPIC` / `ONEX_OUTPUT_TOPIC` — topics are derived from each node's `contract.yaml` `event_bus` declaration and setting those env vars raises `ProtocolConfigurationError` at bootstrap.
 
 **`TopicProvisioner`** at runtime startup creates topics from `ALL_PROVISIONED_TOPIC_SPECS`, using the suffix as the full Kafka topic name (no additional prefix in the current deployment model).
 
@@ -216,9 +216,9 @@ assert not result.is_valid  # True — missing onex prefix and kind
 
 | Topic | Document |
 |-------|----------|
-| Terminology (topic suffix vs. full topic) | ONEX_TERMINOLOGY.md (internal knowledge base) |
-| E2E infrastructure (topic provisioning in tests) | ../testing/INTEGRATION_TESTING.md |
+| Terminology (topic suffix vs. full topic) | [ONEX Core Terminology](onex-terminology.md) |
+| E2E infrastructure (topic provisioning in tests) | [Integration Testing](../guides/omnibase-infra-integration-testing.md) |
 | Topic source file | `src/omnibase_infra/topics/platform_topic_suffixes.py` |
 | Topic spec model | `src/omnibase_infra/topics/model_topic_spec.py` |
 | Topic resolver | `src/omnibase_infra/topics/topic_resolver.py` |
-| omnibase_core topic taxonomy (domain format) | `docs/standards/onex_topic_taxonomy.md` in omnibase_core |
+| omnibase_core topic taxonomy (domain format) | [ONEX Kafka Topic Naming Standard](onex-topic-taxonomy.md) |

@@ -21,12 +21,22 @@ environment variable containing a full PostgreSQL DSN.
 
 | Environment Variable | Database | Role |
 |---|---|---|
-| `OMNIBASE_INFRA_DB_URL` | `omnibase_infra` | `role_omnibase_infra` |
+| `OMNIBASE_INFRA_DB_URL` | `omnibase_infra` | `role_omnibase` |
 | `OMNIINTELLIGENCE_DB_URL` | `omniintelligence` | `role_omniintelligence` |
 | `OMNICLAUDE_DB_URL` | `omniclaude` | `role_omniclaude` |
 | `OMNIMEMORY_DB_URL` | `omnimemory` | `role_omnimemory` |
-| `OMNINODE_CLOUD_DB_URL` | `omninode_cloud` | `role_omninode_cloud` |
+| `OMNINODE_CLOUD_DB_URL` | `omninode_cloud` | `role_omninode` |
 | `OMNIDASH_ANALYTICS_DB_URL` | `omnidash_analytics` | `role_omnidash` |
+
+The runtime compose file also defines `OMNINODE_INTERNAL_DB_URL` and
+`ONEX_TENANT_DB_URL`, which connect to the `omnidash_analytics` database as
+application principals rather than per-service roles; they are not rows of the
+table above. Some of the shipped compose files build several of the DSNs
+above (for example `OMNIBASE_INFRA_DB_URL`, `OMNIINTELLIGENCE_DB_URL` and
+`OMNIMEMORY_DB_URL`) with the Postgres superuser (`POSTGRES_USER`); the
+per-service roles are provisioned by
+`forward/000_create_multiple_databases.sh` for deployments that supply their own
+DSN.
 
 ### URL Format
 
@@ -37,7 +47,7 @@ postgresql://<role>:<password>@<host>:<port>/<database>
 Example:
 
 ```bash
-OMNIBASE_INFRA_DB_URL=postgresql://role_omnibase_infra:<contact-address>:5432/omnibase_infra
+OMNIBASE_INFRA_DB_URL=postgresql://role_omnibase:<password>@<host>:5432/omnibase_infra
 ```
 
 ## Resolution Order
@@ -52,12 +62,14 @@ environment variable. The `db_url_var` parameter defaults to
    with a clear message. There is no silent fallback.
 
 Pool sizing is optionally controlled by `POSTGRES_POOL_MIN_SIZE` (default 2)
-and `POSTGRES_POOL_MAX_SIZE` (default 10).
+and `POSTGRES_POOL_MAX_SIZE` (default 10); `POSTGRES_SSL_MODE` and
+`POSTGRES_SSL_CA_FILE` are also read (default empty, no override).
 
 > **Note**: The test helper `PostgresConfig.from_env()` (in
-> `tests/helpers/util_postgres.py`) additionally falls back to individual
-> `POSTGRES_*` variables (`POSTGRES_HOST`, `POSTGRES_PORT`, etc.) for
-> convenience in local development. The production `from_env()` does not.
+> `tests/helpers/util_postgres.py`) also requires a full DSN and has no fallback
+> to individual `POSTGRES_*` variables; with no DSN, database tests skip. A few
+> fixtures (for example injection_effectiveness) still build a DSN from
+> `POSTGRES_HOST`, `POSTGRES_PASSWORD`, `POSTGRES_PORT` and `POSTGRES_USER`.
 
 ## Fail-Fast Behavior
 
@@ -72,8 +84,7 @@ The conceptual change is:
 database = os.getenv("POSTGRES_DATABASE", "omninode_bridge")  # silent coupling
 
 # After — production code requires OMNIBASE_INFRA_DB_URL with no
-# fallback.  The test helper (PostgresConfig.from_env) additionally falls
-# back to individual POSTGRES_* variables for local convenience.
+# fallback.  The test helper (PostgresConfig.from_env) is equally strict.
 db_url = os.getenv("OMNIBASE_INFRA_DB_URL")
 if not db_url:
     raise ValueError("Set OMNIBASE_INFRA_DB_URL")
@@ -88,7 +99,7 @@ if not db_url:
 POSTGRES_DATABASE=omninode_bridge
 
 # New (preferred)
-OMNIBASE_INFRA_DB_URL=postgresql://role_omnibase_infra:<pw>@<host>:5432/omnibase_infra
+OMNIBASE_INFRA_DB_URL=postgresql://role_omnibase:<password>@<host>:5432/omnibase_infra
 
 # New (legacy individual vars)
 POSTGRES_DATABASE=omnibase_infra
@@ -107,9 +118,8 @@ POSTGRES_DB: omnibase_infra
 
 ### For Tests
 
-The shared test helper `PostgresConfig.from_env()` checks
-`OMNIBASE_INFRA_DB_URL` first, then falls back to individual `POSTGRES_*`
-variables. Some test conftest files (e.g., injection_effectiveness) build
+The shared test helper `PostgresConfig.from_env()` reads only
+`OMNIBASE_INFRA_DB_URL`; with no DSN, database tests skip. Some test conftest files (e.g., injection_effectiveness) build
 DSNs directly from individual `POSTGRES_*` variables with a default
 database of `omnibase_infra`. All tests skip gracefully when no database
 is configured.

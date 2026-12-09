@@ -11,7 +11,7 @@ refs: []
 
 # Naming Conventions
 
-Naming conventions for all artifact types in `omnibase_infra`. The authoritative summary table lives in `CLAUDE.md` (Pydantic Model Standards section). This document expands on that table with rationale, examples verified against actual source, and coverage of node-specific artifacts not in the summary.
+Naming conventions for all artifact types in `omnibase_infra`. The authoritative naming rule lives in `CLAUDE.md` (Pydantic Model Standards section). This document expands on that rule with rationale, examples verified against actual source, and coverage of node-specific artifacts not in the summary.
 
 ---
 
@@ -33,7 +33,7 @@ Naming conventions for all artifact types in `omnibase_infra`. The authoritative
 
 ## File and Class Naming
 
-The table below is reproduced from `CLAUDE.md` for reference. The source of truth is `CLAUDE.md`; this document adds concrete examples from `src/omnibase_infra/`.
+The table below expands the naming rule in `CLAUDE.md`. The source of truth is `CLAUDE.md`; this document adds concrete examples from `src/omnibase_infra/`.
 
 | Type | File Pattern | Class Pattern | Example File | Example Class |
 |------|-------------|---------------|--------------|---------------|
@@ -42,19 +42,19 @@ The table below is reproduced from `CLAUDE.md` for reference. The source of trut
 | Dispatcher | `dispatcher_<name>.py` | `Dispatcher<Name>` | `dispatcher_node_heartbeat.py` | `DispatcherNodeHeartbeat` |
 | Enum | `enum_<name>.py` | `Enum<Name>` | `enum_circuit_state.py` | `EnumCircuitState` |
 | Mixin | `mixin_<name>.py` | `Mixin<Name>` | `mixin_async_circuit_breaker.py` | `MixinAsyncCircuitBreaker` |
-| Protocol | `protocol_<name>.py` | `Protocol<Name>` | `protocol_dispatch_engine.py` | `ProtocolDispatchEngine` |
-| Service | `service_<name>.py` | `Service<Name>` | `service_health.py` | `ServiceHealth` |
-| Store | `store_<name>.py` | `Store<Purpose><Backend>` | `store_effect_idempotency_inmemory.py` | `StoreEffectIdempotencyInmemory` |
-| Validator | `validator_<name>.py` | `Validator<Name>` | `validator_contracts.py` | `ValidatorContracts` |
+| Protocol | `protocol_<name>.py` | `Protocol<Name>` | `protocol_event_bus_like.py` | `ProtocolEventBusLike` |
+| Service | `service_<name>.py` | `Service<Name>` | `service_snapshot.py` | `ServiceSnapshot` |
+| Store | `store_<name>.py` | `Store<Name>` | `store_effect_idempotency_inmemory.py` | `StoreEffectIdempotencyInmemory` |
+| Validator | `validator_<name>.py` | `Validator<Name>` | `validator_security.py` | `ValidatorSecurity` |
 | Registry (node) | `registry_infra_<name>.py` | `RegistryInfra<Name>` | `registry_infra_node_registration_orchestrator.py` | `RegistryInfraNodeRegistrationOrchestrator` |
-| Registry (standalone) | `registry_<purpose>.py` | `Registry<Purpose>` | `registry_effect.py` | `RegistryEffect` |
+| Registry (standalone) | `registry_<purpose>.py` | `Registry<Purpose>` | `registry_policy.py` | `RegistryPolicy` |
 | Handler | `handler_<name>.py` | `Handler<Name>` | `handler_node_heartbeat.py` | `HandlerNodeHeartbeat` |
 | Error | `error_<name>.py` | (class named after error) | `error_chain_propagation.py` | `ChainPropagationError` |
 
 ### Notes
 
 - **Model** covers Pydantic data models (inputs, outputs, configs, payloads). All Pydantic classes must have the `Model` prefix.
-- **Store** names encode both purpose and backend: `Store<What><Where>` (e.g., `StoreEffectIdempotencyInmemory`, `StoreEffectIdempotencyPostgres`).
+- **Store** names usually encode both purpose and backend: `Store<What><Where>` (e.g., `StoreEffectIdempotencyInmemory`, `StoreIdempotencyPostgres`). The backend suffix is a convention, not enforced.
 - **Error files** use `error_<name>.py` but the *class* does not use a prefix; it uses the full descriptive error class name (e.g., `ChainPropagationError`, not `ErrorChainPropagation`).
 - **Registry (node)** files always use `registry_infra_` prefix to signal they wire a specific node's DI container, distinct from standalone registries.
 
@@ -74,7 +74,7 @@ nodes/
     node_ledger_projection_compute/    # COMPUTE_GENERIC
 ```
 
-The type suffix (`_effect`, `_compute`, `_reducer`, `_orchestrator`) is **required** and must match the `node_type` declared in `contract.yaml`.
+By convention, the type suffix (`_effect`, `_compute`, `_reducer`, `_orchestrator`) is used and matches the `node_type` declared in `contract.yaml`.
 
 ### Canonical Node Directory Structure
 
@@ -82,7 +82,7 @@ The type suffix (`_effect`, `_compute`, `_reducer`, `_orchestrator`) is **requir
 nodes/<node_name>/
     __init__.py
     contract.yaml               # ONEX contract (REQUIRED)
-    node.py                     # Declarative node class (REQUIRED)
+    node.py                     # Declarative node class (expected for declarative nodes)
     models/
         __init__.py
         model_<name>.py
@@ -103,7 +103,7 @@ Every file inside a node directory follows the same global prefixing rules. For 
 
 ## Handler Naming
 
-Handlers implement `ProtocolHandler` (envelope-based) or `ProtocolMessageHandler` (category-based).
+Handlers implement `ProtocolHandler` (request/response; defined in `omnibase_spi`) or `ProtocolMessageHandler` (envelope-based; defined in `omnibase_core`).
 
 ### File and Class
 
@@ -130,7 +130,7 @@ Every handler must expose:
 ```python
 @property
 def handler_type(self) -> EnumHandlerType:
-    """Architectural role: INFRA_HANDLER, NODE_HANDLER, PROJECTION_HANDLER."""
+    """Architectural role: INFRA_HANDLER, NODE_HANDLER, PROJECTION_HANDLER, COMPUTE_HANDLER."""
     return EnumHandlerType.INFRA_HANDLER
 
 @property
@@ -151,7 +151,7 @@ Only ORCHESTRATOR nodes publish events; they do so after receiving handler outpu
 
 ## Dispatcher Naming
 
-Dispatchers are adapter objects that route handler output to the event bus. They live alongside their corresponding handler in the `dispatchers/` subdirectory.
+Dispatchers adapt a handler to the `MessageDispatchEngine`: they unwrap the envelope, call the handler and return its output events. They live alongside their corresponding handler in the `dispatchers/` subdirectory.
 
 ### File and Class
 
@@ -200,7 +200,7 @@ registry_<purpose>.py
 Class: `Registry<Purpose>`
 
 Example:
-- `registry_effect.py` → `RegistryEffect`
+- `registry_policy.py` → `RegistryPolicy`
 
 ---
 
@@ -214,7 +214,6 @@ errors/
     error_binding_resolution.py       → BindingResolutionError
     error_chain_propagation.py        → ChainPropagationError
     error_container_wiring.py         → ContainerWiringError
-    error_consul.py                   → InfraConsulError
     error_db_ownership.py             → DbOwnershipMismatchError, DbOwnershipMissingError
     error_event_bus_registry.py       → EventBusRegistryError
 ```
@@ -244,7 +243,6 @@ Protocol files live in `src/omnibase_infra/protocols/` and follow `protocol_<nam
 The class uses `Protocol<Name>`. Protocols define interfaces; they contain only method signatures with type annotations and docstrings — no implementation.
 
 ```text
-protocol_dispatch_engine.py     → ProtocolDispatchEngine
 protocol_event_bus_like.py      → ProtocolEventBusLike
 protocol_idempotency_store.py   → ProtocolIdempotencyStore
 protocol_ledger_sink.py         → ProtocolLedgerSink
@@ -266,10 +264,10 @@ Stores combine purpose and backend in their name: `Store<What><Backend>`.
 store_effect_idempotency_inmemory.py   → StoreEffectIdempotencyInmemory
 ```
 
-When a Postgres-backed variant exists, it would be:
+A Postgres-backed store in the idempotency package follows the same shape:
 
 ```
-store_effect_idempotency_postgres.py   → StoreEffectIdempotencyPostgres
+idempotency/store_postgres.py   → StoreIdempotencyPostgres
 ```
 
 This pattern makes the backend explicit and avoids ambiguity when multiple backends coexist.
@@ -296,7 +294,6 @@ Functions: `sanitize_error_message()`, `sanitize_secret_path()`
 | `node_registration.py` (node dir missing type) | `node_registration_orchestrator/` | Node dirs include `_<type>` suffix |
 | `ErrorChainPropagation` | `ChainPropagationError` | Error classes do not use `Error` prefix |
 | `RegistryNodeRegistration` | `RegistryInfraNodeRegistrationOrchestrator` | Node registries use `RegistryInfra` prefix |
-| `StoreIdempotency` | `StoreEffectIdempotencyInmemory` | Store names encode purpose AND backend |
 | `handle_heartbeat.py` | `handler_node_heartbeat.py` | Handler files use full `handler_` prefix |
 | `dispatch_heartbeat.py` | `dispatcher_node_heartbeat.py` | Dispatcher files use full `dispatcher_` prefix |
 
@@ -304,8 +301,8 @@ Functions: `sanitize_error_message()`, `sanitize_secret_path()`
 
 ## Related Documentation
 
-- `CLAUDE.md` — Authoritative naming table (Pydantic Model Standards section)
-- `docs/conventions/PYDANTIC_BEST_PRACTICES.md` — Model ConfigDict and field patterns
-- `docs/conventions/TERMINOLOGY_GUIDE.md` — Canonical term definitions
-- `docs/patterns/handler_plugin_loader.md` — Handler contract declaration and namespace allowlisting
-- `docs/patterns/container_dependency_injection.md` — DI container wiring patterns
+- `CLAUDE.md` — Authoritative naming rule (Pydantic Model Standards section)
+- [Pydantic Best Practices](../guides/omnibase-infra-pydantic-best-practices.md) — Model ConfigDict and field patterns
+- [Terminology Guide](omnibase-infra-terminology-guide.md) — Canonical term definitions
+- [Handler Contract Guide](../guides/onex-handler-contracts.md) — Handler contract declaration
+- [Container-Based Dependency Injection](../architecture/omnibase-infra-container-dependency-injection.md) — DI container wiring patterns

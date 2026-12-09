@@ -13,7 +13,7 @@ refs: []
 
 Canonical definitions for ONEX architectural terms as used in `omnibase_infra`. These are not dictionary definitions — each entry explains what the term means architecturally: its role in the data flow, its invariants, and how it differs from related terms.
 
-For capitalization rules in prose vs. code contexts, see the quick-reference table at the top of this document. For naming file and class conventions, see `NAMING_CONVENTIONS.md`.
+For capitalization rules in prose vs. code contexts, see the quick-reference table at the top of this document. For naming file and class conventions, see the [Naming Conventions](omnibase-infra-naming-conventions.md) page.
 
 ---
 
@@ -40,7 +40,7 @@ For capitalization rules in prose vs. code contexts, see the quick-reference tab
 | DI container | `ModelONEXContainer` | "DI container" or "service container" | — | "container" alone (ambiguous) |
 | Value wrapper | `ModelContainer[T]` | "value wrapper" | — | "DI container" (wrong type) |
 | Side-effect request | `ModelIntent` | "intent" | `ModelPayload*` (payload) | "action", "command", "thunk" |
-| State snapshot | `ModelProjection` / projection | "projection" | `Model*Projection` | "snapshot" (use only for point-in-time reads) |
+| State snapshot | `ModelProjectionBase` / projection | "projection" | `Model*Projection` | "snapshot" (use only for point-in-time reads) |
 | Message envelope | `ModelEventEnvelope[T]` | "envelope" | — | "message", "event" alone |
 | Event payload | varies | "event" or "payload" | `Model*Event` | "message" (too generic) |
 | FSM transition fn | `delta(state, event) -> (state, intents[])` | "delta function" | — | "reducer function" alone |
@@ -51,7 +51,7 @@ For capitalization rules in prose vs. code contexts, see the quick-reference tab
 
 ### Effect
 
-**Architectural meaning**: An effect node handles all external I/O — database reads and writes, HTTP calls, Kafka publish/consume, Consul registration, Vault secret fetch, filesystem operations. It is the only node type that crosses system boundaries.
+**Architectural meaning**: An effect node handles all external I/O — database reads and writes, HTTP calls, Kafka publish/consume, secret fetch, filesystem operations. It is the only node type that crosses system boundaries.
 
 **Invariants**:
 - Accepts external I/O results and converts them into internal events
@@ -108,10 +108,10 @@ For capitalization rules in prose vs. code contexts, see the quick-reference tab
 
 ### Orchestrator
 
-**Architectural meaning**: An orchestrator node coordinates workflow execution. It receives events (typically from the event bus), routes them to the appropriate handler, and emits output events and intents. It is the only node type that may publish events.
+**Architectural meaning**: An orchestrator node coordinates workflow execution. It receives events (typically from the event bus), routes them to the appropriate handler, and emits output events and intents. Only orchestrator nodes publish events through the bus; effect nodes return result events.
 
 **Invariants**:
-- **Cannot return `result`** — this raises a `ValueError` at runtime
+- **Cannot return `result`** — this raises a `ModelOnexError` (`CONTRACT_VIOLATION`) at runtime
 - Emits `events[]` and/or `intents[]`
 - Receives intents from reducers and routes them to the effect layer
 - Does not perform computation or hold state itself
@@ -130,8 +130,8 @@ For capitalization rules in prose vs. code contexts, see the quick-reference tab
 **Architectural meaning**: A handler is a unit of business logic invoked by a node to process a single event or request. Handlers encapsulate the "what" — they compute results, call services, and return output. They do not emit events directly.
 
 **Two protocols**:
-- `ProtocolHandler` — request/response I/O; used for HTTP, DB, and Kafka handlers. Input is `ModelProtocolRequest`, output is `ModelProtocolResponse`.
-- `ProtocolMessageHandler` — category-based; used by the dispatch engine. Input is `ModelEventEnvelope`, output is `ModelHandlerOutput`.
+- `ProtocolHandler` (from `omnibase_spi`) — request/response I/O; used for HTTP, DB, and Kafka handlers. Input is `ModelProtocolRequest`, output is `ModelProtocolResponse`.
+- `ProtocolMessageHandler` (from `omnibase_core`) — category-based; used by the dispatch engine. Input is `ModelEventEnvelope`, output is `ModelHandlerOutput`.
 
 **Handler No-Publish Rule**: Handlers must not hold a reference to the event bus or call any publish method. Only orchestrators publish events. This constraint is enforced by the architecture validator.
 
@@ -154,12 +154,12 @@ Dispatchers own their own resilience via `MixinAsyncCircuitBreaker`. The `Messag
 **Architectural meaning**: An intent is a declarative side-effect request emitted by a reducer. It describes *what should happen* without doing it. The orchestrator receives intents from reducer output and routes them to the appropriate effect node.
 
 **Two-layer structure**:
-1. `ModelIntent` — the outer envelope. `intent_type` is always `"extension"` for infrastructure intents. `target` is a URI like `consul://service/onex-effect`.
-2. Typed payload — a Pydantic model extending `BaseModel` directly with its own `intent_type` discriminator (e.g., `Literal["consul.register"]`).
+1. `ModelIntent` — the outer envelope. `intent_type` is always `"extension"` for infrastructure intents. `target` is a URI like `postgres://node_registrations/{node_id}`.
+2. Typed payload — a Pydantic model extending `BaseModel` directly with its own `intent_type` discriminator (e.g., `Literal["postgres.upsert_registration"]`).
 
 **Do not call intents**: "actions", "commands", "thunks", or "side effects" (the latter describes their effect, not the object).
 
-**Example**: A reducer emits a `ModelPayloadConsulRegister` wrapped in `ModelIntent` to request Consul service registration without performing that registration itself.
+**Example**: A reducer emits a `ModelPayloadPostgresUpsertRegistration` wrapped in `ModelIntent` to request a registration upsert without performing that upsert itself.
 
 ---
 
@@ -194,7 +194,7 @@ Envelopes are always frozen (`frozen=True`). They cross node boundaries and must
 **Architectural meaning**: The event bus is the pub/sub backbone of the ONEX platform. It decouples nodes by routing events between them. The bus is accessed only through `ProtocolEventBus` — never directly.
 
 **Two implementations**:
-- `EventBusKafka` — production; backed by Redpanda/Kafka at `localhost:19092` (external) or `redpanda:9092` (Docker-internal).
+- `EventBusKafka` — production; backed by Redpanda/Kafka at `localhost:19092` (external) or `redpanda:9092` (Docker-internal). These are local-development addresses: the runtime kernel rejects local and container-internal broker addresses at boot unless `KAFKA_BROKER_ALLOWLIST` permits them.
 - `EventBusInmemory` — testing; all events remain in process.
 
 **Wire format**: `EventBusKafka.publish_envelope()` wraps events in `ModelEventEnvelope`. Consumer callbacks must unwrap `data.get("payload", data)` to access the actual event data.
@@ -205,7 +205,7 @@ Envelopes are always frozen (`frozen=True`). They cross node boundaries and must
 
 **Architectural meaning**: A topic is a named channel on the event bus. Topics follow the hierarchical naming pattern `onex.<domain>.<entity>.<event-type>`. All topics use the `onex.` prefix.
 
-**Topics must exist before use.** The `RuntimeHostProcess` runs `TopicProvisioner` at startup to create topics declared in contracts. Integration tests that bypass the runtime must pre-create their topics.
+**Topics must exist before use.** The runtime kernel runs `TopicProvisioner` at startup to create topics declared in contracts. Integration tests that bypass the runtime must pre-create their topics.
 
 ---
 
@@ -229,7 +229,7 @@ Envelopes are always frozen (`frozen=True`). They cross node boundaries and must
 
 **Term**: `ModelNodeIdentity`
 
-**Architectural meaning**: A model carrying the stable identity of a running node instance: node ID, node name, node type, version. Used as the source for Consul service registration, Kafka consumer group derivation, and observability labeling.
+**Architectural meaning**: A model carrying the stable identity of a running node instance: node ID, node name, node type, version. Used as the source for Kafka consumer group derivation and observability labeling.
 
 ---
 
@@ -271,7 +271,7 @@ bus = container.get_service("ProtocolEventBus")
 ### Projection vs. Snapshot
 
 - **Projection**: A live, query-optimized view derived from events. Written by reducers as `projections[]`.
-- **Snapshot**: A point-in-time capture of full state, used for event-sourcing replay optimization. Snapshots are stored in the checkpoint system (`node_checkpoint_effect`).
+- **Snapshot**: A point-in-time capture of full state, used for event-sourcing replay optimization. Snapshots are handled by `ServiceSnapshot` (`omnibase_infra.services.snapshot`).
 
 ### Handler vs. Dispatcher
 
@@ -293,7 +293,7 @@ bus = container.get_service("ProtocolEventBus")
 ## Related Documentation
 
 - `CLAUDE.md` — Four-node pattern diagram, handler system, intent model architecture
-- `docs/conventions/NAMING_CONVENTIONS.md` — File and class naming for all terms above
-- `docs/patterns/container_dependency_injection.md` — DI container patterns
-- `docs/patterns/protocol_patterns.md` — Protocol interface patterns
-- `omnibase_core/docs/conventions/TERMINOLOGY_GUIDE.md` — Core-level terminology (node type capitalization, version references, FSM vs. state machine)
+- [Naming Conventions](omnibase-infra-naming-conventions.md) — File and class naming for all terms above
+- [Container-Based Dependency Injection](../architecture/omnibase-infra-container-dependency-injection.md) — DI container patterns
+- [Protocol Patterns](../architecture/omnibase-infra-protocol-patterns.md) — Protocol interface patterns
+- [ONEX Core Terminology](onex-terminology.md) — Core-level terminology (node type capitalization, version references, FSM vs. state machine)
