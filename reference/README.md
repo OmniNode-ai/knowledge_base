@@ -52,11 +52,7 @@ API surface pages, migrated out of the `omnibase_core` repository.
 - [`onex-terminology.md`](onex-terminology.md) — ONEX Core Terminology
 - [`onex-topic-taxonomy.md`](onex-topic-taxonomy.md) — ONEX Kafka Topic Naming Standard
 
-## Cross-repository standards
-
-Conventions that apply in more than one repository: event envelope field names, the
-database boundary, typed metadata, test harness bindings and the agent instruction file
-template.
+## Standards
 
 - [`agent-md-template.md`](agent-md-template.md) — AGENT.md Template
 - [`db-boundary-policy.md`](db-boundary-policy.md) — DB Boundary Policy
@@ -171,24 +167,7 @@ in this knowledge base's decision ledger in [`adrs/`](../adrs/README.md).
 
 ## How pages here are kept
 
-No script in this repository writes into `reference/`; pages are edited by hand. A page's `status` is the label to read. `current` means it is
-meant to match the code today, `stale` that it is known to be out of date, and `deprecated`
-that what it describes no longer exists. When you add a page, add it to the matching
-group above; this list is maintained by hand too.
-
-`uv run python scripts/validate.py`, run by the `validate` job in
-`.github/workflows/ci.yml`, enforces these rules for every file under `reference/`, at
-any depth:
-
-- **Front matter.** `ReferenceFrontmatter` in `scripts/validate.py` requires
-  `type: reference` and a `status` of `draft`, `current`, `stale` or `deprecated`. Extra
-  fields are refused. This README is listed in `SKIP_FILES`, so the front matter, file
-  name, `refs:` and broken-link checks all skip it.
-- **File name.** The `reference` entry in `_NAMING_PATTERNS` takes a lowercase kebab-case
-  name with no date: a reference page is revised in place, and its date lives in front
-  matter.
-- **Links.** The broken-link check covers every page here, but not this README: section
-  READMEs are outside it, so a broken link in this index does not fail the build.
-- **Sanitization.** Every page, and this README, is scanned for internal ticket
-  identifiers, internal hosts and addresses, private repository names, and the other
-  classes listed in `scripts/sanitization_patterns.py`.
+A page's `status` is the label to read. `current` means it is meant to match the code
+today, `stale` that it is known to be out of date, and `deprecated` that what it describes
+no longer exists. When you add a page, add it to the matching group above; this list is
+maintained by hand.
