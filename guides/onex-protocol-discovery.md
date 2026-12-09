@@ -36,14 +36,14 @@ The rule from the architecture page is that a new protocol interface belongs in 
 
 Some protocol names exist in both packages (`ProtocolServiceRegistry`, `ProtocolCanonicalSerializer`, `ProtocolConfigurable` and others). They are separate definitions and are not guaranteed to match. The core `ProtocolServiceRegistry`, for example, takes enums where the spi one is typed with `Literal` aliases (see [Literal types and enums](#literal-types-and-enums)). Import the one your layer is allowed to see, and read its signature in that package.
 
-To see the size of each set yourself, run from a clone of each repository:
+To count the protocols in each package yourself, run from a clone of each repository:
 
 ```bash
-git grep -h -oE '^class Protocol\w+' -- src/omnibase_core/protocols | sort -u | wc -l
-git grep -h -oE '^class Protocol\w+' -- src/omnibase_spi/protocols | sort -u | wc -l
+git grep -h -oE '^class Protocol[A-Za-z0-9_]+' -- src/omnibase_core/protocols | sort -u | wc -l
+git grep -h -oE '^class Protocol[A-Za-z0-9_]+' -- src/omnibase_spi/protocols | sort -u | wc -l
 ```
 
-On the default branches the first gives 166 distinct names (in 158 `protocol_*.py` modules across 25 subpackages) and the second about 680. The numbers move as the packages change; the ratio is the useful part: the spi catalogue is several times larger than the core set.
+The `omnibase_spi` catalogue is several times larger than the core set, and both change often, so count rather than rely on a number written down.
 
 ## Finding a protocol
 
@@ -56,7 +56,7 @@ git grep -n '^class Protocol' -- src/omnibase_core/protocols
 git grep -n '^class Protocol' -- src/omnibase_spi/protocols
 ```
 
-In both packages, every module-level `class Protocol...` under `protocols/` is directly preceded by `@runtime_checkable`, so each one can be used with `isinstance()` (check this with `git grep -h -B1 -E '^class Protocol\w+'` and count the decorator lines). A runtime check only confirms that the named attributes and methods are present; it does not check their signatures. Static type checking with mypy is what checks the signatures.
+In both packages, every module-level `class Protocol...` under `protocols/` is directly preceded by `@runtime_checkable`, so each one can be used with `isinstance()` (check this with `git grep -h -B1 -E '^class Protocol[A-Za-z0-9_]+'` and count the decorator lines). A runtime check only confirms that the named attributes and methods are present; it does not check their signatures. Static type checking with mypy is what checks the signatures.
 
 ### Use the package exports
 
@@ -71,54 +71,37 @@ from omnibase_core.protocols import (
 )
 ```
 
-`sorted(omnibase_core.protocols.__all__)` lists what the top level exports. Not everything is re-exported there: the event-bus split protocols (`ProtocolEventBusPublisher`, `ProtocolEventBusSubscriber`, `ProtocolEventBusLifecycle`, `ProtocolNodeIdentity`), the `logging/` and `ticket/` protocols, and most of `runtime/` are imported from their subpackage, for example `from omnibase_core.protocols.event_bus import ProtocolEventBusPublisher`.
+`sorted(omnibase_core.protocols.__all__)` lists what the top level exports. Not everything is re-exported there: the event-bus split protocols (`ProtocolEventBusPublisher`, `ProtocolEventBusSubscriber`, `ProtocolEventBusLifecycle`, `ProtocolNodeIdentity`), `ProtocolMinimalLogger` and the `ticket/` protocols are imported from their subpackage, for example `from omnibase_core.protocols.event_bus import ProtocolEventBusPublisher`.
 
 In `omnibase_spi`, the package-level barrel `omnibase_spi/protocols/__init__.py` is marked deprecated and frozen ("No new symbols should be added. Import directly from submodules instead"). Import from the subpackage or module, for example `from omnibase_spi.protocols.types import LiteralLogLevel`.
 
 ### Core subpackages
 
-`src/omnibase_core/protocols/` has these subpackages:
+`src/omnibase_core/protocols/` is split into subpackages by topic (list them with `git ls-tree -d --name-only HEAD src/omnibase_core/protocols/`). The ones used in this guide:
 
 | Subpackage | What its protocols cover |
 |---|---|
-| `base/` | Type variables (`T`, `T_co`, `TInterface`, `TImplementation`), `ContextValue`, `ProtocolSemVer`, `ProtocolDateTime`, model-shaped protocols such as `ProtocolHasModelDump` |
-| `cache/` | `ProtocolCacheBackend`, an async backend for distributed (L2) caching |
-| `capabilities/` | `ProtocolCapabilityProvider`, for capability-based discovery and registration |
-| `compute/` | Infrastructure injected into compute nodes: cache, timing, parallel executor, circuit breakers, performance monitor |
+| `base/` | Shared building blocks such as `ContextValue` and `ProtocolSemVer` |
 | `container/` | Dependency injection: `ProtocolServiceRegistry` and its registration, factory, graph and status protocols |
-| `crypto/` | `ProtocolKeyProvider` and `ProtocolMultiKeyProvider`, public-key lookup for envelope signature verification |
-| `event_bus/` | Event messaging: the full bus, its publisher/subscriber/lifecycle parts, messages, envelopes, headers, node identity, Kafka adapter |
-| `handler/` | Handler execution context and handler contract protocols (`contracts/` subpackage) |
-| `handlers/` | `ProtocolHandlerTypeResolver` |
-| `http/` | `ProtocolHttpClient` and `ProtocolHttpResponse`, so HTTP libraries can be swapped |
-| `infrastructure/` | `ProtocolDatabaseConnection` and `ProtocolServiceDiscovery` |
-| `intents/` | `ProtocolRegistrationRecord`, used with PostgreSQL upsert intents |
-| `logging/` | `ProtocolMinimalLogger`, `ProtocolRegistryNode`, `ProtocolSmartLogFormatter` |
-| `merge/` | `ProtocolMergeEngine`, merging contract patches onto base profiles |
-| `metrics/` | `ProtocolMetricsBackend`, a pluggable metrics backend |
-| `notifications/` | State-transition notification publisher and consumer |
-| `replay/` | Deterministic replay: effect recorder, time, RNG and UUID services, audit trail, replay safety enforcer |
-| `resolution/` | Capability-based dependency resolution: dependency, execution, capability and tiered resolvers |
-| `runtime/` | Runtime handler and local-runtime protocols: `ProtocolMessageHandler`, `ProtocolHandlerRegistry`, local runtime bus and message, transport producer and consumer |
+| `event_bus/` | Event messaging: the full bus, its publisher, subscriber and lifecycle parts, messages, envelopes, headers, node identity, Kafka adapter |
+| `runtime/` | Runtime handler and local-runtime protocols, among them `ProtocolMessageHandler` and `ProtocolHandlerRegistry` |
 | `schema/` | `ProtocolSchemaLoader` and `ProtocolSchemaModel` |
-| `services/` | `ProtocolSecretService`, announce bus and inventory protocols, `ProtocolDependencyFactory` |
-| `storage/` | `ProtocolDiffStore`, `ProtocolStateStore`, `ProtocolTraceStore` |
-| `ticket/` | Ticket-work automation dependencies: `ProtocolLinearClient`, `ProtocolFileSystem`, `ProtocolNotification` |
+| `services/` | Service protocols such as `ProtocolSecretService` |
 | `types/` | Small type protocols: configurable, executable, identifiable, nameable, serializable, validatable, and node-shaped protocols |
 | `validation/` | Validators, validation results and errors, compliance rules, reports and violations |
 
-The root of `protocols/` also has single-module protocols, among them `protocol_core.py`, `protocol_logger_like.py` (`ProtocolLoggerLike`), `protocol_payload_data.py`, `protocol_generation_config.py`, `protocol_import_tracker.py` and `protocol_replay_progress_callback.py`.
+The root of `protocols/` also has single-module protocols, among them `protocol_core.py` and `protocol_logger_like.py` (`ProtocolLoggerLike`).
 
 ### Main spi subpackages
 
-`src/omnibase_spi/protocols/` has about forty subpackages. The ones most developers reach first:
+`src/omnibase_spi/protocols/` has many subpackages. The ones most developers reach first:
 
 | Subpackage | What its protocols cover |
 |---|---|
 | `types/` | Shared protocol types and the `Literal...` aliases; `protocol_base_types.py` is the canonical source for base literals |
 | `core/` | System-level contracts: serialization, error handling, health monitoring |
 | `container/` | Dependency injection, service registry and artifact container protocols |
-| `event_bus/` | Event-bus clients, producers, consumers, providers, dead-letter handling, envelopes |
+| `event_bus/` | Event-bus clients, producers, consumers, providers, dead-letter handling, envelopes, schema registry |
 | `handlers/` | `ProtocolHandler` and handler sources |
 | `nodes/`, `node/` | Node protocols (`ProtocolNode`, `ProtocolComputeNode` and the other archetypes) and node configuration |
 | `effects/` | Effect execution interfaces |
@@ -257,7 +240,7 @@ async def listen(subscriber: ProtocolEventBusSubscriber, identity: ProtocolNodeI
     await unsubscribe()
 ```
 
-The `event_bus/` subpackage also defines `ProtocolEventBusBase`, `ProtocolSyncEventBus`, `ProtocolAsyncEventBus`, `ProtocolEventEnvelope`, `ProtocolEventBusHeaders`, `ProtocolEventBusRegistry`, `ProtocolEventBusLogEmitter`, `ProtocolFromEvent` and `ProtocolKafkaClient`. For how the bus is used across the platform, see [Event bus integration](../architecture/event-bus-integration.md).
+The `event_bus/` subpackage also defines `ProtocolSyncEventBus`, `ProtocolAsyncEventBus`, `ProtocolEventEnvelope`, `ProtocolEventBusHeaders`, `ProtocolKafkaClient` and others. For how the bus is used across the platform, see [Event bus integration](../architecture/event-bus-integration.md).
 
 ## Type protocols
 
@@ -286,7 +269,7 @@ async def validate_implementation(
 ) -> ProtocolValidationResult: ...
 ```
 
-Alongside it are `ProtocolValidationResult`, `ProtocolValidationError`, `ProtocolValidationDecorator`, the compliance family (`ProtocolComplianceRule`, `ProtocolComplianceViolation`, `ProtocolComplianceReport`, `ProtocolComplianceValidator`, `ProtocolArchitectureCompliance`, `ProtocolONEXStandards`), `ProtocolQualityValidator`, and the contract-validation pipeline protocols.
+Alongside it are `ProtocolValidationResult`, `ProtocolValidationError`, the compliance family (`ProtocolComplianceRule`, `ProtocolComplianceViolation`, `ProtocolComplianceReport`, `ProtocolComplianceValidator`) and `ProtocolQualityValidator`.
 
 `ProtocolSchemaLoader` (`omnibase_core/protocols/schema/protocol_schema_loader.py`) has three async methods: `load_onex_yaml(path: str) -> ProtocolNodeMetadataBlock`, `load_json_schema(path: str) -> ProtocolSchemaModel` and `load_schema_for_node(node: ProtocolNodeMetadataBlock) -> ProtocolSchemaModel`.
 

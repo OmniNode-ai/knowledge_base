@@ -7,8 +7,10 @@
 `omnibase_spi` is OmniNode's Service Provider Interface package: a set of Python
 `typing.Protocol` classes under `omnibase_spi.protocols` that describe what a
 logger, a service registry, an event bus, a schema registry and so on must offer.
-The package defines interfaces only. It contains no implementations and no
-functions that build one.
+The protocols in `omnibase_spi.protocols` are interfaces only: none has an
+implementation in this package, and no function in it builds one. (The package
+also carries Pydantic contract models under `omnibase_spi.contracts`, which these
+examples do not use.)
 
 Each example is an `async` function that receives an implementation object that
 already exists; how you construct it depends on the implementation and is not part
@@ -344,8 +346,9 @@ API key, and returns a registration id; `configuration` has no default either.
 
 ## Memory
 
-There is no single memory base protocol. The memory domain is split into focused
-protocols; `ProtocolKeyValueStore` is the shared key-value shape, and
+In `omnibase_spi` the memory domain is split into focused protocols and has no
+`ProtocolMemoryBase` (the `omnimemory` package defines a protocol of that name
+itself). `ProtocolKeyValueStore` is the shared key-value shape, and
 `ProtocolMemoryCache` handles caching by memory id.
 
 ```python
@@ -390,7 +393,7 @@ async def validate_name(validator: ProtocolInputValidator, name: str) -> bool:
 
 ## Where implementations live
 
-The SPI ships no implementations. One concrete example: `omnibase_infra` provides
+The SPI protocols have no implementations in `omnibase_spi`. One concrete example: `omnibase_infra` provides
 `AdapterProtocolEventPublisherKafka` (`omnibase_infra.event_bus.adapters`), which
 implements `ProtocolEventPublisher` over its Kafka event bus, and
 `AdapterProtocolEventPublisherInmemory` (`omnibase_infra.event_bus.testing`) for

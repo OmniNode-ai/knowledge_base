@@ -20,25 +20,28 @@ Python package of the ONEX framework, for Pydantic models, contract models,
 subcontracts, TypedDicts and enums. The style is Google-style: a one-line
 summary, an optional longer description, then named sections such as
 `Attributes:` and `Example:`. Every excerpt is copied from a real file and
-trimmed (`...` marks removed lines); paths are relative to `src/omnibase_core/`
+trimmed (`...` marks some of the removed lines); paths are relative to `src/omnibase_core/`
 in the `omnibase_core` repository.
 
 ## What enforces docstrings
 
-No linter or hook checks that a docstring exists or has particular sections,
-and no `--doctest-modules` option appears in `pyproject.toml`, so `>>>`
-examples are not run by the test suite. The conventions below are practice,
-not a gate. What the repository does check:
+No ruff rule or pre-commit hook checks that a docstring exists or has particular
+sections, and no `--doctest-modules` option appears in `pyproject.toml`, so `>>>`
+examples are not run by the test suite. (`ServiceProtocolAuditor` in
+`services/service_protocol_auditor.py` has a `validate_documentation` method that
+reports missing docstrings when its caller runs it; no hook or workflow that
+calls it was found.) The conventions below are practice, not a gate. What the
+repository does check:
 
 | Check | Where | What it does to docstrings |
 |---|---|---|
 | ruff | `pyproject.toml`, `[tool.ruff.lint] select` | The `D` (pydocstyle) rules are not selected, so missing or malformed docstrings are not reported. |
-| `check-ai-slop` hook | `.pre-commit-config.yaml`, rules in `src/omnibase_core/contracts/aislop_default_rules.yaml` | Scans the text inside docstrings. `rest_docstring` (ERROR) rejects reST field markers such as `:param`, `:type`, `:returns`, `:rtype`, `:raises`. `boilerplate_docstring` (WARNING) flags openers like "This module provides ...". `md_separator` (WARNING) flags runs of four or more `=`. The hook runs with `--strict`, which turns WARNING findings into a failing exit code. A line containing `ai-slop-ok` is suppressed. |
+| `check-ai-slop` hook | `.pre-commit-config.yaml`, rules in `src/omnibase_core/contracts/aislop_default_rules.yaml` | Scans the text inside docstrings. `rest_docstring` (ERROR) rejects reST field markers such as `:param`, `:type`, `:returns`, `:rtype`, `:raises`. `boilerplate_docstring` (WARNING) flags openers like "This module provides ...". `md_separator` (WARNING) flags runs of four or more `=`. The hook runs with `--strict`, which turns WARNING findings into a failing exit code. An `ai-slop-ok` marker on the `def`/`class` line, on the docstring's opening line or on the line above the definition suppresses the docstring findings. |
 | `check-error-raising` hook | `.pre-commit-config.yaml`, `scripts/validation/check_error_raising.py` | Not a docstring check, but it decides which exceptions a `Raises:` section can name (see [Validators and `Raises:`](#validators-and-raises)). |
 
 ## Module docstrings
 
-Source files start with the two-line SPDX license header, a blank line,
+Source files in `omnibase_core` start with the two-line SPDX license header, a blank line,
 then the module docstring. From `models/contracts/model_backup_config.py`:
 
 ```python
@@ -67,7 +70,7 @@ These section headings occur in class and method docstrings under `models/`:
 |---|---|
 | `Attributes:` | One entry per public field. |
 | `Example:` (sometimes `Examples:`) | `>>>` doctest-style usage. |
-| `Thread Safety:` | Whether instances are safe to share, usually because the model is frozen. |
+| `Thread Safety:` | Whether instances are safe to share, for example because the model is frozen. |
 | `Raises:` | Exceptions a validator or method raises. |
 | `See Also:` | Related modules and models. |
 | `Note:` | A caveat the reader needs. |
@@ -112,7 +115,8 @@ class ModelErrorMetadata(BaseModel):
 
     See Also:
         - :mod:`omnibase_core.constants.constants_error`: Centralized error code
-          pattern (ERROR_CODE_PATTERN) used for validation.
+          pattern (ERROR_CODE_PATTERN) used for validation. This is the single
+          source of truth for the CATEGORY_NNN format.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid", from_attributes=True)
@@ -153,9 +157,9 @@ class ModelFSMTransitionCondition(BaseModel):
     """
 ```
 
-The extra section here documents fields the model accepts but the runtime
-does not act on yet. When a field is parsed but ignored, say so in the
-docstring, because a contract author cannot tell from the schema alone.
+The extra section here documents fields the model accepts but, according to the
+docstring, the runtime does not act on yet. When a field is parsed but ignored,
+say so in the docstring, because a contract author cannot tell from the schema alone.
 
 ## Contract models
 
@@ -227,40 +231,49 @@ The `check-error-raising` hook rejects `raise` of a built-in exception
 with two exceptions: `ValueError` and `AssertionError` raised inside a
 function decorated with `@field_validator`, `@model_validator`, `@validator` or
 `@root_validator`, and any raise with a `# error-ok: <reason>` comment on the
-same line or the line above. Everything else raises `ModelOnexError`, defined
+same line or the line above (`NotImplementedError` needs a `# stub-ok` comment).
+Everything else is expected to raise `ModelOnexError`, defined
 in `errors/model_onex_error.py` (also importable from
 `models.errors.model_onex_error`), with an `EnumCoreErrorCode` from
-`enums/enum_core_error_code.py`. A `Raises:` section therefore names
+`enums/enum_core_error_code.py`. The `Raises:` sections below name
 `ModelOnexError` or, in a Pydantic validator, `ValueError`.
 
 A validator raising `ModelOnexError`, from
-`models/contracts/model_algorithm_config.py`:
+`models/reducer/model_reducer_output.py` (trimmed):
 
 ```python
-    @field_validator("factors")
+    @field_validator("processing_time_ms")
     @classmethod
-    def validate_factor_weights_sum(
-        cls,
-        v: dict[str, ModelAlgorithmFactorConfig],
-    ) -> dict[str, ModelAlgorithmFactorConfig]:
-        """Validate that factor weights sum to approximately 1.0."""
-        total_weight = sum(factor.weight for factor in v.values())
-        if not (0.99 <= total_weight <= 1.01):
-            msg = f"Factor weights must sum to 1.0, got {total_weight}"
+    def validate_processing_time_ms(cls, v: float) -> float:
+        """Validate processing_time_ms follows sentinel pattern and rejects special float values.
+
+        Enforces that:
+        1. Special float values (NaN, Inf, -Inf) are ALWAYS rejected
+        ...
+
+        Args:
+            v: The processing time value to validate
+
+        Returns:
+            The validated processing time value
+
+        Raises:
+            ModelOnexError: If value is NaN, Inf, -Inf, or negative but not exactly -1.0
+        """
+        # Reject special float values first (NaN, Inf, -Inf)
+        if math.isnan(v):
             raise ModelOnexError(
-                message=msg,
                 error_code=EnumCoreErrorCode.VALIDATION_ERROR,
-                details=ModelErrorContext.with_context(
-                    ...
-                ),
+                message="processing_time_ms cannot be NaN (not a number)",
+                context={"value": str(v), "field": "processing_time_ms"},
             )
+        ...
         return v
 ```
 
-Longer validators document their outcome with `Returns:` and `Raises:`
-sections; `validate_expression_format` in
-`models/fsm/model_fsm_transition_condition.py` lists `ModelOnexError` under
-`Raises:` for an expression that is not three tokens or uses an operator
+Another example is `validate_expression_format` in
+`models/fsm/model_fsm_transition_condition.py`, which lists `ModelOnexError`
+under `Raises:` for an expression that is not three tokens or uses an operator
 outside `VALID_OPERATORS`.
 
 A field validator raising `ValueError`, from
@@ -339,7 +352,7 @@ class TypedDictPerformanceMetricData(TypedDict, total=False):
 - `Attributes:` entries as `name: description`, without the type.
 - `Thread Safety:` for frozen models; `Example:` with `>>>` lines.
 - `ModelOnexError`, or `ValueError` inside a Pydantic validator, under `Raises:`.
-- A docstring for each enum member.
+- A docstring for each enum member, as in `EnumNodeKind`.
 
 ## Related pages
 

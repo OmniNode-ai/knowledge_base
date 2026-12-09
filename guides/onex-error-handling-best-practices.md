@@ -147,7 +147,7 @@ ERROR_CODE_PATTERN: re.Pattern[str] = re.compile(ERROR_CODE_PATTERN_STRING)
 
 Both names are re-exported from `omnibase_core.constants`. Valid examples from the module: `AUTH_001`, `VALIDATION_123`, `NETWORK_TIMEOUT_001`, `SYSTEM_01`; invalid: `E001` (lint-style), `auth_001` (lowercase), `AUTH` (no numeric suffix).
 
-The pattern is checked in exactly these places:
+Within `omnibase_core`, the pattern is checked in these places:
 
 | Where | What is validated |
 |---|---|
@@ -192,7 +192,7 @@ Every subclass below takes the same leading arguments (`message`, `error_code`, 
 | `NodeExecutionError` | `errors.exception_node_execution_error` | `node_id`, `execution_phase` | `NODE_EXECUTION_ERROR` |
 | `UnsupportedCapabilityError` | `errors.exception_unsupported_capability_error` | `capability`, `node_type` | `UNSUPPORTED_CAPABILITY_ERROR` |
 
-All of these are exported from `omnibase_core.errors`. `omnibase_core.errors.error_runtime` re-exports the first five, and `omnibase_core.errors.error_declarative` re-exports the four declarative-node errors. The usage examples in `error_declarative.py`:
+All of these are exported from `omnibase_core.errors`. `omnibase_core.errors.error_runtime` re-exports `RuntimeHostError` and the first four, and `omnibase_core.errors.error_declarative` re-exports the four declarative-node errors. The usage examples in `error_declarative.py`:
 
 ```python
 from omnibase_core.errors import (
@@ -286,7 +286,7 @@ The `exception_groups` module docstring lists six comment markers for documentin
 | `# init-errors-ok:` | Initialization that provides defaults on failure |
 | `# tool-resilience-ok:` | Tool or plugin that must not crash its host |
 
-What is checked: in the `omnibase_core` repository's own pre-commit configuration, `scripts/validation/validate-exception-handling.py` rejects a bare `except:` or `except BaseException:` in `src/` without a nearby `# fallback-ok` comment, and an `except Exception:` with no logging, no control flow and no `# fallback-ok`; `scripts/validation/check_no_fallbacks.py` also accepts `# fallback-ok:` as an exemption. No check for the other five markers was found; they are documentation for reviewers. A related marker, `# error-ok: <reason>`, exempts a line from `scripts/validation/check_error_raising.py`, which flags raises of standard Python exceptions in `src/` (it allows `ValueError` and `AssertionError` inside Pydantic validator functions without a marker).
+What is checked: in the `omnibase_core` repository's own pre-commit configuration, `scripts/validation/validate-exception-handling.py` rejects a bare `except:` or `except BaseException:` in `src/` without a nearby `# fallback-ok` comment, and an `except Exception:` with no logging, no control flow and no `# fallback-ok`; `scripts/validation/check_no_fallbacks.py` also accepts `# fallback-ok:` as an exemption. No check that reads the other five markers was found in `omnibase_core`'s pre-commit hooks or its `scripts/` directory, so treat them as notes for reviewers. A related marker, `# error-ok: <reason>`, exempts a line from `scripts/validation/check_error_raising.py`, which flags raises of standard Python exceptions in `src/` (it allows `ValueError` and `AssertionError` inside Pydantic validator functions without a marker).
 
 ## Error-handling decorators
 
@@ -303,8 +303,8 @@ They differ only in the code chosen for step 3:
 | Decorator | Code used |
 |---|---|
 | `standard_error_handling` | `OPERATION_FAILED` |
-| `validation_error_handling` | `VALIDATION_ERROR` (with `is_validation_error=True` in context) when the exception looks like a validation error, otherwise `OPERATION_FAILED`. "Looks like" means: an instance of `VALIDATION_ERRORS`; or it has Pydantic-style `error_count()` or `errors()` methods; or its class name contains "validation" and is not one of a short denylist such as `ValidationTimeoutError`. |
-| `io_error_handling` | `FILE_NOT_FOUND` for `FileNotFoundError`, `FILE_OPERATION_ERROR` for `IsADirectoryError` and `PermissionError` (both with `is_file_error=True`), otherwise `OPERATION_FAILED`. |
+| `validation_error_handling` | `VALIDATION_ERROR` (with `is_validation_error=True` in context) when the exception looks like a validation error, otherwise `OPERATION_FAILED`. "Looks like" means: an instance of `VALIDATION_ERRORS`; or it has an `error_count()` method that returns an int, or an `errors()` method that returns Pydantic-shaped error dicts; or its class name contains "validation" and is not one of a short denylist such as `ValidationTimeoutError`. |
+| `io_error_handling` | `FILE_NOT_FOUND` for `FileNotFoundError`, `FILE_OPERATION_ERROR` for `IsADirectoryError` and `PermissionError` (all three with `is_file_error=True` in the context), otherwise `OPERATION_FAILED`. |
 
 Example from the `standard_error_handling` docstring:
 
@@ -329,7 +329,7 @@ The `omnibase_core` contributor guide (`CLAUDE.md` in that repository, section "
 | Errors that will be serialized or logged | `ModelOnexError` |
 | Errors in node or workflow execution | `ModelOnexError` |
 
-Most models in `omnibase_core` follow it. For example, the `error_code` validator in `models/context/model_error_metadata.py` raises `ValueError` with the comment `# error-ok: Pydantic field_validator requires ValueError`. Pydantic wraps such errors in `pydantic.ValidationError`, which `VALIDATION_ERRORS` and `PYDANTIC_MODEL_ERRORS` catch.
+For example, the `error_code` validator in `models/context/model_error_metadata.py` raises `ValueError` with the comment `# error-ok: Pydantic field_validator requires ValueError`. Pydantic wraps such errors in `pydantic.ValidationError`, which `VALIDATION_ERRORS` and `PYDANTIC_MODEL_ERRORS` catch.
 
 Some models instead raise `ModelOnexError` from their validators. Because `ModelOnexError` is not a `ValueError` or `AssertionError`, Pydantic does not wrap it: the caller receives the `ModelOnexError` itself, with its code and context. Two examples:
 
@@ -356,36 +356,19 @@ When you call a model, check which convention it uses before choosing what to ca
 
 ## Circuit breakers and retries
 
-`omnibase_core` has no generic circuit-breaker or retry decorator for application code. What it ships are configuration models, plus one stateful circuit breaker that effect nodes use.
+`omnibase_core` has no generic circuit-breaker or retry decorator for application code. It ships configuration models, a stateful circuit breaker (`ModelCircuitBreaker`) and the retry and circuit-breaker handling that effect nodes apply to their operations (`MixinEffectExecution`). The `omnibase_infra` package has its own `MixinAsyncCircuitBreaker` (`omnibase_infra.mixins`) for infrastructure code.
 
-**`EnumCircuitBreakerState`** (`omnibase_core.enums.enum_circuit_breaker_state`, exported from `omnibase_core.enums`): `CLOSED = "closed"`, `OPEN = "open"`, `HALF_OPEN = "half_open"`, with `assert_exhaustive()` for exhaustive `match` statements. Transitions: closed to open when the failure threshold is exceeded, open to half-open after the timeout, half-open to closed when probes succeed, half-open to open when a probe fails.
+**`EnumCircuitBreakerState`** (`omnibase_core.enums.enum_circuit_breaker_state`, exported from `omnibase_core.enums`): `CLOSED = "closed"`, `OPEN = "open"`, `HALF_OPEN = "half_open"`. Transitions, as documented on the enum: closed to open when the failure threshold is exceeded, open to half-open after the timeout, half-open to closed when a probe succeeds, half-open to open when a probe fails.
 
-**`ModelCircuitBreaker`** (`omnibase_core.models.configuration.model_circuit_breaker`) is a Pydantic model that holds both configuration and live state, guarded by an internal `threading.Lock`.
+**`ModelCircuitBreaker`** (`omnibase_core.models.configuration.model_circuit_breaker`) is a Pydantic model that holds both configuration (`failure_threshold`, `success_threshold`, `timeout_seconds`, `failure_rate_threshold`, `minimum_request_threshold` and others) and live state, guarded by an internal `threading.Lock`. Its main methods are `should_allow_request()`, `record_success()`, `record_failure()`, `get_current_state()`, `force_open()`, `force_close()` and `reset()`, and the factories `create_fast_fail()`, `create_resilient()` and `create_disabled()`. The circuit opens only after `minimum_request_threshold` requests have been counted, and then when `failure_count >= failure_threshold` or the failure rate reaches `failure_rate_threshold`.
 
-| Configuration field | Default | Bounds |
-|---|---|---|
-| `enabled` | `True` | |
-| `failure_threshold` | 5 | 1-100 |
-| `success_threshold` | 3 | 1-20 |
-| `timeout_seconds` | 60 | 10-3600 |
-| `window_size_seconds` | 120 | 30-3600 |
-| `half_open_max_requests` | 3 | 1-10 |
-| `failure_rate_threshold` | 0.5 | 0.0-1.0 |
-| `minimum_request_threshold` | 10 | 1-1000 |
-| `slow_call_duration_threshold_ms` | `None` | 100-60000 |
-| `slow_call_rate_threshold` | `None` | 0.0-1.0 |
-
-State fields: `state` (`EnumCircuitBreakerState`, default `CLOSED`), `last_failure_time`, `last_state_change`, `failure_count`, `success_count`, `total_requests`, `half_open_requests`, and optional `circuit_breaker_metadata`.
-
-Methods: `should_allow_request()`, `record_success()`, `record_failure(correlation_id=None)`, `record_slow_call(duration_ms)`, `get_current_state()` (returns `"disabled"` when not enabled), `get_failure_rate()`, `force_open()`, `force_close()`, `reset_state()`, `reset()`, the property `is_open`, and the factories `create_fast_fail()`, `create_resilient()` and `create_disabled()`. The circuit opens only after `minimum_request_threshold` requests, and then when `failure_count >= failure_threshold` or the failure rate reaches `failure_rate_threshold`.
-
-`NodeEffect.get_circuit_breaker(operation_id)` (`omnibase_core.nodes.node_effect`) and `MixinEffectExecution` keep one `ModelCircuitBreaker.create_resilient()` instance per operation ID, in process memory; the node docstring notes that these circuit breakers are not thread-safe and each thread should use its own `NodeEffect` instance.
+`NodeEffect.get_circuit_breaker(operation_id)` (`omnibase_core.nodes.node_effect`) and `MixinEffectExecution` keep one `ModelCircuitBreaker.create_resilient()` instance per operation ID, in process memory. The node docstring notes that these circuit breakers are not thread-safe and each thread should use its own `NodeEffect` instance.
 
 **Contract-level configuration** for effect operations:
 
 | Model | Module | Fields (defaults) |
 |---|---|---|
-| `ModelEffectCircuitBreaker` | `omnibase_core.models.contracts.subcontracts.model_effect_circuit_breaker` | `enabled` (`False`), `failure_threshold` (5, 1-100), `success_threshold` (2, 1-10), `timeout_ms` (60000, 1000-600000), `half_open_requests` (3, 1-10). Frozen. |
+| `ModelEffectCircuitBreaker` | `omnibase_core.models.contracts.subcontracts.model_effect_circuit_breaker` | `enabled` (`False`), `failure_threshold` (5), `success_threshold` (2), `timeout_ms` (60000), `half_open_requests` (3). Frozen. |
 | `ModelEffectRetryConfig` | `omnibase_core.models.contracts.model_effect_retry_config` | `max_attempts` (3), `backoff_strategy` (`EnumRetryBackoffStrategy.EXPONENTIAL`; also `FIXED`, `LINEAR`, `RANDOM`, `FIBONACCI`), `base_delay_ms` (100), `max_delay_ms` (5000), `jitter_enabled` (`True`), `circuit_breaker_enabled` (`True`), `circuit_breaker_threshold` (3), `circuit_breaker_timeout_s` (60). `max_delay_ms` must exceed `base_delay_ms`. |
 | `ModelRequestRetryConfig` | `omnibase_core.models.configuration.model_request_retry_config` | `max_retries` (3), `retry_delay` (1.0 seconds), `retry_backoff` (2.0), `retry_on_status` (`[429, 500, 502, 503, 504]`). |
 
@@ -441,5 +424,5 @@ To test a function wrapped by `standard_error_handling`, raise an ordinary excep
 
 - [ONEX Error Code Standards](../reference/onex-error-code-standards.md): the `CATEGORY_NNN` code format in detail.
 - [ADR-0037: Validator Error Handling with ModelOnexError](../adrs/ADR-0037-validator-error-handling-modelonexerror.md): the deprecated decision record on raising `ModelOnexError` from validators.
-- [Node building overview](onex-node-building-overview.md): where these errors are raised in node code.
-- [ONEX four-node architecture](../architecture/onex-four-node-architecture.md): the effect, compute, reducer and orchestrator node types the runtime errors refer to.
+- [Node building overview](onex-node-building-overview.md): how nodes are built.
+- [ONEX four-node architecture](../architecture/onex-four-node-architecture.md): the effect, compute, reducer and orchestrator node types.
