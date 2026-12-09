@@ -97,7 +97,7 @@ ownership:
 | Operations | Release, redeploy, authorization, onboarding, model routing, alert response. |
 
 These domain labels are documentation groupings, not `pack` values: `pack` is
-free text, and node metadata uses well over a hundred distinct values today.
+free text, and node metadata uses more than a hundred distinct values today.
 When adding a new node, set `pack` in `metadata.yaml` to the nearest existing
 value (list them with `git grep '^pack:' src/omnimarket/nodes/*/metadata.yaml`)
 and declare `display_name`, `node_role`, and `entry_flags` when applicable.

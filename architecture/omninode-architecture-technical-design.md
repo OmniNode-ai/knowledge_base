@@ -213,7 +213,7 @@ flowchart TD
     Deliver["deliver message"] --> Handle["consumer handles"]
     Handle -->|success| Commit["commit offset"]
     Handle -->|failure| Retry["retry with exponential backoff (bounded)"]
-    Retry -->|attempts exhausted| DLQ["route to onex.dlq.<producer>.<category>.vN + commit offset"]
+    Retry -->|attempts exhausted| DLQ["route to onex.dlq.{producer}.{category}.vN + commit offset"]
     Retry -->|succeeds| Commit
     Dep["downstream dependency call"] --> CB{circuit breaker}
     CB -->|closed| Call["call dependency"]
