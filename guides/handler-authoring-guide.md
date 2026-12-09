@@ -13,7 +13,7 @@ refs:
 
 This guide walks through writing a handler for an ONEX node: choosing its shape, writing `handle(request) -> response`, raising structured errors, binding it in the contract, and testing it. The running example is an EFFECT handler that appends audit records to a file. A COMPUTE handler is built in the [first-node tutorial](omnibase-core-first-node.md) and the [COMPUTE node tutorial](onex-node-building-03-compute-node-tutorial.md).
 
-Every file, command and output below was executed against `omnibase-core` 0.47.78 installed into a clean virtual environment on Linux. The code blocks are the files that ran.
+Every file, command and output below was executed against `omnibase-core` 0.47.78 installed into a clean virtual environment on Linux. The code blocks are the files that ran. Step 1 installs `omninode-onex`; the recorded outputs are from the `omnibase-core` 0.47.78 run.
 
 ---
 
@@ -89,9 +89,11 @@ When in doubt between `effect` and `compute`: if the handler reads from or write
 
 ## Step 1 — Scaffold the Node and the Handler File
 
+`omninode-onex` installs the `onex` command and pins `omnibase_core`. `omnibase-core` 0.47.85 and later, installed on its own, no longer provide the `onex` command.
+
 ```bash
 uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python "omnibase-core==0.47.78"
+uv pip install --python .venv/bin/python omninode-onex
 .venv/bin/onex init audit-log
 cd audit-log
 ../.venv/bin/onex new node audit-writer --type effect

@@ -68,7 +68,7 @@ The Day Close template (`day_close.template.yaml`) is used to create daily recon
   - `prs`: List of PR objects, each containing:
     - `pr`: PR number (must be >= 1)
     - `title`: PR title
-    - `state`: `"merged"` or `"open"`
+    - `state`: `"merged"`, `"open"` or `"closed"` (closed without merging)
     - `notes`: Why it matters / what it unblocks
 
 #### `drift_detected`
@@ -94,6 +94,8 @@ The Day Close template (`day_close.template.yaml`) is used to create daily recon
   - `orchestrators_no_io`: Orchestrators perform no I/O
   - `effects_do_io_only`: Effects perform I/O only
   - `real_infra_proof_progressing`: Real infrastructure proof is progressing
+  - `topic_governance`: No raw topic literals in production code (optional; defaults to `"unknown"`)
+  - `integration_sweep`: Integration sweep result (optional; defaults to `"unknown"`)
 
 #### `corrections_for_tomorrow`
 - **Type**: List of strings
@@ -119,8 +121,8 @@ The Ticket Contract template (`ticket_contract.template.yaml`) is used to create
 #### `schema_version`
 - **Type**: String
 - **Required**: Yes
-- **Value**: `"1.0.0"` (current schema version)
-- **Description**: Schema version for validation compatibility
+- **Value**: `"1.1.0"` for new ticket contracts; `"1.0.0"` files still validate
+- **Description**: Schema version for validation compatibility. A `1.1.0` contract is also held to the standard-form rules: the tracker-key pattern for `ticket_id`, a non-empty title, at least one `dod_evidence` item, a `falsifier` on every acceptance criterion, and further required fields such as `business_brief`, `parent_ticket_id`, `parent_ac_label` and `repository`.
 
 #### `ticket_id`
 - **Type**: String
@@ -176,7 +178,7 @@ The Ticket Contract template (`ticket_contract.template.yaml`) is used to create
 # Example with command:
 - kind: "tests"
   description: "Unit tests for ModelDayClose date validation"
-  command: "poetry run pytest tests/test_models.py::test_day_close_date_validation"
+  command: "uv run pytest tests/test_models.py::test_day_close_date_validation"
 
 # Example without command (docs don't need reproduction commands):
 - kind: "docs"
@@ -225,11 +227,11 @@ dod_evidence:
 
 #### `emergency_bypass`
 - **Type**: Object
-- **Required**: Yes
+- **Required**: No (optional; contracts without it still load)
 - **Description**: Allows temporary bypass of drift control enforcement
 - **WARNING**: Use only in genuine emergencies (production incidents, critical blockers)
 - **Fields**:
-  - `enabled`: Boolean - Set to `true` only in genuine emergencies
+  - `enabled`: Boolean - Required when the object is present; set to `true` only in genuine emergencies
   - `justification`: String - Required if `enabled=true`: explain why bypass is necessary
   - `follow_up_ticket_id`: String - Required if `enabled=true`: ticket that will properly address this
 - **Unknown Handling**: If you're unsure whether bypass is needed, set `enabled=false` and document the situation in the ticket description for review
@@ -264,18 +266,18 @@ After filling out a template, validate it against the schema:
 **Option 1: CLI Tool (Recommended)**
 ```bash
 # Validate one or more files
-poetry run python scripts/validate_yaml.py drift/day_close/2025-12-21.yaml
-poetry run python scripts/validate_yaml.py contracts/*.yaml
+uv run python scripts/validate_yaml.py drift/day_close/2025-12-21.yaml
+uv run python scripts/validate_yaml.py contracts/*.yaml
 
 # Validate all day_close files
-poetry run python scripts/validate_yaml.py drift/day_close/*.yaml
+uv run python scripts/validate_yaml.py drift/day_close/*.yaml
 ```
 
 **Option 2: Pytest**
 ```bash
 # Run template validation tests
-poetry run pytest tests/test_yaml_parsing.py -k day_close
-poetry run pytest tests/test_yaml_parsing.py -k ticket_contract
+uv run pytest tests/test_yaml_parsing.py -k day_close
+uv run pytest tests/test_yaml_parsing.py -k ticket_contract
 ```
 
 ### Schema Alignment
@@ -284,4 +286,4 @@ Both templates are schema-aligned with their corresponding Pydantic models:
 - Day Close → `ModelDayClose`
 - Ticket Contract → `ModelTicketContract`
 
-See `src/onex_change_control/models/` for the model definitions.
+See `src/omnibase_core/models/governance/model_day_close.py` and `src/omnibase_core/models/ticket/model_ticket_contract.py` for the current model definitions.

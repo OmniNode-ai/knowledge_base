@@ -14,8 +14,6 @@ refs:
 
 <!-- Migrated from omnibase_core:docs/getting-started/FIRST_NODE.md on 2026-09-02; rewritten 2026-11-24 for the definition-B handler shape -->
 
-> **Note**: For authoritative coding standards, see CLAUDE.md.
-
 # Build Your First Node
 
 **Estimated Time**: 20 minutes
@@ -24,7 +22,7 @@ refs:
 
 This tutorial builds a complete ONEX COMPUTE node. You scaffold a project, define the typed request and response models, write a handler with `handle(request) -> response`, run the node through the local runtime, and test it.
 
-Every file, command and output below was executed against `omnibase-core` 0.47.78 installed into a clean virtual environment on Linux. The code blocks are the files that ran, not a paraphrase of them.
+Every file, command and output below was executed against `omnibase-core` 0.47.78 installed into a clean virtual environment on Linux. The code blocks are the files that ran, not a paraphrase of them. Step 1 installs `omninode-onex`; the recorded outputs are from the `omnibase-core` 0.47.78 run.
 
 ## What You Will Build
 
@@ -52,9 +50,11 @@ A temperature converter COMPUTE node that:
 
 ## Step 1: Install and Scaffold
 
+`omninode-onex` installs the `onex` command and pins `omnibase_core`. `omnibase-core` 0.47.85 and later, installed on its own, no longer provide the `onex` command.
+
 ```bash
 uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python "omnibase-core==0.47.78"
+uv pip install --python .venv/bin/python omninode-onex
 .venv/bin/onex init temperature-converter
 cd temperature-converter
 ../.venv/bin/onex new node temperature-converter --type compute
