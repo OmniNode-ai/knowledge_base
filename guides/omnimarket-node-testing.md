@@ -52,17 +52,17 @@ Requirements for a node to be harness-compatible:
 
 ## CI gate
 
-The harness runs as part of the standard `pytest -m unit` suite in CI. No separate configuration required.
+The harness runs in the normal omnimarket test job in CI, which runs everything not marked `kafka` or `release_proof` (`-m "not kafka and not release_proof"`). `-m unit` is only a local selector. No separate configuration required.
 
 ## Dispatcher route-coverage gate
 
 Every node that subscribes to a command topic must declare a dispatcher route.
 A node that subscribes without a dispatcher route silently delivers messages to
-the dead-letter queue. This has caused two production incidents (June 9 DLQ
-regression; DEL-01 June 12 live finding).
+the dead-letter queue. This has caused two production incidents (a June 9 DLQ
+regression and a June 12 live finding).
 
 The gate is implemented in `tests/ci/test_dispatcher_route_coverage_fixtures.py`
-and runs as part of the `pytest -m unit` suite. It scans every `contract.yaml`
+and runs in the normal omnimarket test job in CI. It scans every `contract.yaml`
 in the omnimarket contract tree and asserts that for every subscribed command
 topic (`onex.cmd.*`) the contract declares either `handler_routing` or
 `runtime_dispatch`.
@@ -94,7 +94,7 @@ real-dispatch-path test registers the handler through the real dispatcher,
 emits the command event, and asserts the terminal event is produced.
 
 For delegation nodes, see
-`tests/unit/delegation/test_delegation_wiring.py` for the dispatch wiring
-pattern. For general nodes, the golden-chain test in `tests/test_golden_chain_*.py`
+`tests/nodes/node_build_delegation_checks/test_bus_wiring.py` for the dispatch
+wiring pattern. For general nodes, the golden-chain test in `tests/test_golden_chain_*.py`
 satisfies this requirement when it uses `EventBusInmemory` with real handler
 registration (not a mock).

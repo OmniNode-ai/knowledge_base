@@ -62,7 +62,7 @@ Instead of manually configuring dozens of fields with complex interdependencies,
 # Traditional: 80+ lines of configuration
 contract = ModelContractCompute(
     name="my_compute",
-    version=ModelSemVer(major=1, minor=0, patch=0),
+    contract_version=ModelSemVer(major=1, minor=0, patch=0),
     description="My compute node",
     node_type=EnumNodeType.COMPUTE_GENERIC,
     input_model="mypackage.models.Input",
@@ -140,9 +140,11 @@ Factory --> Base Contract + Patch = Expanded Contract
 +-------------------+     +------------------+     +--------------------+
 ```
 
+From the command line, `onex contract init --type <orchestrator|reducer|effect|compute> --profile <short name> [--name N] [--override-only] [--output FILE]` writes a patch template, `onex contract build PATCH_PATH [--output FILE] [--format yaml|json] [--validate/--no-validate] [--strict]` expands a patch into a full contract, and `onex contract diff OLD NEW` compares two contracts. The CLI takes the short profile name (`safe`, `parallel`, `fsm_basic`, `idempotent`, `pure`) and prefixes the node type itself.
+
 ### Key Concepts
 
-1. **Profile**: Named template with environment-specific defaults (e.g., `compute_pure`, `effect_http`)
+1. **Profile**: Named template with environment-specific defaults (e.g., `compute_pure`, `effect_idempotent`)
 2. **Base Contract**: Complete contract produced by profile factory
 3. **Patch**: Partial specification with only the fields you want to override
 4. **Expanded Contract**: Result of merging base contract with patch
@@ -288,7 +290,7 @@ print(ref.fully_qualified_name)  # mypackage.models.events.OrderCreatedEvent
 model_class = ref.resolve()  # Returns the actual class or None
 ```
 
-**Security Note**: The `resolve()` method uses `importlib.import_module()` which executes module initialization code. Only call `resolve()` on ModelReference instances created from trusted contract files. Never use with untrusted user input.
+**Security Note**: The `resolve()` method uses `importlib.import_module()` which executes module initialization code. Only call `resolve()` on ModelReference instances created from trusted contract files. Never use with untrusted user input. Resolution is also restricted to an allowlist of trusted module prefixes (`omnibase_core`, `omnibase_spi`, `omnibase_infra`, `omnibase_runtime`), so a reference such as `mypackage.models...` resolves to `None`.
 
 ---
 
@@ -307,36 +309,34 @@ Profiles follow a consistent naming pattern:
 | Component | Description | Examples |
 |-----------|-------------|----------|
 | **node_type** | The ONEX node type (lowercase) | `compute`, `effect`, `reducer`, `orchestrator` |
-| **variant** | Specific behavior pattern | `pure`, `stateful`, `http`, `kafka`, `fsm`, `saga` |
+| **variant** | Descriptive suffix for the behavior pattern | `pure`, `idempotent`, `fsm_basic`, `safe`, `parallel`, `resilient` |
 
 **Standard Profile Names**:
 
 | Profile | Purpose |
 |---------|---------|
-| `compute_pure` | Pure, side-effect-free computation (caching safe, parallelizable) |
-| `compute_stateful` | Computation with internal state (aggregations, caching) |
-| `effect_http` | HTTP/REST API interactions with retry and circuit breaker |
-| `effect_kafka` | Kafka/message queue producers with idempotency and audit |
-| `effect_db` | Database operations with transaction isolation and audit |
+| `compute_pure` | Pure, side-effect-free computation (deterministic, parallel-safe) |
+| `effect_idempotent` | Idempotent external I/O with retries, audit trail and serializable transactions |
 | `orchestrator_safe` | Conservative serial execution (debugging, critical paths) |
-| `orchestrator_full` | Full parallel execution (independent steps, high performance) |
-| `reducer_fsm` | Finite state machine for entity lifecycles and approvals |
-| `reducer_saga` | Saga pattern for distributed compensating transactions |
+| `orchestrator_parallel` | Parallel execution with up to four branches (independent steps, higher throughput) |
+| `orchestrator_resilient` | Serial execution with checkpointing, retries, circuit breaker and failure isolation |
+| `reducer_fsm_basic` | Basic four-state finite state machine reducer |
+
+These six are the only registered profiles. For the full settings of each, see the [Contract Profile Guide](onex-contract-profiles.md).
 
 **Naming Rules** (enforced with warnings):
 
 - Use lowercase letters only
 - Use underscores to separate words (not hyphens or camelCase)
-- Format: `{node_type}_{variant}` (e.g., `effect_http`, not `HttpEffect`)
+- Format: `{node_type}_{variant}` (e.g., `effect_idempotent`, not `IdempotentEffect`)
 
 ### Compute Profiles
 
 | Profile | Description | Use When |
 |---------|-------------|----------|
 | `compute_pure` | Pure, side-effect-free computation | Data transformations, calculations, parsing |
-| `compute_stateful` | Computation with internal state | Aggregations, running totals, caching |
 
-**compute_pure** characteristics:
+**compute_pure** behavior:
 ```python
 purity="pure"
 idempotent=True
@@ -344,48 +344,31 @@ concurrency_policy="parallel_ok"
 observability_level="minimal"
 ```
 
-**compute_stateful** characteristics:
-```python
-purity="side_effecting"
-idempotent=False
-concurrency_policy="singleflight"
-```
-
 ### Effect Profiles
 
 | Profile | Description | Use When |
 |---------|-------------|----------|
-| `effect_http` | HTTP/REST API interactions | External API calls, webhooks |
-| `effect_kafka` | Kafka/message queue operations | Event publishing, message consumption |
-| `effect_db` | Database operations | CRUD operations, queries |
+| `effect_idempotent` | Idempotent effect with retries and audit trail | External API calls, message publishing, database writes that are safe to retry |
 
-**effect_http** characteristics:
+**effect_idempotent** behavior:
 ```python
+purity="side_effecting"
 idempotent=True
 timeout_ms=30000
 retry_policy.enabled=True
 retry_policy.max_retries=3
-circuit_breaker.enabled=True
+retry_policy.backoff_strategy="exponential"
 ```
 
-**effect_kafka** characteristics:
-```python
-idempotent=True  # For producers with idempotency key
-audit_trail.enabled=True
-```
-
-**effect_db** characteristics:
-```python
-transaction_isolation="serializable"
-audit_trail.enabled=True
-```
+The contract also enables the audit trail and serializable transactions.
 
 ### Orchestrator Profiles
 
 | Profile | Description | Use When |
 |---------|-------------|----------|
 | `orchestrator_safe` | Conservative, sequential execution | Starting out, debugging, critical paths |
-| `orchestrator_full` | Full parallel execution | Independent steps, performance optimization |
+| `orchestrator_parallel` | Parallel execution | Independent steps, performance optimization |
+| `orchestrator_resilient` | Serial execution with checkpointing and fault tolerance | Long-running workflows that must survive failures |
 
 **orchestrator_safe** characteristics:
 ```python
@@ -396,34 +379,39 @@ idempotent=False
 concurrency_policy="serialized"
 ```
 
-**orchestrator_full** (parallel) characteristics:
+**orchestrator_parallel** characteristics:
 ```python
 execution_mode="parallel"
 max_parallel_branches=4
-checkpoint_enabled=True
+checkpoint_enabled=False
+idempotent=False
 concurrency_policy="parallel_ok"
+```
+
+**orchestrator_resilient** characteristics:
+```python
+execution_mode="serial"
+checkpoint_enabled=True
+checkpoint_interval_ms=1000
+idempotent=True
+concurrency_policy="serialized"
+observability_level="verbose"
+retry_policy.max_retries=3
+circuit_breaker.failure_threshold=5
 ```
 
 ### Reducer Profiles
 
 | Profile | Description | Use When |
 |---------|-------------|----------|
-| `reducer_fsm` | Finite state machine reducer | Entity lifecycle, approval workflows |
-| `reducer_saga` | Saga pattern for distributed transactions | Multi-step compensating transactions |
+| `reducer_fsm_basic` | Basic finite state machine reducer | Entity lifecycle, approval workflows |
 
-**reducer_fsm** characteristics:
+**reducer_fsm_basic** characteristics:
 ```python
 states=["idle", "processing", "completed", "error"]
 initial_state="idle"
 idempotent=True
 concurrency_policy="singleflight"
-```
-
-**reducer_saga** characteristics:
-```python
-idempotent=True
-checkpoint_enabled=True
-compensation_enabled=True
 ```
 
 ---
@@ -463,7 +451,7 @@ from omnibase_core.models.primitives import ModelSemVer
 
 patch = ModelContractPatch(
     extends=ModelProfileReference(
-        profile="effect_http",
+        profile="effect_idempotent",
         version="1.0.0",
     ),
     # Identity fields (both required for new contracts)
@@ -499,12 +487,12 @@ from omnibase_core.models.primitives import ModelSemVer
 
 patch = ModelContractPatch(
     extends=ModelProfileReference(
-        profile="effect_kafka",
+        profile="effect_idempotent",
         version="1.0.0",
     ),
     name="event_publisher",
     node_version=ModelSemVer(major=1, minor=0, patch=0),
-    description="Publishes domain events to Kafka",
+    description="Publishes domain events",
     # Add handlers
     handlers__add=[
         ModelHandlerSpec(
@@ -527,12 +515,10 @@ patch = ModelContractPatch(
     dependencies__add=[
         ModelDependency(
             name="schema_registry",
-            version="^2.0.0",
             required=True,
         ),
         ModelDependency(
             name="metrics_client",
-            version=">=1.0.0",
             required=False,  # Optional dependency
         ),
     ],
@@ -562,7 +548,7 @@ from omnibase_core.models.runtime.model_descriptor_circuit_breaker import (
 
 patch = ModelContractPatch(
     extends=ModelProfileReference(
-        profile="effect_http",
+        profile="effect_idempotent",
         version="1.0.0",
     ),
     name="payment_gateway_client",
@@ -581,7 +567,7 @@ patch = ModelContractPatch(
         circuit_breaker=ModelDescriptorCircuitBreaker(
             enabled=True,
             failure_threshold=3,  # Open after 3 failures
-            reset_timeout_ms=60000,  # Try again after 1 minute
+            timeout_ms=60000,  # Stay open 1 minute before testing recovery
         ),
         observability_level="verbose",  # Detailed logging for payments
     ),
@@ -603,7 +589,7 @@ from omnibase_core.models.primitives import ModelSemVer
 
 patch = ModelContractPatch(
     extends=ModelProfileReference(
-        profile="orchestrator_full",
+        profile="orchestrator_parallel",
         version="1.0.0",
     ),
     name="simplified_orchestrator",
@@ -639,7 +625,7 @@ from omnibase_core.models.primitives import ModelSemVer
 
 patch = ModelContractPatch(
     extends=ModelProfileReference(
-        profile="effect_kafka",
+        profile="effect_idempotent",
         version="1.0.0",
     ),
     name="notification_publisher",
@@ -655,7 +641,7 @@ patch = ModelContractPatch(
         ModelCapabilityProvided(
             name="notification_emit",
             version="1.0.0",
-            description="Emits notification events to Kafka",
+            description="Emits notification events",
         ),
         ModelCapabilityProvided(
             name="delivery_tracking",
@@ -689,9 +675,9 @@ from omnibase_core.models.runtime.model_descriptor_retry_policy import (
 )
 
 order_processor_patch = ModelContractPatch(
-    # Extend the HTTP effect profile
+    # Extend the idempotent effect profile
     extends=ModelProfileReference(
-        profile="effect_http",
+        profile="effect_idempotent",
         version="^1.0.0",
     ),
     # New contract identity
@@ -721,7 +707,7 @@ order_processor_patch = ModelContractPatch(
         circuit_breaker=ModelDescriptorCircuitBreaker(
             enabled=True,
             failure_threshold=5,
-            reset_timeout_ms=30000,
+            timeout_ms=30000,
         ),
     ),
     # Add handlers
@@ -745,7 +731,6 @@ order_processor_patch = ModelContractPatch(
     dependencies__add=[
         ModelDependency(
             name="fulfillment_sdk",
-            version="^3.0.0",
             required=True,
         ),
     ],
@@ -864,13 +849,16 @@ if result.is_valid:
 ### Validation Result Structure
 
 ```python
-class ModelValidationResult:
-    is_valid: bool          # Overall pass/fail
-    summary: str            # Human-readable summary
-    issues: list[Issue]     # All issues (errors + warnings)
-    errors: list[Issue]     # Only errors
-    warnings: list[Issue]   # Only warnings
-    validated_value: T      # The validated object (if valid)
+class ModelValidationResult[T]:
+    is_valid: bool                      # Overall pass/fail
+    summary: str                        # Human-readable summary
+    issues: list[ModelValidationIssue]  # All issues (each has severity and message)
+    errors: list[str]                   # Error messages (deprecated, use issues)
+    warnings: list[str]                 # Warning messages (deprecated, use issues)
+    suggestions: list[str]              # Suggestions (deprecated, use issues)
+    details: str | None                 # Additional details
+    metadata: ModelValidationMetadata | None  # Structured metadata
+    validated_value: T | None           # The validated object (if valid)
 ```
 
 ---
@@ -883,7 +871,7 @@ class ModelValidationResult:
    ```python
    # Choose profile that matches your use case
    extends=ModelProfileReference(profile="compute_pure", ...)   # For pure computation
-   extends=ModelProfileReference(profile="effect_http", ...)    # For HTTP calls
+   extends=ModelProfileReference(profile="effect_idempotent", ...)  # For retry-safe external I/O
    extends=ModelProfileReference(profile="orchestrator_safe", ...)  # For workflows
    ```
 
@@ -977,14 +965,14 @@ class ModelValidationResult:
 ```python
 # Base patch (shared)
 base_patch = ModelContractPatch(
-    extends=ModelProfileReference(profile="effect_http", version="^1.0.0"),
+    extends=ModelProfileReference(profile="effect_idempotent", version="^1.0.0"),
     name="api_client",
     node_version=ModelSemVer(major=1, minor=0, patch=0),
 )
 
 # Production patch (extends base)
 prod_patch = ModelContractPatch(
-    extends=ModelProfileReference(profile="effect_http", version="^1.0.0"),
+    extends=ModelProfileReference(profile="effect_idempotent", version="^1.0.0"),
     name="api_client",
     node_version=ModelSemVer(major=1, minor=0, patch=0),
     descriptor=ModelDescriptorPatch(
@@ -1036,10 +1024,10 @@ patch = ModelContractPatch(
 
 ## Related Documentation
 
-- Contract Profile Guide - Profile factory reference
-- ONEX Four-Node Architecture - Node types
-- Effect Subcontract Guide - Effect handlers
-- Node Building Guide - Building nodes
+- [Contract Profile Guide](onex-contract-profiles.md) - Profile factory reference
+- [ONEX Four-Node Architecture](../architecture/onex-four-node-architecture.md) - Node types
+- [Effect Subcontract Guide](onex-effect-subcontracts.md) - Effect handlers
+- [Node Building Guide](onex-node-building-overview.md) - Building nodes
 
 ---
 

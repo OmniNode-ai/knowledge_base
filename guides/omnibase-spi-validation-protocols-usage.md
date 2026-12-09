@@ -15,11 +15,12 @@ refs: []
 # Quick Usage Guide - Validation Protocols
 
 This module is protocol-only (see [README.md](../reference/omnibase-spi-validation-protocols.md)) — there is no
-`validate_protocol_implementation()` function, no `validation_decorator()`,
-no `ArtifactContainerValidator`, and no `enable_protocol_validation()` toggle
+module-level `validate_protocol_implementation()` function and no module-level
+`validation_decorator()` (methods of those names are declared on
+`ProtocolValidationDecorator`), no `ArtifactContainerValidator`, and no `enable_protocol_validation()` toggle
 anywhere in `omnibase_spi`. What follows are the real protocols and how a
-caller typically uses an implementation obtained from `omnibase_core` or
-`omnibase_infra`.
+caller typically uses an implementation you supply; no implementation of
+these validators ships in `omnibase_core` or `omnibase_infra` at this time.
 
 ## 1. Generic Protocol Conformance Check
 
@@ -83,9 +84,8 @@ print(f"Success rate: {report.summary.success_rate:.0%}")
 
 `ProtocolValidationError` (returned inside `ProtocolValidationResult.errors`,
 not raised) carries `error_type`, `message`, `context`, and `severity`.
-Common `error_type` values used across the compliance/quality validators
-include `missing_method`, `parameter_count_mismatch`, and
-`protocol_compliance`.
+`error_type` is a free-form classification string (for example
+`missing_method`); there is no closed set of values in the protocol.
 
 ## Need Help?
 
