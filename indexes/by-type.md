@@ -129,12 +129,12 @@ Knowledge base artifacts grouped by type.
 - **[Architecture Overview - omnibase_core](../architecture/omnibase-core-overview.md)** — accepted
 - **[Async Thread Safety Pattern](../architecture/omnibase-infra-async-thread-safety.md)** — accepted
 - **[Compute Plugin Determinism](../architecture/omnibase-infra-compute-plugin-determinism.md)** — accepted
-- **[Container-Based Dependency Injection](../architecture/omnibase-infra-container-dependency-injection.md)** — accepted
+- **[Container-Based Dependency Injection](../architecture/omnibase-infra-container-dependency-injection.md)** — deprecated
 - **[Correlation ID Tracking](../architecture/omnibase-infra-correlation-id-tracking.md)** — accepted
-- **[Environment-Aware Topic Naming Pattern](../architecture/omnibase-infra-environment-aware-topic-naming.md)** — accepted
+- **[Environment-Aware Topic Naming Pattern](../architecture/omnibase-infra-environment-aware-topic-naming.md)** — deprecated
 - **[Kafka Schema Handshake Gate](../architecture/omnibase-infra-kafka-schema-handshake-gate.md)** — accepted
 - **[Operation Bindings: Declarative Handler Parameter Resolution](../architecture/omnibase-infra-operation-bindings.md)** — accepted
-- **[Operation Routing Pattern](../architecture/omnibase-infra-operation-routing.md)** — accepted
+- **[Operation Routing Pattern](../architecture/omnibase-infra-operation-routing.md)** — deprecated
 - **[Policy Registry Trust Model](../architecture/omnibase-infra-policy-registry-trust-model.md)** — accepted
 - **[Protocol Patterns](../architecture/omnibase-infra-protocol-patterns.md)** — accepted
 - **[ONEX Anti-Patterns Documentation](../architecture/onex-anti-patterns.md)** — accepted

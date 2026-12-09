@@ -1,6 +1,6 @@
 ---
 type: architecture
-status: accepted
+status: deprecated
 date: "2026-09-02"
 title: "Operation Routing Pattern"
 topics: [omnibase-infra, operation, routing]
@@ -10,6 +10,8 @@ refs: []
 <!-- Migrated from omnibase_infra:docs/patterns/operation_routing.md on 2026-09-02. -->
 
 # Operation Routing Pattern
+
+> **Deprecated: this page describes operation routing in `NodeRegistryEffect` as it was, and is kept for reference.** It covers a Consul and PostgreSQL dual backend that no longer exists, an `operation_routing` contract section that is now `handler_routing`, and methods that were never shipped; the current routing is the `handler_routing` section of `src/omnibase_infra/nodes/node_registry_effect/contract.yaml` in the `omnibase_infra` repository.
 
 ## Overview
 

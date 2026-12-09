@@ -14,7 +14,7 @@ refs: []
 
 # Omnibase Core Validation Tools
 
-> **Stale: this page describes the `omnibase_core` validation tools as they were, and is kept for reference.** Its invocation, result type and install commands no longer match the code, and it covers only four of the many validators now shipped; the current console scripts are listed in [Validation Ownership](omnibase-core-validation-ownership.md) and the code is in `omnibase_core.validation`.
+> **Stale: this page describes the `omnibase_core` validation tools as they were, and is kept for reference.** Its invocation, result type and install commands no longer match the code, and it covers only four of the many validators now shipped; the validators that `omnibase_core` owns and how other repositories consume them are described in [Validation Ownership](omnibase-core-validation-ownership.md), the console scripts are listed under `[project.scripts]` in `pyproject.toml` of the `omnibase_core` repository, and the code is in `omnibase_core.validation`.
 
 Comprehensive validation framework for ONEX compliance across the omni* ecosystem. This module provides reusable validation tools that can be imported and used by other repositories to maintain code quality and architectural standards.
 
