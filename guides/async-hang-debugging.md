@@ -9,9 +9,9 @@ refs: []
 
 # Async Hang Debugging Guide
 
-**Issue**: a test suite hangs with a timeout in CI, typically with pytest-asyncio strict mode
+**Issue**: a test suite hangs with a timeout in CI, typically with pytest-asyncio
 
-**Source**: omnibase_core `docs/troubleshooting/ASYNC_HANG_DEBUGGING.md`
+**Source**: originally migrated from omnibase_core documentation; the source document has since been removed.
 
 > **2026-08-25 migration correction.** The original document was built around a specific
 > historical incident, citing exact line numbers in
@@ -34,7 +34,7 @@ refs: []
 - **CI Behavior**: times out after the configured timeout
 - **Last Test**: shows as PASSED but the next test never starts
 - **Error Message**: "Error: The operation was canceled"
-- **Environment**: typically seen in pytest with `pytest-asyncio` strict mode
+- **Environment**: typically seen in pytest with `pytest-asyncio` (the OmniNode repositories set `asyncio_mode = "auto"`)
 
 ## Root Cause
 
@@ -45,7 +45,7 @@ coroutine:
 2. The call returns a coroutine object — it has not executed anything yet.
 3. The coroutine is **never awaited or scheduled**.
 4. Event-loop cleanup tries to handle the uncompleted coroutine.
-5. `pytest-asyncio` strict mode **blocks** waiting for coroutines to complete.
+5. `pytest-asyncio` **blocks** waiting for coroutines to complete.
 6. **The test suite hangs** until timeout.
 
 ## Detection Steps
@@ -59,12 +59,12 @@ coroutine:
 3. **Search for unawaited async calls** — look for `*_async` method calls not preceded by
    `await`:
    ```bash
-   grep -n "\.publish_async\|\.send_async\|async def" src/<package>/mixins/*.py
+   grep -n "\.publish_async\|\.send_async" src/<package>/mixins/*.py
    ```
 4. **Check for sync methods calling async** — find methods that call `*_async` but are not
    themselves `async def`:
    ```bash
-   rg "def\s+\w+\(" -A 20 src/<package>/mixins/ | grep "publish_async\|send_async"
+   rg -n "^\s*def\s+\w+\(" -A 20 src/<package>/mixins/ | grep "publish_async\|send_async"
    ```
 
 ## Anti-Pattern: Unawaited Async Call
@@ -76,7 +76,8 @@ def emit_dag_completion_event(self, result, status):
     self._event_bus.publish_async(envelope)
 ```
 
-`emit_dag_completion_event` is synchronous (no `async def`); `publish_async()` returns a
+(`emit_dag_completion_event` and `_publish_event` are illustrative names; they do not exist
+in omnibase_core.) `emit_dag_completion_event` is synchronous (no `async def`); `publish_async()` returns a
 coroutine that is never awaited; it is garbage-collected without running, and the event loop
 can get stuck waiting on it during cleanup.
 
@@ -125,7 +126,7 @@ one), and handles the sync-context and mocked-test-context edge cases without ha
 - [ ] Check the caller context — is your method synchronous?
 - [ ] Sync → async: use a helper method with coroutine detection (above).
 - [ ] Async → async: use `await`.
-- [ ] Test in strict mode: run with `pytest-asyncio` strict mode.
+- [ ] Run the tests with the repository's own pytest configuration (`asyncio_mode = "auto"` in the OmniNode repositories).
 - [ ] CI verification: ensure tests don't time out in CI.
 
 ## Quick Reference
@@ -134,17 +135,15 @@ one), and handles the sync-context and mocked-test-context edge cases without ha
 |---------|-------------|
 | Test hangs at a specific % | Unawaited coroutine in the recently-run test |
 | "Operation canceled" in CI | Timeout from an event-loop hang |
-| Works locally, hangs in CI | Stricter async mode in the CI environment |
 | Passes sometimes, hangs others | Race condition with event-loop cleanup |
 
 ```bash
 # Find potential async issues
 rg "\.publish_async\(" --type py
 rg "\.send_async\(" --type py
-rg "async def.*\(" -A 10 --type py | grep -v "await"
 
 # Find sync methods calling async
-rg "def\s+(?!async)" -A 20 --type py | grep "publish_async\|send_async"
+rg -n "^\s*def\s+\w+\(" -A 20 --type py | grep "publish_async\|send_async"
 ```
 
 ---

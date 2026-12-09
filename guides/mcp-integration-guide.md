@@ -371,7 +371,7 @@ To disable hot reload in local development (where Kafka may not be running), set
 | Limitation | Workaround |
 |------------|------------|
 | Tool registration is manual only | Call `register_node_as_tool()` explicitly during startup |
-| No authentication on the HTTP endpoint | Deploy behind an API gateway or restrict via firewall rules |
+| Authentication is on by default and needs at least one API key; `auth_enabled=False` is for local tests only | Set `api_keys` in the handler config; clients send `Authorization: Bearer <token>` (unauthenticated requests get HTTP 401, `/health` is exempt) |
 | `mcp.call_tool` in integrated mode requires registry + executor to be wired | Use `MCPServerLifecycle` to ensure both are initialized before calls |
 | `max_tools` limit (default 100) silently returns `False` | Check the return value of `handler.register_tool()` |
 

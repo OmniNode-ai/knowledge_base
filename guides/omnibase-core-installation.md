@@ -11,8 +11,6 @@ refs: []
 
 <!-- Migrated from omnibase_core:docs/getting-started/installation.md on 2026-09-02 -->
 
-> **Note**: For authoritative coding standards, see CLAUDE.md.
-
 # Installation Guide - omnibase_core
 
 **Status**: ✅ Complete
@@ -27,6 +25,8 @@ This guide walks you through setting up your development environment for buildin
 - **Python 3.12+** (required for modern async features)
 - **uv** (required package manager)
 - **Git** (for version control)
+
+Apple Silicon Mac or Linux installs from prebuilt wheels. Intel Mac builds `cryptography` from source; see [Supported platforms](supported-platforms.md).
 
 ## Installation Methods
 
@@ -53,6 +53,8 @@ uv --version
 uv add omnibase_core
 ```
 
+This installs the library only. It does not give you the `onex` command. For the `onex` command install `omninode-onex`, as in [Building on the ONEX runtime](getting-started-local.md) (`uv pip install --python .venv/bin/python omninode-onex`); to try delegation, see the [Delegation quickstart](onex-plugin-quickstart.md).
+
 **Option B: For development**
 
 ```bash
@@ -60,7 +62,7 @@ uv add omnibase_core
 git clone https://github.com/OmniNode-ai/omnibase_core.git  # sanitization-ok: omnibase_core is a public repository
 cd omnibase_core
 
-# Install all dependencies (including dev extras)
+# Install all dependencies, including the dev group and every optional extra
 uv sync --all-extras
 
 # Install pre-commit hooks
@@ -181,9 +183,9 @@ uv run python -c "import omnibase_core; print(f'omnibase_core version: {omnibase
 
 ## Next Steps
 
-- Quick Start Guide - Build your first node in 10 minutes
-- First Node Tutorial - Step-by-step node creation
-- Node Building Guide - Comprehensive tutorials
+- [Quick Start Guide](omnibase-core-quick-start.md) - The four node kinds in 10 minutes
+- [First Node Tutorial](omnibase-core-first-node.md) - Step-by-step node creation
+- [Node Building Guide](onex-node-building-overview.md) - Comprehensive tutorials
 
 ## Support
 
@@ -201,4 +203,4 @@ If you encounter issues:
 
 **Related Documentation**:
 - [uv Documentation](https://docs.astral.sh/uv/)
-- Node Building Guide
+- [Node Building Guide](onex-node-building-overview.md)

@@ -27,17 +27,19 @@ infrastructure: a Kafka-compatible broker, PostgreSQL, a Valkey cache, an OIDC
 provider, a secrets-manager container, and the runtime services that sit on top of
 them.
 
-Source audit: 2026-10-20 against `omnibase-infra v0.38.75`. The public catalog and
+Source audit: 2026-10-20 against `omnibase-infra v0.38.75`, with the cited files re-read at the
+pinned `v0.38.76`. The public catalog and
 CLI source support the requirements below; this update did not deploy the stack.
 For containers on one development machine with fewer integrations, use the
 [separate local bundle procedure](#a-separate-container-path-for-one-machine).
 
 > **Looking for the short path?** To run OmniNode on one machine you control, start with the
 > [Self-hosted quickstart](self-hosted-quickstart.md). It installs the `onex` tool with
-> `uv tool install --python 3.12 --no-build omninode-onex` and was last run on 2026-12-04. This
-> page is the longer chapter for several machines or a full operator stack. It was audited against
-> `omnibase-infra v0.38.75` and has not been re-audited against the newer release the quickstart
-> names, so check the pinned manifests before relying on a detail.
+> `uv tool install --python 3.12 --no-build omninode-onex` and was last run on 2026-12-08. This
+> page is the longer chapter for several machines or a full operator stack. It is pinned to
+> `omnibase-infra v0.38.76`, the release the quickstart's second path names, and has not been
+> re-audited against newer releases such as the 0.38.96 that `omninode-onex` 0.0.3 installs, so check
+> the pinned manifests before relying on a detail.
 
 ## Read this only after you have outgrown tier-0
 
@@ -104,13 +106,13 @@ scripts scan the repository source tree directly (they iterate over the node
 catalog under `docker/catalog/`), so they only work from a checkout:
 
 ```bash
-git clone --branch v0.38.75 --depth 1 https://github.com/OmniNode-ai/omnibase_infra.git omnibase_infra
+git clone --branch v0.38.76 --depth 1 https://github.com/OmniNode-ai/omnibase_infra.git omnibase_infra
 cd omnibase_infra
 uv sync
 ```
 
-This selects the public `v0.38.75` source snapshot, whose checked commit is
-`ea342c1741393e77c7be04f0286795c2e1067a98`, rather than a moving default branch.
+This selects the public `v0.38.76` source snapshot, whose checked commit is
+`79537d6a1e168d3c00f412293eeaf9cddcc937ba`, rather than a moving default branch.
 The tag contains the service catalog referenced below. This source check does not
 establish that a full deployment at that revision has been independently validated.
 Everything from here on assumes your shell is inside that checkout.
@@ -147,11 +149,11 @@ trusting a table anywhere (copied tables drift). The shape that matters:
 Bundle requirements are the union of selected service manifests, transitive
 service dependencies and bundle-level requirements, after declared injection
 rules. An empty bundle `inject_required_env` list does not mean an empty resolved
-requirement set. In the pinned [bundle declarations](https://github.com/OmniNode-ai/omnibase_infra/blob/v0.38.75/docker/catalog/bundles.yaml),
+requirement set. In the pinned [bundle declarations](https://github.com/OmniNode-ai/omnibase_infra/blob/v0.38.76/docker/catalog/bundles.yaml),
 `runtime-core` includes services that need credentials and model configuration
 beyond `core`; the earlier claim of base-only requirements was false.
 
-For example, the [primary runtime manifest](https://github.com/OmniNode-ai/omnibase_infra/blob/v0.38.75/docker/catalog/services/omninode-runtime.yaml)
+For example, the [primary runtime manifest](https://github.com/OmniNode-ai/omnibase_infra/blob/v0.38.76/docker/catalog/services/omninode-runtime.yaml)
 requires database/cache passwords, identity/service-client secrets, registration
 settings, model URLs, endpoint CIDR/host allowlists, a local-model shared secret and
 an analytics database URL. Other resolved services add their own requirements,
@@ -174,7 +176,7 @@ Use the selected manifest as authority. Stable container service addresses can
 be declared by the manifest; model endpoints and externally supplied configuration
 can still be required operator inputs. The `local` bundle deliberately injects
 values that disable integrations on runtime-layer services. The
-[resolver](https://github.com/OmniNode-ai/omnibase_infra/blob/v0.38.75/src/omnibase_infra/docker/catalog/resolver.py)
+[resolver](https://github.com/OmniNode-ai/omnibase_infra/blob/v0.38.76/src/omnibase_infra/docker/catalog/resolver.py)
 removes an injected variable from operator requirements only under its declared
 rules, including which service layers require it.
 
@@ -233,7 +235,7 @@ Without `--env-file`, the CLI reads `~/.omnibase/.env`, then repo `.env`. With
 In both cases it loads the release's runtime-policy contract afterward; already
 exported process values win, followed by earlier files. The local bundle procedure
 uses the explicit-file path to avoid inheriting the two implicit operator files.
-See the [loader](https://github.com/OmniNode-ai/omnibase_infra/blob/v0.38.75/src/omnibase_infra/docker/catalog/cli.py)
+See the [loader](https://github.com/OmniNode-ai/omnibase_infra/blob/v0.38.76/src/omnibase_infra/docker/catalog/cli.py)
 for precedence and placeholder checks.
 
 ---
@@ -284,6 +286,7 @@ with anything you already run:
 | Valkey | 16379 | 6379 |
 | Broker (Kafka API) | 19092 | 9092 internal / 19092 external |
 | OIDC provider | 28080 | 8080 |
+| Secrets manager | 8881 | 8080 |
 | Runtime kernel | 8085 | 8085 |
 | Runtime effects | 8086 | 8085 |
 
@@ -356,7 +359,7 @@ belongs in the same change as the decision.
 
 The original 2026-08-26 guide reported a cold-database failure involving
 `CREATE OR REPLACE VIEW`; this source audit did not reproduce that failure or
-establish that the same migration defect persists in `v0.38.75`. In general, a
+establish that the same migration defect persists in `v0.38.76`. In general, a
 forward migration that does `CREATE OR REPLACE VIEW`
 with reordered columns can fail outright — PostgreSQL forbids renaming view columns
 in place. This only manifests on a from-scratch database; incremental redeploys
@@ -420,9 +423,9 @@ correct values, images, migrations, working endpoints and healthy consumers.
 
 For a developer who wants a broker and runtime in containers without the full
 operator integrations, the release defines a distinct `local` bundle. Follow the
-pinned [Makefile](https://github.com/OmniNode-ai/omnibase_infra/blob/v0.38.75/Makefile),
-[local env template](https://github.com/OmniNode-ai/omnibase_infra/blob/v0.38.75/docker/local.env.example)
-and [model overlay template](https://github.com/OmniNode-ai/omnibase_infra/blob/v0.38.75/docker/lane-overlays/local.bifrost.example.yaml).
+pinned [Makefile](https://github.com/OmniNode-ai/omnibase_infra/blob/v0.38.76/Makefile),
+[local env template](https://github.com/OmniNode-ai/omnibase_infra/blob/v0.38.76/docker/local.env.example)
+and [model overlay template](https://github.com/OmniNode-ai/omnibase_infra/blob/v0.38.76/docker/lane-overlays/local.bifrost.example.yaml).
 From the pinned checkout, its separate procedure is:
 
 ```bash

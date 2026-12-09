@@ -28,13 +28,21 @@ By the end you will have:
 Understand the PostToolUse hook contract:
 
 - Claude Code calls the hook script after every matched tool execution.
-- The script receives a JSON blob on stdin and must pass it through to stdout.
-- The hook **must exit 0** — any non-zero exit blocks the tool result from
-  reaching Claude.
+- The script receives a JSON blob on stdin. A PostToolUse hook may print
+  nothing. To replace the tool result it must emit
+  `hookSpecificOutput.updatedToolOutput` in object form; see
+  [the output-shape reference](../reference/claude-code-posttooluse-output-shape.md).
+- Observability hooks should not fail the turn: exit 0 on your own errors.
+  Emits go through `onex_emit_bounded`, which exits 2 with a reason when the
+  bus is unreachable, by design.
 - The performance budget is **< 100 ms** on the synchronous path. Use
-  background subshells (`( ... ) &`) for any work that may be slow.
+  background subshells (`( ... ) &`) for local, non-emitting work that may be
+  slow; a bus emit runs in the foreground through `onex_emit_bounded`, never
+  in a disowned background process.
 
-The existing handler script is `plugins/onex/hooks/scripts/post-tool-use-quality.sh`.
+There are several PostToolUse registrations in `hooks.json`; the existing
+handler script `plugins/onex/hooks/scripts/post-tool-use-quality.sh` handles the
+`Skill` matcher.
 Rather than modifying that script, you will add a new Python module and invoke
 it from the script, or create a second hook entry in `hooks.json` targeting the
 same or a narrower tool matcher.
@@ -75,14 +83,13 @@ def observe_tool_execution(tool_info: dict[str, Any]) -> None:
     Args:
         tool_info: Parsed JSON payload from Claude Code (stdin to the hook).
             Keys present: ``tool_name``, ``tool_input``, ``tool_response``,
-            ``sessionId``.
+            ``session_id``.
 
     Returns:
-        None. All output goes to the log; never to stdout (that is reserved
-        for passing ``tool_info`` back to Claude Code unmodified).
+        None. All output goes to the log; never to stdout.
     """
     tool_name: str = tool_info.get("tool_name", "unknown")
-    session_id: str = tool_info.get("sessionId", "")
+    session_id: str = tool_info.get("session_id", "")
     file_path: str = tool_info.get("tool_input", {}).get("file_path", "")
     error: str = tool_info.get("tool_response", {}).get("error", "") or ""
 
@@ -126,7 +133,7 @@ Key points in this skeleton:
 
 - `observe_tool_execution` is the testable unit. It never calls `sys.exit` or
   writes to stdout.
-- `main` handles the stdin/stdout contract required by the hook. It always
+- `main` handles the stdin contract required by the hook. It always
   returns 0.
 - Errors are caught and logged, never re-raised.
 
@@ -138,7 +145,9 @@ You have two options:
 
 ### Option A: Add a new hook entry in `hooks.json` (preferred for new handlers)
 
-This keeps your handler isolated. Add a second entry under `PostToolUse`:
+This keeps your handler isolated. Add a second entry under `PostToolUse`
+(the matcher shown for the quality script is illustrative; in `hooks.json` it is
+registered for `Skill`):
 
 ```json
 "PostToolUse": [
@@ -185,8 +194,6 @@ TOOL_INFO=$(cat)
         "$PYTHON_CMD" "${HOOKS_LIB}/my_tool_observer.py"
 ) &
 
-# Always pass the original tool info through
-printf '%s\n' "$TOOL_INFO"
 exit 0
 ```
 
@@ -195,6 +202,9 @@ Make it executable:
 ```bash
 chmod +x plugins/onex/hooks/scripts/my-tool-observer.sh
 ```
+
+A new script must also be declared in `plugins/onex/hooks/contracts/hook_inventory.yaml`,
+or the `hook-inventory-gate` CI job fails.
 
 ### Option B: Call from the existing `post-tool-use-quality.sh`
 
@@ -256,7 +266,7 @@ def _make_tool_info(
 
     return {
         "tool_name": tool_name,
-        "sessionId": session_id,
+        "session_id": session_id,
         "tool_input": {"file_path": file_path, "content": "# placeholder"},
         "tool_response": response,
     }
@@ -289,7 +299,7 @@ class TestObserveToolExecution:
 
     def test_handles_missing_tool_response_key(self):
         # tool_response key absent — should not raise.
-        observe_tool_execution({"tool_name": "Bash", "sessionId": "s1"})
+        observe_tool_execution({"tool_name": "Bash", "session_id": "s1"})
 
     def test_session_id_truncated_in_log(self, caplog):
         long_session = "a" * 64
@@ -339,7 +349,7 @@ Expected output:
 tests/unit/hooks/lib/test_my_tool_observer.py::TestObserveToolExecution::test_logs_ok_for_successful_write PASSED
 tests/unit/hooks/lib/test_my_tool_observer.py::TestObserveToolExecution::test_logs_error_when_tool_response_has_error PASSED
 ...
-5 passed in 0.12s
+9 passed in 0.12s
 ```
 
 ---
@@ -351,9 +361,15 @@ tests/unit/hooks/lib/test_my_tool_observer.py::TestObserveToolExecution::test_lo
 From a terminal:
 
 ```bash
-claude plugin marketplace update omninode-tools
-claude plugin uninstall onex@omninode-tools && claude plugin install onex@omninode-tools
+claude plugin marketplace add plugins/onex-dev-marketplace   # first time only
+claude plugin marketplace update omninode-tools-dev
+claude plugin uninstall onex@omninode-tools-dev && claude plugin install onex@omninode-tools-dev
 ```
+
+This page is for contributors to the full plugin in `plugins/onex`, which loads
+only from the dev marketplace `omninode-tools-dev`. The public
+`onex@omninode-tools` plugin ships only `/onex:delegate`, so installing it does
+not load the hooks you add here.
 
 Do not assume this copies `plugins/onex/` into `~/.claude/plugins/cache/` — for a
 `directory`-source marketplace it does not, and the cache is not the load path.
@@ -382,7 +398,7 @@ the pipe from the hook script. If you added `2>> "$LOG_FILE"` to the
 subshell in your `.sh` script, look there:
 
 ```bash
-tail -f plugins/onex/hooks/logs/post-tool-use.log
+tail -f "$ONEX_STATE_DIR/hooks/logs/post-tool-use.log"
 ```
 
 You should see a line from `my_tool_observer` appearing within a second of the
@@ -463,7 +479,7 @@ Your handler receives a JSON object on stdin with this shape:
 
 ```json
 {
-  "sessionId": "uuid-string",
+  "session_id": "uuid-string",
   "tool_name": "Write",
   "tool_input": {
     "file_path": "/absolute/path/to/file.py",
@@ -480,9 +496,10 @@ For `Edit` tools, `tool_input` contains `file_path`, `old_string`, and
 `content`. Always use `.get()` with defaults — Claude Code may add or remove
 fields across versions.
 
-Your hook script must write the original `tool_info` JSON back to stdout
-unchanged. Modifying stdout output changes what Claude Code sees as the tool
-result.
+Your hook script does not need to write anything to stdout. Printing a
+`hookSpecificOutput.updatedToolOutput` object changes what Claude Code sees as
+the tool result; see
+[the output-shape reference](../reference/claude-code-posttooluse-output-shape.md).
 
 ---
 
@@ -494,7 +511,7 @@ result.
 | Shell wrapper script | `plugins/onex/hooks/scripts/<name>.sh` |
 | Hook registration | `plugins/onex/hooks/hooks.json` |
 | Unit tests | `tests/unit/hooks/lib/test_<name>.py` |
-| Hook logs (PostToolUse) | `plugins/onex/hooks/logs/post-tool-use.log` |
+| Hook logs (PostToolUse) | `$ONEX_STATE_DIR/hooks/logs/post-tool-use.log` |
 | Pipeline trace log | `~/.claude/logs/pipeline-trace.log` |
 | Emit daemon log | `~/.claude/hooks.log` (if `LOG_FILE` is set) |
 
