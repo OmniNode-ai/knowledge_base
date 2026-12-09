@@ -55,8 +55,7 @@ replaces the Bash result. Print nothing on a pass: plain PostToolUse stdout is n
 and a SubagentStop hook that prints on its pass path becomes a message the agent answers.
 
 Name the module for what it does (`post_tool_use_secret_redact_guard.py`, `done_flip_guard.py`).
-The canonical ONEX handler shape, `handle(request: ModelX) -> ModelY`, is for node handlers; hook
-modules are scripts run by a shell wrapper and use a `main()` entry point as above.
+The canonical ONEX handler shape, `handle(request: ModelX) -> ModelY`, is for node handlers.
 
 ## 2. Write the shell script
 
@@ -183,7 +182,7 @@ Then check what a session will actually load:
 python3 plugins/onex/hooks/lib/plugin_deploy_readback.py
 ```
 
-It resolves the load path the way Claude Code does, through the marketplace source chain, and lists
+It resolves the load path through the marketplace source chain, and lists
 every registration with an `EXEC-OK` check. A `HOOK_SCRIPT_MISSING` or `MERGED_NOT_DEPLOYED`
 tripwire means the session will not run what you merged. Then start a new Claude Code session: only a
 new session is sure to have re-read `hooks.json`.

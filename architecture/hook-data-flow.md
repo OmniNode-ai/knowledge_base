@@ -20,8 +20,8 @@ The `omniclaude` repository holds two Claude Code plugins:
 - **The delegation plugin** (`plugins/onex-delegate`) is what `onex@omninode-tools` installs from
   the public marketplace. Its only hook is a `UserPromptSubmit` command that runs
   `onex delegation-hook` and sends the prompt to `onex` when delegation is on. That path is
-  described in [Delegation Dispatch Architecture](delegation-dispatch.md) and the
-  [Delegation quickstart](../guides/onex-plugin-quickstart.md); it is not part of the flow below.
+  described in the [Delegation quickstart](../guides/onex-plugin-quickstart.md); it is not part of
+  the flow below.
 - **The full plugin** (`plugins/onex`) carries the guards, recorders and bus mirrors described on
   this page. It is published only through the repository's development marketplace
   (`plugins/onex-dev-marketplace`, marketplace name `omninode-tools-dev`), for contributors.
@@ -43,8 +43,7 @@ input as JSON on stdin. The script:
 4. Pipes the hook input to `hooks/lib/hook_claude_capture.py`, which journals the `hook.event`
    lineage record (session, agent, turn and tool-use ids, plus the content fields of the input).
    `OMNICLAUDE_HOOK_CAPTURE` set to `0`, `off`, `false` or `no` turns it off.
-5. Returns no `additionalContext`, so the registered prompt hook does not change what the model
-   sees.
+5. Returns no `additionalContext`.
 
 The other bus mirrors follow the same pattern: `session_start_bus_mirror.sh` appends
 `session.started`, `post_tool_use_bus_mirror.sh` appends `tool.executed`,

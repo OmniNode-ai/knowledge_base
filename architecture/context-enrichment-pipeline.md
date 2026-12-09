@@ -10,9 +10,8 @@ refs: []
 # Context Enrichment Pipeline Architecture
 
 Context enrichment is a hook step, in the OmniNode Claude Code plugin, meant to add short
-project-specific notes to a prompt before the model sees it: a summary of long context, an analysis
-of the current code changes, and similar past sessions. Its runner lives in the public `omniclaude`
-repository; the three enrichment implementations live in `omnibase_infra`.
+project-specific notes to a prompt before the model sees it. Its runner lives in the public
+`omniclaude` repository.
 
 [How OmniNode works](../guides/how-omninode-works.md) calls enrichment a separate, optional hook
 pipeline; in a standard install of the full plugin it does not run.
@@ -34,21 +33,6 @@ pipeline; in a standard install of the full plugin it does not run.
 
    The empty output is the same object with `success: false`, an empty string and zeros.
 
-The three implementations are in `src/omnibase_infra/adapters/llm/` (summarization, code analysis
-and similarity). Each implements the SPI protocol `ProtocolContextEnrichment` (`omnibase_spi`,
-`src/omnibase_spi/protocols/intelligence/protocol_context_enrichment.py`):
-
-```python
-async def enrich(self, prompt: str, context: str) -> "ContractEnrichmentResult": ...
-```
-
 ## Where it lives
 
 - `omniclaude`: `plugins/onex/hooks/lib/context_enrichment_runner.py` (the runner).
-- `omnibase_infra`: `src/omnibase_infra/adapters/llm/` (the three adapters).
-
-## Current limits
-
-- In `omniclaude`, the runner constructs each handler class with no arguments and calls
-  `enrich(prompt=..., project_path=...)`, while the `omnibase_infra` adapters take
-  `enrich(prompt, context)` and two of them require a `model` argument at construction.

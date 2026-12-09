@@ -25,8 +25,7 @@ For where hook events come from, see [Hook Data Flow Architecture](hook-data-flo
 
 1. A hook script runs `hooks/lib/hook_emit_append.py` through `onex_emit_bounded`
    (`hooks/lib/emit_bounded.sh`), which gives the append its own process group and a time budget
-   and returns 2 on a miss. `SessionEnd` is the one detached emit, because Claude Code ignores that
-   hook's exit code.
+   and returns 2 on a miss.
 2. The append writes one file per record to the journal directory.
 3. The drainer, `hooks/lib/hook_emit_drainer.py`, runs as one resident process supervised by
    launchd (macOS) or systemd (Linux), installed by `scripts/install-hook-emit-drainer.sh`. It
