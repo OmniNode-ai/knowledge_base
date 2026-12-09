@@ -15,13 +15,12 @@ of the current code changes, and similar past sessions. Its runner lives in the 
 repository; the three enrichment implementations live in `omnibase_infra`.
 
 [How OmniNode works](../guides/how-omninode-works.md) calls enrichment a separate, optional hook
-pipeline; in a standard install of the full plugin it does not run (see "Current limits").
+pipeline; in a standard install of the full plugin it does not run.
 
 ## How it works
 
 1. **Caller.** The runner, `plugins/onex/hooks/lib/context_enrichment_runner.py`, is called from
-   `plugins/onex/hooks/scripts/user-prompt-submit.sh`, which adds the runner's
-   `enrichment_context` to the context it builds when the runner reports `success: true`.
+   `plugins/onex/hooks/scripts/user-prompt-submit.sh`.
 2. **Gates.** The runner reads one JSON object on stdin and always prints one JSON object and exits
    0. If `ENABLE_LOCAL_INFERENCE_PIPELINE` or `ENABLE_LOCAL_ENRICHMENT` is not `true` (both default
    to `false`), it prints the empty output and exits.
@@ -50,8 +49,6 @@ async def enrich(self, prompt: str, context: str) -> "ContractEnrichmentResult":
 
 ## Current limits
 
-- In `omniclaude`, the runner is called only from `user-prompt-submit.sh`, which `hooks.json` does
-  not register and no other script runs, so nothing calls the runner in a standard install.
 - In `omniclaude`, the runner constructs each handler class with no arguments and calls
   `enrich(prompt=..., project_path=...)`, while the `omnibase_infra` adapters take
   `enrich(prompt, context)` and two of them require a `model` argument at construction.

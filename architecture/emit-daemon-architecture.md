@@ -13,30 +13,24 @@ Hooks in the OmniNode Claude Code plugin (`plugins/onex` in the public `omniclau
 record what happens in a session as events on the event bus. A hook must not wait on a broker, so
 events leave a hook process through one of two local hand-offs:
 
-- **The hook journal and its drainer.** Every registered bus-mirror and capture hook uses this
-  path. The hook appends a record to a directory on local disk; one long-running drainer process
-  publishes the backlog.
+- **The hook journal and its drainer.** The hook appends a record to a directory on local disk;
+  one long-running drainer process publishes the backlog.
 - **The emit socket client and the emit daemon.** Library code in `plugins/onex/hooks/lib/`
   calls `emit_event()`, which sends the event over a Unix domain socket to the emit daemon, an
   omnimarket node (`node_emit_daemon`) that queues and publishes it.
 
-Both paths resolve event types to topics through the same registry,
-`src/omnimarket/nodes/node_emit_daemon/registries/topics.yaml` in omnimarket. For where hook events
-come from, see [Hook Data Flow Architecture](hook-data-flow.md).
+For where hook events come from, see [Hook Data Flow Architecture](hook-data-flow.md).
 
 ## Path 1: the hook journal and the drainer
 
 1. A hook script runs `hooks/lib/hook_emit_append.py` through `onex_emit_bounded`
    (`hooks/lib/emit_bounded.sh`), which gives the append its own process group and a time budget
-   and returns 2 on a miss. The script then exits 2, so the tool call or prompt is blocked and the
-   cause is shown. `SessionEnd` is the one detached emit, because Claude Code ignores that hook's
-   exit code.
+   and returns 2 on a miss. `SessionEnd` is the one detached emit, because Claude Code ignores that
+   hook's exit code.
 2. The append writes one file per record to the journal directory.
 3. The drainer, `hooks/lib/hook_emit_drainer.py`, runs as one resident process supervised by
-   launchd (macOS) or systemd (Linux), installed by `scripts/install-hook-emit-drainer.sh`. It takes
-   the broker address and transport settings from `plugins/onex/hooks/contracts/hook_edge_lane.yaml`
-   and publishes the records through omnimarket's `HandlerEventEmitEffect`.
-4. The drainer deletes a record only after a confirmed publish.
+   launchd (macOS) or systemd (Linux), installed by `scripts/install-hook-emit-drainer.sh`. It
+   publishes the records through omnimarket's `HandlerEventEmitEffect`.
 
 `hooks/lib/hook_emit_health.py` reads the backlog depth of the journal and the drainer's status
 file.
@@ -49,8 +43,7 @@ socket for each event, and returns `True` when the daemon answers `queued`. That
 accepted the event, not that the broker did. It never raises for an infrastructure failure.
 
 The client's socket path is `~/.claude/emit.sock`, overridden by `OMNICLAUDE_EMIT_SOCKET`. The
-protocol is newline-delimited JSON over a Unix socket, one request and one response per
-connection:
+protocol is newline-delimited JSON over a Unix socket:
 
 ```text
 Request:  {"event_type": "...", "payload": {...}}\n
@@ -95,5 +88,3 @@ Related: [OmniMarket Event Registry](omnimarket-event-registry.md).
   dropped and `emit_event()` returns `False`.
 - In `omnimarket`, the daemon's default socket path differs from the client's
   `~/.claude/emit.sock`, so the two must be pointed at the same path.
-- In `omniclaude`, the drainer delivers at least once: a drainer killed mid-publish replays the
-  record on restart.

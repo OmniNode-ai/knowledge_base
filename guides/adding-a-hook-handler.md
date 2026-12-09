@@ -11,26 +11,18 @@ refs: []
 
 This guide is for contributors to the full OmniNode Claude Code plugin, `plugins/onex` in the public
 `omniclaude` repository. The plugin that `onex@omninode-tools` installs from the public marketplace
-is a different one, `plugins/onex-delegate`, which adds `/onex:delegate` and one prompt hook. A hook
-added under `plugins/onex` loads only from the repository's development marketplace (step 7).
+is a different one, `plugins/onex-delegate`, which adds `/onex:delegate` and one prompt hook.
 
 For what the registered hooks do today, see [Hook Data Flow Architecture](../architecture/hook-data-flow.md).
 
 ## How a hook is put together
-
-A hook has three parts: a **registration** in `plugins/onex/hooks/hooks.json` (an event, an
-optional tool-name matcher and a command); a **shell script** in `plugins/onex/hooks/scripts/`,
-which Claude Code runs with the hook input as JSON on stdin and which finds the plugin's Python,
-applies the plugin's switches and runs the module; and a **Python module** in
-`plugins/onex/hooks/lib/`, which decides and prints the hook's output, or nothing.
 
 Every registration must also be declared in the hook inventory (step 4), or CI fails. The worked example in this guide is the PostToolUse secret-redaction guard:
 `hooks/scripts/post_tool_use_secret_redact_guard.sh` runs `hooks/lib/post_tool_use_secret_redact_guard.py`
 after every Bash call and rewrites secret-shaped text in the output before it reaches the transcript.
 
 The hook input uses snake_case keys: `session_id`, `tool_name`, `tool_input`, `tool_response`,
-`tool_use_id`, `cwd`, `transcript_path` and so on, depending on the event. The shipped scripts read
-the camelCase spelling as a fallback (for example `.session_id // .sessionId`); do the same.
+`tool_use_id`, `cwd`, `transcript_path` and so on, depending on the event.
 
 ## 1. Write the Python module
 
@@ -125,7 +117,7 @@ Add an entry under the event. The guard's registration:
 ]
 ```
 
-`matcher` is matched against the tool name; omit it to match every call. Order within an event is
+`matcher` is matched against the tool name. Order within an event is
 behaviour and is checked by the inventory gate. A PreToolUse guard that refuses unsafe actions also
 sets `"onFailure": "block"` on its hook entry, so that a guard which cannot start or times out
 blocks the action instead of letting it through. Observers never set it.
@@ -160,17 +152,16 @@ uv run pytest tests/hooks/test_hook_inventory.py -v
   malformed stdin) and degrade.
 - **Bus records:** emit through `onex_emit_bounded` from `hooks/lib/emit_bounded.sh`, followed by
   `|| onex_emit_fail_exit "$INPUT"`. An emit that misses its budget (`ONEX_HOOK_EMIT_BUDGET_S`,
-  default 30 seconds) exits 2 and blocks the action; never background or disown an emit. See
+  default 30 seconds) exits 2; never background or disown an emit. See
   [Emit Daemon Architecture](../architecture/emit-daemon-architecture.md).
 
 ## 6. Write a unit test
 
-Hook tests live in `tests/hooks/` and `tests/unit/hooks/lib/`. `tests/conftest.py` inserts
-`plugins/onex/hooks/lib` into `sys.path`, so a test imports a hook module by name. The guard's test
-file, `tests/hooks/test_post_tool_use_secret_redact_guard.py`, imports `evaluate_and_redact` and
-`build_redaction_output`, marks the module with `pytestmark = pytest.mark.unit`, tests the decision
-function with realistic payloads (including output that must pass through untouched) and runs the
-script once through `subprocess` to check the wire output. Run:
+`tests/conftest.py` inserts `plugins/onex/hooks/lib` into `sys.path`, so a test imports a hook
+module by name. The guard's test file, `tests/hooks/test_post_tool_use_secret_redact_guard.py`,
+imports `evaluate_and_redact` and `build_redaction_output`, marks the module with
+`pytestmark = pytest.mark.unit` and tests the decision function with realistic payloads (including
+output that must pass through untouched). Run:
 
 ```bash
 uv run pytest tests/hooks/test_post_tool_use_secret_redact_guard.py -v

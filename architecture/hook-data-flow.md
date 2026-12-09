@@ -76,9 +76,3 @@ any difference between the inventory, `hooks.json` and the scripts on disk.
   is scrubbed or hashed.
 - In `omniclaude`, the capture contract's `payload_encryption` setting, which seals both payloads
   when a key is configured, is off by default.
-- In `omniclaude`, each journal append runs in the foreground with a time budget
-  (`ONEX_HOOK_EMIT_BUDGET_S`, default 30 seconds), and an append that misses it or fails blocks the
-  prompt.
-- In `omniclaude`, the prompt pipeline in `plugins/onex/hooks/scripts/user-prompt-submit.sh`, the
-  only caller of the [context enrichment](context-enrichment-pipeline.md) runner, is still in the
-  repository, but nothing registers it and no script runs it.
