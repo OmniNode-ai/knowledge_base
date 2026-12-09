@@ -42,5 +42,5 @@ Work is not done because a command exited 0 on the author's machine, a log line 
 ## Related
 
 - [ADR-0019](../adrs/ADR-0019-no-self-authored-evidence.md) states the rule: the implementing agent does not author its own evidence.
-- [PIVOT-0003](../pivots/PIVOT-0003-completion-requires-durable-evidence.md) records the case this page exists for: a test that a projection's row count was greater than zero passed in CI, but the rows came from a stub.
+- [PIVOT-0003](../pivots/PIVOT-0003-completion-requires-durable-evidence.md) records the case: a test that a projection's row count was greater than zero passed in CI, but the rows came from a stub.
 - See also [Runtime Complexity Must Be Isolated](runtime-complexity-isolated.md), [Evidence Is a First-Class Output](evidence-is-first-class-output.md), [Authoritative Projections Own Truth](authoritative-projections-own-truth.md) and [ADR-0005](../adrs/ADR-0005-dispatch-lifecycle-canonical.md).

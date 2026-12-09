@@ -28,8 +28,7 @@ A replacement runs beside what it replaces before it takes over, a change that c
 
 ## Where it is enforced
 
-- In `omnibase_infra`, a destructive statement in a migration declared `expand-only` fails `scripts/validation/check_migration_class.py`, which runs as the pre-commit hook `onex-check-migration-class` and in the `node-migration-declaration-check` CI job.
-- In `omnibase_infra`, the next step of the `node-migration-declaration-check` job in `.github/workflows/ci.yml` checks that applied node migrations are append-only.
+- In `omnibase_infra`, the `node-migration-declaration-check` job in `.github/workflows/ci.yml` checks that applied node migrations are append-only.
 - In `omnibase_infra`, a `forward-only` or `contract` migration is a rollback barrier that only a recorded run of the paired down-migration in `config/migration_down_executions.yaml` lifts.
 
 ## Related records
