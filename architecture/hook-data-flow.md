@@ -148,13 +148,13 @@ Not in the UserPromptSubmit sync path. Runs as a background Kafka subscriber thr
 ### `local_delegation_handler.py` / `delegation_orchestrator.py` (removed — historical)
 
 This UserPromptSubmit-embedded delegation path no longer exists: neither file is present in
-the current tree, and `docs/architecture/DELEGATION_ARCHITECTURE.md` documents the removal —
-the auto-firing bridge was deleted, and its description below (5-gate pipeline: feature-flag
+the current tree; the auto-firing bridge was deleted (see [Delegation Bridge Architecture](delegation-architecture.md)), and its description below (5-gate pipeline: feature-flag
 check, task classification, endpoint selection, LLM call, heuristic quality gate) is retained
-here only as historical record of the design that ran before the removal. Delegation today runs
-only on explicit invocation of the `/onex:delegate` skill, which dispatches
-`node_delegate_skill_orchestrator` in omnimarket — it is not part of the UserPromptSubmit sync
-path described in this document.
+here only as historical record of the design that ran before the removal. Delegation runs
+through the `onex delegate` command, which `/onex:delegate` calls, and through the customer
+plugin's prompt hook (`onex delegation-hook`) while delegation is on; see
+[Delegation Dispatch Architecture](delegation-dispatch.md). Neither is part of the
+UserPromptSubmit sync path described in this document.
 
 ---
 

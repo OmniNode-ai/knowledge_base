@@ -12,15 +12,14 @@ summary: "Historical. Describes a hook-driven delegation bridge that is no longe
 
 > **Deprecated: the bridge described here is not wired.** For how delegation works today, read [Delegation Dispatch Architecture](delegation-dispatch.md) and [Delegation Routing Contract](delegation-routing-contract.md); to run it, follow the [quickstart](../guides/onex-plugin-quickstart.md).
 
-**Key changes**: delegation flags removed (unconditional bridge), bridge wired, topic alignment, bridge handler removed, dead bridge invocation removed from `user-prompt-submit.sh`
-
 > **STATUS — bridge removed:** The `UserPromptSubmit` hook no longer
 > auto-fires a delegation bridge. The `handler_delegate_skill.py` adapter this doc
 > describes was deleted in an earlier cleanup, and its sole remaining caller (a dead block in
 > `user-prompt-submit.sh` that always logged a "handler not found" warning) was removed
-> in a subsequent cleanup. Delegation now runs only on explicit invocation of the `/onex:delegate`
-> skill, which dispatches `node_delegate_skill_orchestrator` (omnimarket). The
-> Kafka-bridge flow below is retained for historical context only and is **not wired**.
+> in a subsequent cleanup. Delegation now runs through the `onex delegate` command, which `/onex:delegate` calls,
+> and through the customer plugin's prompt hook (`onex delegation-hook`) while delegation is
+> on. The `/onex:delegate` skill dispatches `node_delegate_skill_orchestrator` (omnimarket).
+> The Kafka-bridge flow below is retained for historical context only and is **not wired**.
 
 ---
 

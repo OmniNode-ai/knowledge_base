@@ -786,7 +786,7 @@ except ValidationError as e:
 | `cache_ttl` | Non-negative | Must be >= 0.0 |
 | `extra` | Forbidden | No extra fields allowed (frozen model) |
 
-**Note:** Topic naming validation is available via contract-driven topic configuration (implemented in ). Nodes can define their event channels in `contract.yaml` and the runtime validates topic names against the canonical list.
+**Note:** Topic naming validation is available via contract-driven topic configuration. Nodes can define their event channels in `contract.yaml` and the runtime validates topic names against the canonical list.
 
 See `src/omnibase_infra/models/discovery/model_introspection_config.py` for the configuration model implementation.
 
@@ -870,7 +870,7 @@ class RegistryEffectNode(MixinNodeIntrospection):
         event_bus: KafkaEventBus,
     ) -> None:
         # Configure introspection with typed configuration model
-        # Topics can be configured via contract.yaml event_channels (implemented in ).
+        # Topics can be configured via contract.yaml event_channels.
         # Default topic names in mixin_node_introspection.py are used if not overridden:
         # - INTROSPECTION_TOPIC = "node.introspection"
         # - HEARTBEAT_TOPIC = "node.heartbeat"
@@ -894,7 +894,7 @@ class RegistryEffectNode(MixinNodeIntrospection):
 - This pattern enables static analysis of event topology across all nodes
 
 **Current Behavior:**
-Topic names are defined as module-level constants in `mixin_node_introspection.py` as defaults. Contract-driven topic configuration is available via `ModelIntrospectionConfig` (implemented in ), enabling topology analysis and multi-tenant deployments.
+Topic names are defined as module-level constants in `mixin_node_introspection.py` as defaults. Contract-driven topic configuration is available via `ModelIntrospectionConfig`, enabling topology analysis and multi-tenant deployments.
 
 ---
 
@@ -975,16 +975,12 @@ Introspection events include performance metrics in the payload:
 
 ## Related Documentation
 
-- Correlation ID Tracking
-- Circuit Breaker Implementation
-- Error Handling Patterns
+- [Correlation ID Tracking](omnibase-infra-correlation-id-tracking.md)
+- [Circuit Breaker Implementation](../guides/omnibase-infra-circuit-breaker-implementation.md)
+- [Error Handling Best Practices](../guides/onex-error-handling-best-practices.md)
 
 ## Future Enhancements
 
 ### EnumONEXTopic for Type Safety (Post-MVP)
 
 Consider introducing an `EnumONEXTopic` enum for topic name type safety. Benefits include IDE autocomplete, compile-time typo prevention, and centralized topic management. Trade-offs: reduced flexibility for dynamic topic generation and additional maintenance when adding new topics. Recommended for post-MVP evaluation when topic inventory stabilizes.
-
----
-
-## Related Tickets

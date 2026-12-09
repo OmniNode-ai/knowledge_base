@@ -211,6 +211,8 @@ async def correct_pattern(executor: EffectExecutor) -> None:
     assert executor.execution_count + executor.failed_count == 3
 ```
 
+With a post-success failure point both counters can increment for one operation, so assert the sum only for scenarios without a post failure point.
+
 ### Test Utility
 
 ```python
@@ -710,7 +712,7 @@ Use pytest fixtures that provide fresh instances:
 ```python
 @pytest.fixture
 def effect_executor(
-    idempotency_store: InMemoryIdempotencyStore,
+    idempotency_store: StoreIdempotencyInmemory,
     failure_injector: FailureInjector,
     backend_client: MagicMock,
 ) -> EffectExecutor:
@@ -775,7 +777,7 @@ async def test_concurrent_operations(effect_executor):
 
 ## Complete Example: ChaosEffectExecutor
 
-This example from the chaos testing infrastructure demonstrates all patterns:
+This example from the repository's chaos test fixtures demonstrates all patterns:
 
 ```python
 class ChaosEffectExecutor:
@@ -813,7 +815,7 @@ class ChaosEffectExecutor:
 
     def __init__(
         self,
-        idempotency_store: InMemoryIdempotencyStore,
+        idempotency_store: StoreIdempotencyInmemory,
         failure_injector: FailureInjector,
         backend_client: MagicMock,
     ) -> None:
@@ -921,10 +923,9 @@ These patterns are for **asyncio cooperative concurrency only**. If your code us
 1. Use `threading.Lock` instead of `asyncio.Lock`
 2. Consider `threading.RLock` if callbacks may re-enter
 3. Use `asyncio.run_coroutine_threadsafe()` for cross-thread async calls
-4. See `docs/architecture/CIRCUIT_BREAKER_THREAD_SAFETY.md` for multi-threaded patterns
+4. For circuit breakers, `MixinAsyncCircuitBreaker` is coroutine-safe only; see [Circuit Breaker Pattern](onex-circuit-breaker-pattern.md) and the [Circuit Breaker Implementation Guide](../guides/omnibase-infra-circuit-breaker-implementation.md)
 
 ## Related Patterns
 
 - Circuit Breaker Implementation (`../guides/omnibase-infra-circuit-breaker-implementation.md`) - Circuit breaker with lock patterns
-- Error Recovery Patterns (internal knowledge base) - Retry and backoff strategies
 - Correlation ID Tracking (`../architecture/omnibase-infra-correlation-id-tracking.md`) - Request tracing across async operations

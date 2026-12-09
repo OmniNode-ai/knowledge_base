@@ -186,8 +186,6 @@ Using `object` instead of `Any`:
 - Explicitly states "any Python object" with clearer intent
 - Same runtime behavior as `Any` but with documented semantics
 
-See `CLAUDE.md` section "Envelope Typing" for the complete typing guidelines.
-
 ### Freeze Pattern
 
 The engine follows a **freeze-after-init** pattern for thread safety:
@@ -227,6 +225,7 @@ Dispatchers can return:
 - Dispatcher exceptions are caught and sanitized (no credential leakage)
 - Dispatch continues to other dispatchers even if one fails
 - Errors are aggregated in `ModelDispatchResult.error_message`
+- Cancellation and projection-write failures propagate instead of being recorded in `error_message`
 
 ## Thread Safety
 
@@ -246,10 +245,7 @@ with self._metrics_lock:
 
 ### Lock Hold Time Minimization
 
-The engine minimizes lock hold time by:
-1. Reading existing metrics under lock
-2. Computing updates outside lock
-3. Updating atomically with `model_copy()` under lock
+Metrics are updated by a single read-compute-write inside one `_metrics_lock` acquisition; the lock is never held while a dispatcher runs.
 
 ### Sync Dispatcher Execution
 
@@ -365,7 +361,7 @@ assert result.output_count == 2  # Both dispatchers produced outputs
 - **All matching dispatchers execute**: Every dispatcher matching category + message type runs
 - **Independent execution**: Dispatcher failures don't prevent other dispatchers from running
 - **Output aggregation**: All dispatcher outputs are collected in `ModelDispatchResult.outputs`
-- **Error aggregation**: Individual failures are captured in `error_message`, dispatch continues
+- **Error aggregation**: Individual failures are captured in `error_message`, dispatch continues (cancellation and projection-write failures are re-raised instead)
 
 ### Fan-out Metrics
 
@@ -373,10 +369,10 @@ Track fan-out behavior via structured metrics:
 
 ```python
 metrics = engine.get_structured_metrics()
-# dispatcher_execution_count may exceed dispatch_count for fan-out
-print(f"Dispatches: {metrics.dispatch_count}")
+# dispatcher_execution_count may exceed total_dispatches for fan-out
+print(f"Dispatches: {metrics.total_dispatches}")
 print(f"Dispatcher executions: {metrics.dispatcher_execution_count}")  # Higher with fan-out
-print(f"Fan-out ratio: {metrics.dispatcher_execution_count / metrics.dispatch_count:.1f}")
+print(f"Fan-out ratio: {metrics.dispatcher_execution_count / metrics.total_dispatches:.1f}")
 ```
 
 ## Resilience Patterns
@@ -428,9 +424,9 @@ class EmailDispatcher(MixinAsyncCircuitBreaker):
 ```
 
 For complete circuit breaker implementation details, see:
-- `CLAUDE.md` section "Dispatcher Resilience Pattern"
-- `docs/architecture/CIRCUIT_BREAKER_THREAD_SAFETY.md`
-- `docs/patterns/circuit_breaker_implementation.md`
+- [Circuit Breaker Implementation Guide](../guides/omnibase-infra-circuit-breaker-implementation.md)
+- [Circuit Breaker Pattern](onex-circuit-breaker-pattern.md)
+- [Async Thread Safety Pattern](omnibase-infra-async-thread-safety.md)
 
 ### Error Sanitization
 
@@ -443,55 +439,6 @@ _SENSITIVE_PATTERNS = (
     "credential", "bearer", "private_key",
     "connection_string", "postgres://", "kafka://", ...
 )
-```
-
-## Validation Thresholds
-
-The Message Dispatch Engine models contribute to infrastructure validation thresholds:
-
-| Metric | Current | Target | Notes |
-|--------|---------|--------|-------|
-| Union violations (INFRA_MAX_UNION_VIOLATIONS) | 0 | 0 | Counts violations, not total unions |
-| Total unions (informational) | ~490 | <200 | Valid X \| None not counted |
-| Pattern violations | Exempted | Strict | See exempted_patterns list |
-
-### Documented Exemptions
-
-The following pattern exemptions are documented in `infra_validators.py`:
-
-1. **KafkaEventBus** (14 methods, 10 __init__ params)
-   - Event bus pattern: lifecycle, pub/sub, circuit breaker, protocol compatibility
-
-2. **RuntimeHostProcess** (11+ methods, 6+ params)
-   - Central coordinator: lifecycle, message handling, graceful shutdown
-
-3. **PolicyRegistry** (many methods)
-   - Domain registry pattern: CRUD, query, lifecycle operations
-
-4. **MixinNodeIntrospection** (many methods)
-   - Introspection mixin: capability discovery, caching, publishing
-
-5. **ExecutionShapeValidator** (many methods)
-   - AST analysis: dispatcher detection, return analysis, violation detection
-
-### Strict Mode Timeline
-
-```
-Status: ENABLED (INFRA_PATTERNS_STRICT = True per )
-
-Enabled as of: 2025-12-20
-- All violations must be fixed or added to exempted_patterns with documented rationale
-- See validate_infra_patterns() in infra_validators.py for exemption list
-
-Union Validation:
-- Now counts VIOLATIONS, not total unions
-- INFRA_MAX_UNION_VIOLATIONS = 10 (threshold for actual problems)
-- Valid X | None patterns are NOT counted
-- Total unions (~490) tracked for informational purposes only
-
-Remaining Targets:
-1. Reduce total unions to <200 through dict[str, object] → JsonValue migration
-2. Complete H1 Legacy Migration
 ```
 
 ## Terminal Correlator Pattern
@@ -526,7 +473,7 @@ The design eliminates the entire timing-bug class structurally rather than tunin
 
 ### Architecture constraint (ARCH-002)
 
-Nodes and handlers never touch the Kafka client directly. The `TerminalEventConsumer` is the contract-declared consume dependency materialized by runtime auto-wiring (`handler_wiring.py`). Handlers call the injected `event_consumer`; the runtime owns all Kafka plumbing.
+Nodes and handlers never touch the Kafka client directly. The `TerminalEventConsumer` is the contract-declared consume dependency materialized by runtime auto-wiring (`src/omnibase_infra/runtime/auto_wiring/handler_wiring.py`). Handlers call the injected `event_consumer`; the runtime owns all Kafka plumbing.
 
 ---
 
@@ -536,18 +483,16 @@ Nodes and handlers never touch the Kafka client directly. The `TerminalEventCons
 
 - **Dispatch Engine**: `src/omnibase_infra/runtime/message_dispatch_engine.py`
 - **Terminal Correlator**: `src/omnibase_infra/runtime/service_terminal_event_consumer.py`
-- **Dispatcher Registry**: `src/omnibase_infra/runtime/dispatcher_registry.py`
+- **Dispatcher Registry**: `src/omnibase_infra/runtime/registry_dispatcher.py` (`RegistryDispatcher`)
 - **Runtime Host**: `src/omnibase_infra/runtime/runtime_host_process.py`
 - **Dispatch Models**: `src/omnibase_infra/models/dispatch/`
-- **Validation**: `src/omnibase_infra/validation/infra_validators.py`
 
 ### Resilience Patterns
 
-- **Circuit Breaker Thread Safety**: `docs/architecture/CIRCUIT_BREAKER_THREAD_SAFETY.md`
-- **Circuit Breaker Implementation Guide**: `docs/patterns/circuit_breaker_implementation.md`
-- **Error Recovery Patterns**: `docs/patterns/error_recovery_patterns.md`
-- **Error Handling Patterns**: `docs/patterns/error_handling_patterns.md`
-- **Dispatcher Resilience Pattern**: `CLAUDE.md` - "Dispatcher Resilience Pattern" section
+- **Circuit Breaker Thread Safety**: [Async Thread Safety Pattern](omnibase-infra-async-thread-safety.md)
+- **Circuit Breaker Implementation Guide**: [Circuit Breaker Implementation Guide](../guides/omnibase-infra-circuit-breaker-implementation.md)
+- **Circuit Breaker Pattern**: [Circuit Breaker Pattern](onex-circuit-breaker-pattern.md)
+- **Error Handling**: [ONEX Error Handling Best Practices](../guides/onex-error-handling-best-practices.md)
 
 ### Testing
 
@@ -565,41 +510,63 @@ ModelDispatchRoute(
     route_id: str,           # Unique identifier
     topic_pattern: str,      # Glob pattern (e.g., "*.user.events.*")
     message_category: EnumMessageCategory,
-    dispatcher_id: str,      # Reference to registered dispatcher
+    handler_id: str,         # Reference to registered dispatcher (`dispatcher_id` is accepted as an alias)
     message_type: str | None = None,  # Optional type filter
+    priority: int = 0,       # -1000..1000, higher matches first
     enabled: bool = True,
+    description: str | None = None,
+    correlation_id: UUID | None = None,
+    metadata: dict[str, str] | None = None,
 )
 ```
+
+`ModelDispatchRoute` is defined in `omnibase_core` (`omnibase_core.models.dispatch`). `topic_pattern` supports `*` for one segment and `**` for several. The model also exposes a `dispatcher_id` property that returns `handler_id`.
 
 ### ModelDispatchResult
 
 ```python
 ModelDispatchResult(
-    dispatch_id: UUID,
+    dispatch_id: UUID,       # generated if not supplied
     status: EnumDispatchStatus,
+    route_id: str | None,
+    dispatcher_id: str | None,
     topic: str,
     message_category: EnumMessageCategory | None,
     message_type: str | None,
-    duration_ms: float,
-    outputs: list[str] | None,  # Output topics from dispatchers
+    duration_ms: float | None,
+    started_at: datetime,    # required
+    completed_at: datetime | None,
+    outputs: ModelDispatchOutputs | None,  # Structured outputs from dispatchers
     output_count: int,
+    output_events: list[BaseModel],
+    output_intents: tuple[ModelIntent, ...],
+    projection_intents: tuple[ModelProjectionIntent, ...],
+    dlq_topic: str | None,
     error_message: str | None,
     error_code: EnumCoreErrorCode | None,
-    correlation_id: UUID | None,
+    error_details: dict[str, object],
+    retry_count: int,
+    correlation_id: UUID,    # generated if not supplied
     trace_id: UUID | None,
     span_id: UUID | None,
+    metadata: ModelDispatchMetadata | None,
 )
 ```
+
+`ModelDispatchResult` is defined in `omnibase_core`; the `omnibase_infra` dispatch models re-export it.
 
 ### EnumDispatchStatus
 
 ```python
-class EnumDispatchStatus(str, Enum):
+class EnumDispatchStatus(UtilStrValueHelper, str, Enum):
     SUCCESS = "success"
     """Message was successfully routed, dispatched, and outputs published."""
 
     ROUTED = "routed"
     """Message was successfully routed to a dispatcher (pending execution)."""
+
+    NO_HANDLER = "no_handler"
+    """No handler was registered for the message type/topic."""
 
     NO_DISPATCHER = "no_dispatcher"
     """No dispatcher was registered for the message type/topic."""
@@ -618,10 +585,13 @@ class EnumDispatchStatus(str, Enum):
 
     SKIPPED = "skipped"
     """Message was intentionally skipped (e.g., filtered, deduplicated)."""
+
+    INTERNAL_ERROR = "internal_error"
+    """Internal error during dispatch result construction."""
 ```
 
 The enum also provides helper methods:
 - `is_terminal()` - Returns `True` for all statuses except `ROUTED`
 - `is_successful()` - Returns `True` only for `SUCCESS`
-- `is_error()` - Returns `True` for `NO_DISPATCHER`, `HANDLER_ERROR`, `TIMEOUT`, `INVALID_MESSAGE`, `PUBLISH_FAILED`
+- `is_error()` - Returns `True` for `NO_HANDLER`, `NO_DISPATCHER`, `HANDLER_ERROR`, `TIMEOUT`, `INVALID_MESSAGE`, `PUBLISH_FAILED`, `INTERNAL_ERROR`
 - `requires_retry()` - Returns `True` for transient failures: `TIMEOUT`, `PUBLISH_FAILED`

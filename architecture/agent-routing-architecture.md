@@ -9,15 +9,15 @@ refs: []
 
 # Agent Routing Architecture
 
-**Key changes**: agent YAML removed from sync path, routing_path signal added, LLM routing observability, routing.decision emission (PR-92)
+Status: the UserPromptSubmit script that drives this pipeline is present in the omniclaude repository but is not registered in the plugin's hooks configuration, so it does not run in a standard install. This page documents the design as implemented in that script.
 
 ---
 
 ## Overview
 
-Agent routing maps a user prompt to the most appropriate specialized agent YAML definition. The system uses a 3-tier approach that tries progressively simpler methods: ONEX compute nodes, LLM-based classification, and fuzzy trigger matching. Each tier can be independently enabled or disabled via feature flags. When no tier produces a confident match, routing returns an empty string — there is no default fallback agent.
+Agent routing maps a user prompt to the most appropriate specialized agent YAML definition. The system uses a 3-tier approach that tries progressively simpler methods: ONEX compute nodes, LLM-based classification, and fuzzy trigger matching. The LLM tier is gated by feature flags and the fuzzy tier is always available. When no tier produces a confident match, routing returns an empty string — there is no default fallback agent.
 
-All routing runs in the UserPromptSubmit sync path and contributes to the 500ms typical budget. The 5-second hard timeout is the safety net, not the expected case.
+All routing runs in the UserPromptSubmit sync path and contributes to the 500ms typical budget. The 5-second hard timeout is the safety net, not the expected case. Prompts beginning with a slash command skip routing.
 
 ---
 
@@ -29,7 +29,7 @@ route_via_events(prompt, correlation_id, timeout_ms=5000)
          ▼
 ┌────────────────────────────────────────────────────────────┐
 │  TIER A: ONEX Routing Nodes                                │
-│  Feature flag: USE_ONEX_ROUTING_NODES=true                 │
+│  Used whenever the node modules import (no feature flag)   │
 │                                                            │
 │  HandlerRoutingDefault.compute_routing(request)            │
 │      + HandlerRoutingEmitter.emit_routing_decision(...)    │
@@ -38,7 +38,7 @@ route_via_events(prompt, correlation_id, timeout_ms=5000)
 │  If result returned within timeout_ms → use it, STOP       │
 │  If None or timeout → fall through to Tier B               │
 └────────────────────────────────────────────────────────────┘
-         │ (fall-through if ONEX unavailable or flag off)
+         │ (fall-through if ONEX unavailable)
          ▼
 ┌────────────────────────────────────────────────────────────┐
 │  TIER B: LLM Routing                                       │
@@ -46,8 +46,9 @@ route_via_events(prompt, correlation_id, timeout_ms=5000)
 │                 USE_LLM_ROUTING=true                       │
 │  Also gated by: LatencyGuard.is_enabled()                  │
 │                                                            │
-│  1. Resolve LLM URL from LocalLlmEndpointRegistry          │
-│     Priority: ROUTING → GENERAL → REASONING → CODE_ANALYSIS│
+│  1. Resolve the LLM endpoint from the routing contract     │
+│     (classification → documentation → reasoning →          │
+│      code generation)                                      │
 │                                                            │
 │  2. Health-check endpoint (GET /health, 85ms timeout)      │
 │                                                            │
@@ -56,8 +57,8 @@ route_via_events(prompt, correlation_id, timeout_ms=5000)
 │  4. HandlerRoutingLlm.compute_routing(request)             │
 │     Timeout: LLM_ROUTING_TIMEOUT_S (default 100ms)         │
 │                                                            │
-│  5. Background thread: record LLM vs fuzzy agreement       │
-│     (feeds LatencyGuard auto-disable gate)                  │
+│  5. Run fuzzy match synchronously, record LLM vs fuzzy     │
+│     agreement (feeds LatencyGuard auto-disable gate)       │
 │                                                            │
 │  If result returned → use it, emit LLM decision, STOP      │
 │  If None, unhealthy, or timeout → fall through to Tier C   │
@@ -118,7 +119,7 @@ Matching works through compiled regex patterns derived from the trigger strings.
 
 Agents with a top score below 0.5 are not selected — `selected_agent` is returned as `""`. This is the "no-fallback" mode introduced to replace the old behavior of defaulting to `general-purpose` on every miss. When `selected_agent=""`, Claude receives the candidates list but no pre-selected agent; it uses the candidates as hints to make its own semantic selection.
 
-See `docs/proposals/FUZZY_MATCHER_IMPROVEMENTS.md` for detailed threshold tuning notes and the rationale for 0.5 as the cutoff.
+See [Agent Routing Score Semantics](../reference/agent-routing-score-semantics.md) for scoring details.
 
 ---
 
@@ -144,7 +145,7 @@ Every routing result includes three fields that together describe the decision:
 
 | Field | Answers | Values |
 |-------|---------|--------|
-| `routing_method` | HOW routing ran | `local`, `event_based`, `fallback` |
+| `routing_method` | HOW routing ran | `local`, `event_based`, `fallback` (`event_based` is reserved; current paths report `local`) |
 | `routing_policy` | WHY this path was chosen | `trigger_match`, `explicit_request`, `fallback_default`, `safety_gate`, `cost_gate` |
 | `routing_path` | WHAT canonical outcome | `local`, `event`, `hybrid` |
 
@@ -171,7 +172,7 @@ Current behavior: `DEFAULT_AGENT = ""` (empty string). When confidence is below 
 
 **P95 SLO gate**: Rolling window of the last 100 LLM routing call latencies. If P95 exceeds 80ms, the circuit opens for 5 minutes (COOLDOWN_SECONDS=300). Requires at least 10 samples before tripping (MIN_SAMPLES_FOR_TRIP=10).
 
-**Agreement rate gate**: Rolling 3-day window of LLM vs. fuzzy-match agreement observations. If the agreement rate falls below 60% with at least 20 observations, LLM routing is disabled. Agreement is recorded in a background daemon thread (`llm-fuzzy-agreement`) so that the fuzzy shadow run does not add to the sync path latency.
+**Agreement rate gate**: Rolling 3-day window of LLM vs. fuzzy-match agreement observations. If the agreement rate falls below 60% with at least 20 observations, LLM routing is disabled. After an LLM decision, a fuzzy match runs synchronously (typically a few milliseconds) and the agreement is recorded with LatencyGuard before the event is emitted.
 
 ```
 LatencyGuard.is_enabled()
@@ -192,8 +193,8 @@ Every routing decision emits at least one Kafka event. LLM routing emits two:
 | Event | Topic | When |
 |-------|-------|------|
 | `routing.decision` | `onex.evt.omniclaude.routing-decision.v1` | Every routing call (all tiers) |
-| `llm.routing.decision` | `onex.evt.omniclaude.llm-routing-decision.v1` | LLM tier succeeds |
-| `llm.routing.fallback` | `onex.evt.omniclaude.llm-routing-fallback.v1` | LLM tier returns None |
+| `llm.routing.decision` | `onex.evt.omniclaude.llm-routing-decision.v1` | LLM tier produced a usable decision |
+| `llm.routing.fallback` | `onex.evt.omniclaude.llm-routing-fallback.v1` | LLM tier returned nothing, or its answer was unrecognised and the top trigger match was used |
 
 All emissions are non-blocking: `emit_event()` is called after the routing result is assembled and returns immediately. Emission failure is logged at DEBUG level and never surfaces to the caller.
 
@@ -209,7 +210,7 @@ The `routing.decision` payload includes `prompt_preview` (100-char, redacted) to
 | ONEX routing exceeds timeout_ms | Discards result, falls through to Tier B |
 | LLM endpoint unhealthy (health check fails) | Returns None, falls through to Tier C |
 | LLM routing timeout (LLM_ROUTING_TIMEOUT_S) | Returns None, falls through to Tier C; latency recorded with guard |
-| LLM hallucinated agent name (not in registry) | Logs warning, uses result anyway with empty domain/purpose |
+| LLM returned an unrecognised agent name | Falls back to the top trigger match and emits `llm.routing.fallback` instead of `llm.routing.decision` |
 | LatencyGuard circuit open | Skips Tier B entirely, proceeds to Tier C |
 | AgentRouter unavailable (import error) | Returns fallback dict: `selected_agent=""`, `confidence=0.0` |
 | AgentRouter throws exception | Catches exception, returns fallback |
@@ -228,6 +229,5 @@ The `routing.decision` payload includes `prompt_preview` (100-char, redacted) to
 | `src/omniclaude/nodes/node_agent_routing_compute/handler_routing_default.py` | Tier A ONEX compute handler |
 | `src/omniclaude/nodes/node_agent_routing_compute/handler_routing_llm.py` | Tier B LLM routing handler |
 | `src/omniclaude/nodes/node_routing_emission_effect/handler_routing_emitter.py` | Tier A routing event emitter |
-| `src/omniclaude/config/model_local_llm_config.py` | LLM endpoint registry |
+| `src/omniclaude/handlers/handler_contract_endpoint_resolver.py` | LLM endpoint resolution from the routing contract |
 | `plugins/onex/agents/configs/*.yaml` | Agent definitions with `activation_patterns` |
-| `docs/proposals/FUZZY_MATCHER_IMPROVEMENTS.md` | Threshold tuning rationale |
