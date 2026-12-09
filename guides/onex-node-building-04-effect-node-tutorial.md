@@ -23,8 +23,6 @@ This page explains what an EFFECT node is and the handler shape it uses. The ste
 
 An EFFECT node is where I/O happens in an ONEX system: files, databases, HTTP calls, message brokers. COMPUTE and REDUCER nodes are pure; when they need something written or fetched, an EFFECT node does it. See [Canonical Execution Shapes](../architecture/onex-canonical-execution-shapes.md) for how the four node kinds hand work to each other.
 
-The node class holds no logic.
-
 The handler has the canonical shape used by every node kind:
 
 ```python
