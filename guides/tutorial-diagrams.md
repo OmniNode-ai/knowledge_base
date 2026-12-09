@@ -648,7 +648,7 @@ The tour, step by step:
 7. The card says what to say back
 8. The errand is run
 9. The request goes to the back office (topic: `onex.cmd.omnimarket.delegate-skill.v1`)
-10. The back office double-checks and forwards (topic: `onex.cmd.omnibase-infra.delegation-request.v1`)
+10. The back office double-checks and runs it
 11. The answer comes back to you (topic: `onex.evt.omnimarket.delegate-skill-completed.v1`)
 12. A gatekeeper guards every save
 13. A checklist of every helper
@@ -1717,7 +1717,7 @@ flowchart TB
   root --> n5
   n6["7 Skills<br/>thin dispatch triggers"]
   root --> n6
-  n7["8 Nodes<br/>node dirs holding skill logic"]
+  n7["8 Nodes<br/>node directories, skill nodes among them"]
   root --> n7
   n8["9 Contracts<br/>per-ticket contract declarations"]
   root --> n8
@@ -1729,7 +1729,7 @@ The tour, step by step:
 
 1. The kit of parts
 2. Tripwires that notice what you do
-3. The quick doorbell press
+3. The doorbell press
 4. The brains behind the tripwires
 5. Fixed forms for the notes it sends
 6. The official address book
