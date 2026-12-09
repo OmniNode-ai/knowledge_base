@@ -22,7 +22,7 @@ The template follows a real node, `node_redeploy_fsm_reducer` in the public `omn
 
 ## What a reducer may return
 
-The dispatch engine checks every handler output against its node kind (`ModelHandlerOutput`, `src/omnibase_core/models/dispatch/model_handler_output.py`). For a reducer:
+`ModelHandlerOutput` (`src/omnibase_core/models/dispatch/model_handler_output.py`), the return type for handlers in the dispatch engine, checks its fields against the node kind. For a reducer:
 
 | Output field | Allowed? |
 |---|---|
@@ -153,7 +153,7 @@ state_machine:
       trigger: circuit_breaker
 ```
 
-Every state needs `version`, `state_name`, `state_type` and `description`; every transition needs `version`, `transition_name`, `from_state`, `to_state` and `trigger`. `entry_actions` and `exit_actions`, when used, are lists of action names. Check the block with `validate_fsm_contract` from `omnibase_core.utils.util_fsm_executor`, which reports unreachable states and transitions to undeclared states.
+Every state needs `version`, `state_name`, `state_type` and `description`; every transition needs `version`, `transition_name`, `from_state`, `to_state` and `trigger`. `entry_actions` and `exit_actions`, when used, are lists of action names. Check the block by awaiting `validate_fsm_contract` from `omnibase_core.utils.util_fsm_executor` (an async function), which returns a list of problems such as unreachable states and transitions to undeclared states; it returns an empty list for this node's block.
 
 In this node the block documents the transitions; the handler below implements them. A reducer whose behaviour lives entirely in this block, with no handler code, uses the `NodeReducer` base class instead, described in the pattern page.
 
@@ -251,7 +251,7 @@ Test the pure function the same way, with no handler: walk the success path to t
 - [ ] The transition is a pure function that returns a new state and never mutates the old one.
 - [ ] The handler returns `ModelHandlerOutput.for_reducer(..., projections=(...))` and nothing else.
 - [ ] No database, network, file or bus calls anywhere in the handler or the transition.
-- [ ] If there is a `state_machine` block, `validate_fsm_contract` returns no problems.
+- [ ] If there is a `state_machine` block, awaiting `validate_fsm_contract` returns an empty list.
 
 ## Current limits
 

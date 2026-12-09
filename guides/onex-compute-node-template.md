@@ -21,11 +21,11 @@ This template follows a real node, `node_adr_draft_generation_compute` in the pu
 
 ## When to use a compute node
 
-Use one when the work is a function of its input alone: validation against rules, format conversion, parsing, rendering, scoring, an algorithm. If the work needs to read or write anything outside the process (a database, a file, the network, the clock), it is an EFFECT; if it needs to remember state between messages, it is a REDUCER.
+Use one when the work is a function of its input alone: validation against rules, format conversion, parsing, rendering, scoring, an algorithm. If the work needs to read or write anything outside the process (a database, a file, the network), it is an EFFECT; if it needs to remember state between messages, it is a REDUCER.
 
 ## What a compute node may return
 
-The dispatch engine checks every handler output against its node kind (`ModelHandlerOutput`, `src/omnibase_core/models/dispatch/model_handler_output.py`). For a compute node:
+`ModelHandlerOutput` (`src/omnibase_core/models/dispatch/model_handler_output.py`), the return type for handlers in the dispatch engine, checks its fields against the node kind. For a compute node:
 
 | Output field | Allowed? |
 |---|---|
@@ -121,7 +121,7 @@ event_bus:
     - onex.evt.omnimarket.adr-draft-generation-completed.v1
 ```
 
-The real file also has `inputs` and `outputs` sections describing the fields, `metadata.transport_type: kafka`, and `externally_consumed_topics`, which declares that the completion topic leaves the node graph here (no other node contract subscribes to it).
+The real file also has `inputs` and `outputs` sections describing the fields, `metadata.transport_type: kafka`, and `externally_consumed_topics`, which lists the completion topic as one that leaves the node graph here.
 
 When you adapt it:
 
@@ -196,7 +196,7 @@ class HandlerADRGeneration:
         )
 ```
 
-Note how the handler stays deterministic: the date comes from the request (an explicit `adr_date`, or the extraction's own timestamp), never from `datetime.now()`. The handler does not import or return an event envelope; the shared runtime adapter owns the envelope, validates the incoming payload into the request model, and publishes the returned result.
+Note how the handler stays deterministic: the date comes from the request (an explicit `adr_date`, or the extraction's own timestamp), never from `datetime.now()`. The handler does not import or return an event envelope; the typed request arrives from the runtime adapter.
 
 ## 4. Tests
 
@@ -245,8 +245,8 @@ class TestHandlerADRGenerationDeterminism:
 
 ## Current limits
 
-- None of the five execution shapes targets a compute node, yet compute nodes, this one included, subscribe to a command topic in their contract. Treat the contract as the description of how a compute node is wired; see [ONEX Canonical Execution Shapes](../architecture/onex-canonical-execution-shapes.md).
-- Contracts in the public repositories bind handlers in two ways: `handler_routing.handlers` with `operation_match`, as here, and a single `handler_routing.default_handler`, as the scaffold writes. Both forms are in use.
+- None of the five execution shapes targets a compute node, yet this node's contract, like the scaffolded one, subscribes to a command topic. Treat the contract as the description of how a compute node is wired; see [ONEX Canonical Execution Shapes](../architecture/onex-canonical-execution-shapes.md).
+- Contracts bind handlers in two ways: `handler_routing.handlers` with `operation_match`, as here, and a single `handler_routing.default_handler`, as the scaffold writes. Both forms are in use.
 
 ## Related documentation
 

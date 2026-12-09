@@ -32,7 +32,7 @@ The shapes answer one question when you design a flow: *if I put this kind of me
 
 `EnumMessageCategory.from_topic(topic)` infers the category from a topic name by looking for one of those words as a whole dot-separated segment, so `onex.evt.platform.node-introspection.v1` is an event topic and `onex.intent.platform.runtime-tick.v1` is an intent topic.
 
-**Node kinds** (`EnumNodeKind`, `src/omnibase_core/enums/enum_node_kind.py`): `EFFECT`, `COMPUTE`, `REDUCER`, `ORCHESTRATOR`, plus `RUNTIME_HOST`. The first four are the archetypes you write; the runtime host is infrastructure that loads and runs nodes and is not a message target. The archetypes are described in [Repository Map and Runtime Concepts](repository-map-and-runtime-concepts.md) and [ONEX Four-Node Architecture](onex-four-node-architecture.md).
+**Node kinds** (`EnumNodeKind`, `src/omnibase_core/enums/enum_node_kind.py`): `EFFECT`, `COMPUTE`, `REDUCER`, `ORCHESTRATOR`, plus `RUNTIME_HOST`. The first four are the archetypes you write; the runtime host is the kind for infrastructure that manages node lifecycle, and no shape targets it. The archetypes are described in [Repository Map and Runtime Concepts](repository-map-and-runtime-concepts.md) and [ONEX Four-Node Architecture](onex-four-node-architecture.md).
 
 ## The five shapes
 
@@ -103,34 +103,34 @@ event or command ──> ORCHESTRATOR ──emits──> events + intents
                          event ──────────────────────────────────────────┘──> REDUCER ──emits──> projections
 ```
 
-- An **orchestrator** decides what should happen next. It publishes events and asks for side effects by emitting intents. It never does the I/O itself through its output, and it never returns a result.
-- An **effect** is the only kind that touches the outside world. It consumes an intent or a command, performs the action, and publishes events describing what happened.
+- An **orchestrator** decides what should happen next. It publishes events and asks for side effects by emitting intents. Its output cannot carry projections or a result.
+- An **effect** is the kind that performs external actions. It consumes an intent or a command, performs the action, and publishes events describing what happened. Its output cannot carry intents, projections or a result.
 - A **reducer** folds events into state and returns the new state as a projection (a read-optimised view of that state).
 - A **compute** node transforms a typed input into a typed result with no side effects.
 
-Node registration in `omnibase_infra` is a working example of the first step. The registration orchestrator's contract (`src/omnibase_infra/nodes/node_registration_orchestrator/contract.yaml`) subscribes to `onex.evt.platform.node-introspection.v1` and lists `onex.evt.platform.node-registration-result.v1` and `onex.evt.platform.node-registration-rejected.v1` among its publish topics. Its introspection handler (`handlers/handler_node_introspected.py`) returns a `ModelHandlerOutput` with `node_kind` ORCHESTRATOR carrying the events and intents of its registration decision, and empty `projections` and no `result`. The full flow, which persists registrations to PostgreSQL, is described in [Registration Workflow](registration-workflow.md); the decision about what triggers registration is [ADR-0033](../adrs/ADR-0033-registration-trigger-architecture.md).
+Node registration in `omnibase_infra` is a working example of the first step. The registration orchestrator's contract (`src/omnibase_infra/nodes/node_registration_orchestrator/contract.yaml`) subscribes to `onex.evt.platform.node-introspection.v1` and lists `onex.evt.platform.node-registration-result.v1` and `onex.evt.platform.node-registration-rejected.v1` among its publish topics. Its introspection handler (`handlers/handler_node_introspected.py`) returns a `ModelHandlerOutput` with `node_kind` ORCHESTRATOR carrying the events and intents of its registration decision, and empty `projections` and no `result`. The full flow is described in [Registration Workflow](registration-workflow.md); the decision about what triggers registration is [ADR-0033](../adrs/ADR-0033-registration-trigger-architecture.md).
 
 ## Two layers that disagree about reducers
 
 `omnibase_core` contains two reducer surfaces, and they say different things about intents. Know which one you are reading:
 
 1. **The dispatch layer** (`ModelHandlerOutput`, above) is the rule for handlers that the dispatch engine invokes. Here a reducer may return projections only. The canonical concepts page agrees: a reducer produces projections, and an orchestrator produces events and intents.
-2. **The contract-driven FSM reducer** (`NodeReducer`, `src/omnibase_core/nodes/node_reducer.py`) is a node base class that runs a state machine declared in the contract. Its `process()` returns a `ModelReducerOutput` whose `intents` field is a tuple of `ModelIntent`, built from the actions and persistence setting declared in the state machine. The `ModelIntent` docstring still describes "the Reducer emits intents".
+2. **The contract-driven FSM reducer** (`NodeReducer`, `src/omnibase_core/nodes/node_reducer.py`) is a node base class that runs a state machine declared in the contract. Its `process()` returns a `ModelReducerOutput` whose `intents` field is a tuple of `ModelIntent`, built from the actions and persistence setting declared in the state machine. The `ModelIntent` docstring describes "the Reducer" as a pure function that "emits Intents".
 
-New handlers should follow the dispatch layer: return projections from a reducer and emit intents from an orchestrator. The FSM reducer is covered in [Pure FSM Reducer Pattern](onex-pure-fsm-reducer-pattern.md).
+A handler whose output is a `ModelHandlerOutput` must follow the dispatch layer: a reducer returns projections and an orchestrator emits intents. The FSM reducer is covered in [Pure FSM Reducer Pattern](onex-pure-fsm-reducer-pattern.md).
 
 ## Other rules the code enforces
 
-- **Workflow ordering.** An orchestrator's workflow steps are ordered by their dependencies. `omnibase_core`'s workflow validator (`src/omnibase_core/utils/util_workflow_executor.py`) rejects a workflow whose dependencies form a cycle with the error `Workflow contains dependency cycles`.
+- **Workflow ordering.** An orchestrator's workflow steps are ordered by their dependencies. `omnibase_core`'s `validate_workflow_definition` (`src/omnibase_core/utils/util_workflow_executor.py`) returns the error `Workflow contains dependency cycles` for a workflow whose dependencies form a cycle.
 - **Lease fields on actions.** `ModelAction` (`src/omnibase_core/models/orchestrator/model_action.py`), the unit of work an orchestrator issues, requires a `lease_id` ("Lease ID proving Orchestrator ownership") and an `epoch` ("Monotonically increasing version number", at least 0). `ModelIntent` carries optional `lease_id` and `epoch` fields. These are required or optional *fields*; core does not check a lease against an owner.
-- **Purity of core's own nodes.** `omnibase_core` runs `scripts/check_node_purity.py` as a pre-commit hook. It is an AST check over core's own `nodes/node_*.py` files that rejects networking, filesystem, subprocess and threading imports and calls, module-level `import logging`, class-level mutable data and caching decorators in compute and reducer nodes. See [Node Purity Guarantees](onex-node-purity-guarantees.md).
+- **Purity of core's own nodes.** `omnibase_core` runs `scripts/check_node_purity.py` as a pre-push hook declared in its `.pre-commit-config.yaml`. It is an AST check over core's own `node_*.py` files under `nodes/` and `infrastructure/` that rejects networking, filesystem, subprocess and threading imports and calls, module-level `import logging`, class-level mutable data and caching decorators in compute and reducer nodes. See [Node Purity Guarantees](onex-node-purity-guarantees.md).
 
 ## What you can rely on, and the current limits
 
-- The five shapes, their enum values and the `validate_shape` behaviour are stable public names exported from `omnibase_core.enums` and `omnibase_core.models.validation`.
+- The five shapes and their enum values are exported from `omnibase_core.enums`, and `ModelExecutionShapeValidation` from `omnibase_core.models.validation`.
 - The output matrix is enforced at model construction, so a handler that breaks it fails as soon as it builds its output.
-- **No shape targets a compute node.** `validate_shape` returns "not allowed" for any category sent to `COMPUTE`. Compute nodes in the public repositories still declare a command topic in their contract's `event_bus.subscribe_topics`, as `onex new node` scaffolds them, so the shape table describes orchestrators, reducers and effects, and a compute node's wiring is read from its own contract.
-- The two reducer layers above are both present in `omnibase_core`; nothing reconciles them yet.
+- **No shape targets a compute node.** `validate_shape` returns "not allowed" for any category sent to `COMPUTE`. The contract that `onex new node --type compute` scaffolds declares a command topic in `event_bus.subscribe_topics`, and so does the compute node used in the [COMPUTE Node Template](../guides/onex-compute-node-template.md), so the shape table describes orchestrators, reducers and effects, and a compute node's wiring is read from its own contract.
+- The two reducer layers above are both present in `omnibase_core`, and their rules about intents differ.
 
 ## Related documentation
 

@@ -17,13 +17,13 @@ This page shows one real node for each of the five execution shapes defined in [
 
 ## The pattern every example shares
 
-Each node is a directory under `src/<package>/nodes/<node_name>/` holding a `contract.yaml`, a `handlers/` package and its request and result models. Three things in it decide how the node meets the bus:
+Each node is a directory under `src/<package>/nodes/<node_name>/` holding a `contract.yaml`, a `handlers/` package and its models. Three things in it decide how the node meets the bus:
 
 - **`event_bus.subscribe_topics`** in the contract names the topics the runtime subscribes the node to. The topic's category segment (`evt`, `cmd` or `intent`) is the message category, so the subscribe list is where a node picks its shape.
 - **`event_bus.publish_topics`** names what the node may publish; **`terminal_event`** names the topic that signals completion.
-- **The handler** is a class with one entry point that takes a typed request model and returns a typed model. The shared runtime adapter validates the incoming payload into the request model before it calls `handle()`, and publishes what the handler returns. The handler never builds a bus message itself.
+- **The handler** is a class with one entry point that takes a typed request model and returns a typed model. In the coding-agent effect below, the handler's docstring says the shared runtime adapter validates the dispatched payload into the request model before it calls `handle()`.
 
-Handlers return one of two things in the public repositories: either a `ModelHandlerOutput` built for their node kind (the registration orchestrator and the reducer below), or a bare result model that the runtime wraps for publication (the two effects below). Both forms are in use.
+Handlers return one of two things in these examples: a `ModelHandlerOutput` built for their node kind (the registration orchestrator and the reducer), or a bare result model (the branch prune effect, the discovery orchestrator and the coding-agent effect). Both forms are in use.
 
 ## Shape 1: Event to Orchestrator
 
@@ -67,7 +67,7 @@ async def handle(
     )
 ```
 
-The decision itself comes from a pure service the handler calls; the handler only reads the current registration projection and hands the result on. The whole flow is in [Registration Workflow](registration-workflow.md).
+The handler reads the node's current registration projection, asks a pure service (`decide_introspection`) for the decision, and returns it; when the decision is `no_op`, it returns an empty output. The whole flow is in [Registration Workflow](registration-workflow.md).
 
 ## Shape 2: Event to Reducer
 
@@ -127,7 +127,7 @@ class HandlerRedeployFsm:
 
 **Node:** `node_branch_prune_effect` in `omnimarket` (`src/omnimarket/nodes/node_branch_prune_effect/`).
 
-The effect deletes remote branches whose pull request is merged or closed. It runs when the runtime-tick intent arrives, so it is triggered by an intent rather than a command.
+The effect deletes remote branches whose pull request is merged or closed (a dry run, which deletes nothing, is its default). Its contract subscribes to the runtime-tick intent topic, so a scheduled run starts from an intent.
 
 ```yaml
 # contract.yaml (excerpt)
@@ -171,7 +171,7 @@ Its I/O collaborators (the source-control host and the record of branch tips) ar
 
 **Node:** `node_architecture_discovery_orchestrator` in `omnimarket` (`src/omnimarket/nodes/node_architecture_discovery_orchestrator/`).
 
-A request to run an architecture discovery arrives as a command. The orchestrator coordinates the phases and sends work to an effect by publishing commands, never by calling it.
+A request to run an architecture discovery arrives as a command. The orchestrator coordinates the phases and sends work to an effect over the bus: its contract lists the coding-agent effect's command topics among its publish topics.
 
 ```yaml
 # contract.yaml (excerpt)
@@ -272,7 +272,7 @@ assert output.result is None
 ## Current limits
 
 - The shape table is the design rule, not a check every contract has passed. For example, the registration orchestrator also subscribes to `onex.intent.platform.runtime-tick.v1`, an intent-to-orchestrator pairing that is not one of the five shapes.
-- No shape targets a compute node, although compute nodes subscribe to command topics in their contracts; see the [COMPUTE Node Template](../guides/onex-compute-node-template.md).
+- No shape targets a compute node, although the compute node in the [COMPUTE Node Template](../guides/onex-compute-node-template.md) subscribes to a command topic in its contract.
 
 ## Related documentation
 

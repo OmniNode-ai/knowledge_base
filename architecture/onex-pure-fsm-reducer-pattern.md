@@ -17,10 +17,10 @@ summary: "Defines the Pure FSM Reducer pattern, in which Reducer nodes operate a
 
 ## What the pattern is
 
-A reducer in ONEX is the node kind that holds state. The pattern it follows is a pure state machine: given the current state and a trigger, it computes the next state and a list of side effects it would like to happen, and it performs none of them itself. `omnibase_core` writes the rule as:
+A reducer in ONEX is the node kind that holds state. The pattern it follows is a pure state machine: given the current state and an action, it computes the next state and a list of side effects it would like to happen, and it performs none of them itself. `omnibase_core` writes the rule in its docstrings as:
 
 ```text
-delta(state, trigger) -> (new_state, intents)
+delta(state, action) -> (new_state, intents[])
 ```
 
 An **intent** is a typed description of a side effect ("persist this state", "record this metric"). The reducer returns intents; other nodes execute them. Keeping I/O out of the reducer is what makes it deterministic, replayable and testable without a database or a bus.
@@ -29,7 +29,7 @@ There are two ways to write a reducer in the public repositories, and they diffe
 
 ## Form 1: a reducer handler that returns projections
 
-This is the form the dispatch engine enforces for handlers. A reducer handler takes one typed request, folds it into state, and returns the new state as a **projection** (a read-optimised copy of the state) through `ModelHandlerOutput.for_reducer`. The output model rejects events, intents and a result from a reducer (`src/omnibase_core/models/dispatch/model_handler_output.py`), so side effects are requested by an orchestrator, not by the reducer.
+This is the form the `ModelHandlerOutput` rules describe. A reducer handler takes one typed request, folds it into state, and returns the new state as a **projection** (a read-optimised copy of the state) through `ModelHandlerOutput.for_reducer`. The output model rejects events, intents and a result from a reducer (`src/omnibase_core/models/dispatch/model_handler_output.py`), so side effects are requested by an orchestrator, not by the reducer.
 
 `node_redeploy_fsm_reducer` in `omnimarket` is a complete example. Its transition is a module-level pure function that copies the state rather than changing it:
 
@@ -70,11 +70,11 @@ class HandlerRedeployFsm:
         )
 ```
 
-The request carries the prior state, so the handler keeps nothing between calls. **Use this form for new reducers.** The [REDUCER Node Template](../guides/onex-reducer-node-template.md) walks through building one.
+The request carries the prior state, so the handler keeps nothing between calls. The [REDUCER Node Template](../guides/onex-reducer-node-template.md) walks through building one.
 
 ## Form 2: the contract-driven FSM reducer (`NodeReducer`)
 
-`NodeReducer` (`src/omnibase_core/nodes/node_reducer.py`, exported from `omnibase_core.nodes`) is a node base class that runs a state machine declared in the node's contract, with no transition code in Python. Its docstring calls it the "FSM-driven reducer node". A node using it is normally an empty subclass; `omnibase_infra`'s registration reducer is one:
+`NodeReducer` (`src/omnibase_core/nodes/node_reducer.py`, exported from `omnibase_core.nodes`) is a node base class that runs a state machine declared in the node's contract, with no transition code in Python. Its docstring calls it the "FSM-driven reducer node". A node using it can be an empty subclass; `omnibase_infra`'s registration reducer is one:
 
 ```python
 # src/omnibase_infra/nodes/node_registration_reducer/node.py (excerpt)
@@ -90,11 +90,11 @@ class NodeRegistrationReducer(
 ### How a call goes through it
 
 1. **Construction.** `NodeReducer.__init__(container: ModelONEXContainer)` reads `self.contract.state_machine` when the node has a contract with that field, and initialises the state machine at its `initial_state`.
-2. **Call.** The runtime calls `await node.process(input_data, projection_intents=())` with a `ModelReducerInput`. If no state machine was loaded, `process` raises `ModelOnexError("FSM contract not loaded")`.
+2. **Call.** A caller awaits `node.process(input_data, projection_intents=())` with a `ModelReducerInput`. If no state machine was loaded, `process` raises `ModelOnexError("FSM contract not loaded")`.
 3. **Trigger.** The trigger is `input_data.metadata.trigger`, or `"process"` when that is not set.
-4. **Context.** The node builds the context the state machine sees: `input_data` (the payload), `reduction_type`, `operation_id`, and every non-empty metadata field. Metadata keys starting with `_fsm_` are reserved: they are left out of the context and a WARNING `log_event` intent names them.
+4. **Context.** The node builds the context the state machine sees: `input_data` (the payload), `reduction_type`, `operation_id`, and every metadata field that is not `None`. Metadata keys starting with `_fsm_` are reserved: they are left out of the context and a WARNING `log_event` intent names them.
 5. **Transition.** The state machine executor (`src/omnibase_core/utils/util_fsm_executor.py`) picks the transition for the current state and trigger. Exact-state transitions win over wildcard ones (`from_state: "*"`). If a guard condition fails, the machine stays where it is and returns a WARNING `log_event` intent. If no transition matches the trigger, it raises `ModelOnexError`. The node's stored state changes only when the transition succeeds.
-6. **Intents.** On success the executor collects intents in this order: the current state's exit actions, the transition's actions, the new state's entry actions, a `persist_state` intent when the machine has `persistence_enabled: true`, and a `record_metric` counter named `fsm.transition`.
+6. **Intents.** On success the executor collects intents in this order: the current state's exit actions, the transition's actions, the new state's entry actions, a `persist_state` intent when the machine has `persistence_enabled: true` (the default), and a `record_metric` counter named `fsm.transition`.
 7. **Output.** `process` returns a `ModelReducerOutput` whose `intents` tuple holds the reserved-key warnings first, then the state machine's intents, then one `projection_intent` intent for each `ModelProjectionIntent` passed in `projection_intents`.
 
 ### The input and output models
@@ -127,7 +127,7 @@ print(len(result.intents))
 
 ### Declaring the state machine
 
-The contract field is `state_machine` (`ModelContractReducer`); the older name `state_transitions` is still accepted as an alias. Its value is a `ModelFSMSubcontract` (`src/omnibase_core/models/contracts/subcontracts/model_fsm_subcontract.py`): `version`, `state_machine_name`, `state_machine_version`, `description`, `states`, `initial_state`, `terminal_states`, `error_states`, `transitions`, plus settings such as `persistence_enabled`. Each state needs `version`, `state_name`, `state_type` and `description`; `entry_actions` and `exit_actions` are lists of action names. Each transition needs `version`, `transition_name`, `from_state`, `to_state` and `trigger`, and may carry `conditions` and `actions`. A full, valid block is in the [REDUCER Node Template](../guides/onex-reducer-node-template.md). `validate_fsm_contract(fsm)` in `omnibase_core.utils.util_fsm_executor` returns a list of problems, such as unreachable states or transitions that name undeclared states.
+The contract field is `state_machine` (`ModelContractReducer`); the older name `state_transitions` is still accepted as an alias. Its value is a `ModelFSMSubcontract` (`src/omnibase_core/models/contracts/subcontracts/model_fsm_subcontract.py`): `version`, `state_machine_name`, `state_machine_version`, `description`, `states`, `initial_state`, `terminal_states`, `error_states`, `transitions`, plus settings such as `persistence_enabled`. Each state needs `version`, `state_name`, `state_type` and `description`; `entry_actions` and `exit_actions` are lists of action names. Each transition needs `version`, `transition_name`, `from_state`, `to_state` and `trigger`, and may carry `conditions` and `actions`. A full, valid block is in the [REDUCER Node Template](../guides/onex-reducer-node-template.md). `validate_fsm_contract(fsm)` in `omnibase_core.utils.util_fsm_executor` is an async function (await it) that returns a list of problems, such as unreachable states or transitions that name undeclared states.
 
 ### Thread safety and snapshots
 
@@ -184,13 +184,12 @@ intent = ModelIntent(
 
 ## Testing
 
-Form 1 handlers are tested by building the request and calling `handle()`, then asserting on `output.projections` and that `events`, `intents` and `result` are empty; see [Execution Shape Examples](onex-execution-shape-examples.md#testing-a-handler). For Form 2, test the state machine block on its own with `validate_fsm_contract`, as `omnimarket`'s state-machine tests do for its reducer contracts.
+Form 1 handlers are tested by building the request and calling `handle()`, then asserting on `output.projections` and that `events`, `intents` and `result` are empty; see [Execution Shape Examples](onex-execution-shape-examples.md#testing-a-handler). For Form 2, test the state machine block on its own by awaiting `validate_fsm_contract`, as `omnimarket`'s state-machine tests do for its reducer contracts.
 
 ## Current limits
 
 - The two forms disagree about intents: `NodeReducer.process` returns intents, while a reducer handler's `ModelHandlerOutput` may not contain any. Both are in `omnibase_core` today.
-- In `omnibase_infra`'s registration reducer contract, a comment notes that no generic handler dispatches `persist_state` intents yet; its handlers persist registration state through a projector directly.
-- The intents the executor adds on its own use priority 1 for `persist_state` and 3 for its log and metric intents.
+- The intents the executor adds on its own use priority 1 for `persist_state`, 2 for state and transition action intents, and 3 for its log and metric intents, although `ModelIntent` documents "higher = more urgent".
 
 ## Related documentation
 
