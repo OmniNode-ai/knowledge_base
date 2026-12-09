@@ -16,10 +16,13 @@ package and the runner and helpers in the public `omnibase_infra` package.
 
 **What a reader can rely on today:** the models, the runner, the baseline check, the metric
 collector, the event payload builder and the regression check exist and are covered by
-`omnibase_infra`'s unit tests. Nothing in the public repositories calls them: there is no
-command, skill, scheduled job or dashboard that runs an evaluation or shows its results, no suite
-file in the format the runner takes, and no function that pairs the runs and builds a report. To use the framework you write that
-glue yourself.
+`omnibase_infra`'s unit tests. The public `onex_change_control` repository holds the pieces in
+between: `compute_eval_report()` (`src/onex_change_control/eval/comparator.py`) pairs the on and
+off runs by task and builds a `ModelEvalReport`, and `SuiteManager` loads and validates a suite
+file such as its ten-task `eval_suites/standard_v1.yaml`. Outside tests, nothing in the public
+repositories calls the runner or these functions: there is no command, skill, scheduled job or
+dashboard that runs an evaluation or shows its results. To use the framework you write that glue
+yourself.
 
 ## Data models (omnibase_core)
 
@@ -59,8 +62,8 @@ on_runs, off_runs = runner.run_ab_suite(suite)  # suite is a ModelEvalSuite
 returns the two lists of `ModelEvalRun`. `run_suite(suite, mode)` and `run_task(task, mode)` run
 one mode or one task. For each task run the runner:
 
-1. Resolves `<workspace_root>/<task.repo>` and raises `ValueError` if that path escapes the
-   workspace root.
+1. Resolves `<workspace_root>/<task.repo>` and raises `ValueError` if the resolved path does not
+   begin with the workspace root's path.
 2. Records the repository's current commit (`git rev-parse HEAD`, or `unknown`).
 3. Sets three flags in its own process environment: `ENABLE_REAL_TIME_EVENTS`,
    `ENABLE_CONSUMER_HEALTH_EMITTER` and `ENABLE_CONSUMER_HEALTH_TRIAGE`, all `true` for `onex_on`

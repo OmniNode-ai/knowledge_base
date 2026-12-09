@@ -10,9 +10,10 @@ refs: []
 # LLM Routing Architecture
 
 This page covers one feature of the omniclaude Claude Code plugin: optional agent routing by a
-local language model. When a user submits a prompt, a plugin hook picks the agent best suited to
-handle it. Normally the pick is made by trigger matching against the agent registry. With LLM
-routing turned on, a local model is asked to choose among the top trigger candidates, and the
+local language model. When a user submits a prompt that is not a slash command, a plugin hook
+picks the agent best suited to handle it. Normally the pick is made by trigger matching against the
+agent registry. With LLM routing turned on, a local model can be asked to choose among the top
+trigger candidates, and the
 trigger match remains the fallback.
 
 This page is not about delegation, which sends whole tasks to a model the user chose. Delegation
@@ -108,7 +109,7 @@ machine. The plugin's prompt hook runs the whole routing script under a five-sec
 
 `LatencyGuard` (`plugins/onex/hooks/lib/latency_guard.py`) is an in-memory, one-per-process guard
 with two independent ways to switch LLM routing off. The prompt hook starts the routing script as a
-new process for each prompt, so on that path the guard starts empty every time and its limits only
+new process for each prompt it routes, so on that path the guard starts empty every time and its limits only
 act within one run:
 
 | Condition | Rule | Recovery |
@@ -116,7 +117,8 @@ act within one run:
 | Latency | P95 of the last 100 routing calls exceeds 80 ms, once at least 10 samples exist | Re-enabled after a 300-second cooldown |
 | Agreement | The share of decisions where the model and trigger matching chose the same agent falls below 60% over a 3-day window, once at least 20 observations exist | Re-enabled when a new observation brings the rate back to 60% or more |
 
-Latency is measured on the model call only, not the health check. Whenever the model path returns
+Latency is measured on the handler call (trigger matching plus the model call), not the health
+check. Whenever the model path returns
 a result, the wrapper runs trigger matching in the same call, compares the two picks and records the
 outcome with `LatencyGuard.record_agreement()`.
 
@@ -127,8 +129,8 @@ Two LLM-specific events are emitted through the plugin's emit client, besides th
 logged at debug level and routing continues. Topics are defined in `src/omniclaude/hooks/topics.py`
 and `plugins/onex/lib/event_registry/omniclaude.yaml`.
 
-**`llm.routing.decision`** goes to `onex.evt.omniclaude.llm-routing-decision.v1` when the model
-picked a known agent. Because trigger matching runs first, the comparison fields hold real values.
+**`llm.routing.decision`** goes to `onex.evt.omniclaude.llm-routing-decision.v1` when the result
+is not marked `fallback_used`: the model picked a known agent, or the prompt named one explicitly. Because trigger matching runs first, the comparison fields hold real values.
 The payload fields are `session_id`, `correlation_id`, `llm_agent`, `llm_confidence`,
 `llm_latency_ms`, `used_fallback`, `model`, `fuzzy_agent`, `fuzzy_confidence`, `fuzzy_latency_ms`,
 `agreement`, `routing_prompt_version` and `cost_usd` (always null today). It also repeats older
@@ -145,7 +147,7 @@ candidate met the threshold). The payload is `session_id`, `correlation_id`, `fa
 
 | Situation | Result |
 |-----------|--------|
-| A switch is off, or a module cannot be imported | LLM routing is not attempted |
+| A switch is off, or the routing handler or resolver cannot be imported | LLM routing is not attempted |
 | `LatencyGuard` has tripped on latency or agreement | LLM routing is not attempted |
 | No contract backend resolves for any of the four capabilities | `None`, fallback event, trigger matching |
 | Health check fails or times out | `None`, fallback event, trigger matching |

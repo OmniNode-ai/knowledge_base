@@ -15,7 +15,7 @@ refs: []
 ONEX components take their runtime settings from environment variables, but there is no single
 configuration framework behind that. Instead, the public `omnibase_infra` and `omnibase_core`
 packages use several patterns, each suited to a different kind of setting. This page describes the
-four most common ones and when to use each, then points to one more.
+four of them and when to use each, then points to one more.
 
 | Pattern | Package | Use it for |
 |---------|---------|------------|
@@ -97,7 +97,7 @@ def parse_env_int(
 | Value below `min_value` or above `max_value` | A logged warning, then `default` |
 | Value in range | The parsed value |
 
-So a typo in a number stops the service, while a value outside the safe range is logged and
+So a typo in a number raises an error, while a value outside the safe range is logged and
 replaced. The reasoning is recorded in
 [ADR: Soft Validation for Environment Variable Parsing](../reference/omnibase-infra-adr-soft-validation-env-parsing.md).
 Note the difference from a settings class, where an out-of-range value is an error.
@@ -148,7 +148,7 @@ fields can be overridden this way (`ENABLED`, `PRIORITY`, `TIMEOUT_MS`, `RATE_LI
 
 ## Current limits
 
-- To find the variables a component reads, look in its settings class or at its `parse_env_*` and
-  `from_env()` calls.
+- To find the variables a component reads, look in its settings class, at its `parse_env_*` and
+  `from_env()` calls, and at direct `os.environ` reads, which many modules use.
 - Defaults in a settings class are a choice of each service. When a value is a credential, such
   as a database DSN, leave it without a default so that a missing value fails at startup.
