@@ -57,7 +57,6 @@ All knowledge base artifacts sorted by date.
 - **[Dependency Injection](../architecture/onex-dependency-injection.md)** (architecture) — 2026-09-02
 - **[Dependency Inversion in ONEX Architecture](../architecture/onex-dependency-inversion.md)** (architecture) — 2026-09-02
 - **[Dict[str, Any] Prevention Guide](../architecture/onex-dict-str-any-prevention.md)** (architecture) — 2026-09-02
-- **[ONEX Ecosystem Directory Structure](../architecture/onex-ecosystem-directory-structure.md)** (architecture) — 2026-09-02
 - **[Effect Timeout Behavior](../architecture/onex-effect-timeout-behavior.md)** (architecture) — 2026-09-02
 - **[Envelope Flow Architecture](../architecture/onex-envelope-flow-architecture.md)** (architecture) — 2026-09-02
 - **[Event-Driven Architecture -- omnibase_core](../architecture/onex-event-driven-architecture.md)** (architecture) — 2026-09-02
@@ -65,7 +64,6 @@ All knowledge base artifacts sorted by date.
 - **[ONEX Four-Node Architecture Documentation](../architecture/onex-four-node-architecture.md)** (architecture) — 2026-09-02
 - **[Handler Architecture](../architecture/onex-handler-architecture.md)** (architecture) — 2026-09-02
 - **[Handler Classification: omnibase_core File I/O Services (Epic 3 — Ticket 3.4)](../architecture/onex-handler-classification-file-io-services.md)** (architecture) — 2026-09-02
-- **[Import Compatibility Matrix](../architecture/onex-import-compatibility-matrix.md)** (architecture) — 2026-09-02
 - **[Lease Management Pattern](../architecture/onex-lease-management-pattern.md)** (architecture) — 2026-09-02
 - **[Message Category to Topic Mapping](../architecture/onex-message-topic-mapping.md)** (architecture) — 2026-09-02
 - **[ONEX Mixin Architecture](../architecture/onex-mixin-architecture.md)** (architecture) — 2026-09-02
@@ -89,7 +87,6 @@ All knowledge base artifacts sorted by date.
 - **[Integration Testing Guide - omnibase_core](../guides/omnibase-core-integration-testing.md)** (guide) — 2026-09-02
 - **[Model Validation Demo: Support Ticket Classification](../guides/omnibase-core-model-validation-demo.md)** (guide) — 2026-09-02
 - **[Parallel Testing Architecture and Resource Management](../guides/omnibase-core-parallel-testing.md)** (guide) — 2026-09-02
-- **[ONEX Performance Testing Suite](../guides/omnibase-core-performance-benchmarks.md)** (guide) — 2026-09-02
 - **[Performance Testing Guide](../guides/omnibase-core-performance-testing.md)** (guide) — 2026-09-02
 - **[Quick Start Guide](../guides/omnibase-core-quick-start.md)** (guide) — 2026-09-02
 - **[Code Coverage Testing](../guides/omnibase-core-test-coverage.md)** (guide) — 2026-09-02
@@ -98,7 +95,6 @@ All knowledge base artifacts sorted by date.
 - **[Chaos Tests](../guides/omnibase-infra-chaos-tests.md)** (guide) — 2026-09-02
 - **[CI Test Strategy](../guides/omnibase-infra-ci-test-strategy.md)** (guide) — 2026-09-02
 - **[Circuit Breaker Implementation Guide](../guides/omnibase-infra-circuit-breaker-implementation.md)** (guide) — 2026-09-02
-- **[Consul Integration Patterns](../guides/omnibase-infra-consul-integration.md)** (guide) — 2026-09-02
 - **[Contributor Local Setup](../guides/omnibase-infra-contributor-local-setup.md)** (guide) — 2026-09-02
 - **[Effect Boundary Testing](../guides/omnibase-infra-effect-boundary-testing.md)** (guide) — 2026-09-02
 - **[Handler Integration Tests](../guides/omnibase-infra-handler-integration-tests.md)** (guide) — 2026-09-02
@@ -142,7 +138,6 @@ All knowledge base artifacts sorted by date.
 - **[ORCHESTRATOR Node Tutorial: Build a Data Processing Pipeline](../guides/onex-node-building-06-orchestrator-node-tutorial.md)** (guide) — 2026-09-02
 - **[Patterns Catalog -- Common ONEX Node Patterns](../guides/onex-node-building-07-patterns-catalog.md)** (guide) — 2026-09-02
 - **[Common Pitfalls - What to Avoid When Building Nodes](../guides/onex-node-building-08-common-pitfalls.md)** (guide) — 2026-09-02
-- **[Agent Templates for ONEX Node Development](../guides/onex-node-building-10-agent-templates.md)** (guide) — 2026-09-02
 - **[ORCHESTRATOR Node Template](../guides/onex-orchestrator-node-template.md)** (guide) — 2026-09-02
 - **[Pipeline Runner and Hook Registry Guide](../guides/onex-pipeline-hook-registry.md)** (guide) — 2026-09-02
 - **[Cache Tuning for Production Deployment](../guides/onex-production-cache-tuning.md)** (guide) — 2026-09-02
@@ -214,7 +209,6 @@ All knowledge base artifacts sorted by date.
 - **[File Header Conventions](../reference/onex-file-headers.md)** (reference) — 2026-09-02
 - **[ONEX Naming Conventions](../reference/onex-naming-conventions.md)** (reference) — 2026-09-02
 - **[Node Archetypes Reference](../reference/onex-node-archetypes.md)** (reference) — 2026-09-02
-- **[Terminology Guide](../reference/onex-terminology-guide.md)** (reference) — 2026-09-02
 - **[Version Field Semantics in ONEX Models](../reference/onex-version-semantics.md)** (reference) — 2026-09-02
 - **[Agent Actions Consumer - Operational Runbook](../runbooks/omnibase-infra-agent-actions-consumer.md)** (runbook) — 2026-09-02
 - **[Database Index Monitoring Runbook](../runbooks/omnibase-infra-database-index-monitoring.md)** (runbook) — 2026-09-02
@@ -236,7 +230,6 @@ All knowledge base artifacts sorted by date.
 - **[Adding a Custom PostToolUse Handler](../guides/adding-a-posttooluse-handler.md)** (guide) — 2026-09-01
 - **[Authoring an ONEX Skill](../guides/authoring-an-onex-skill.md)** (guide) — 2026-09-01
 - **[omnibase_spi Developer Guide](../guides/omnibase-spi-developer-guide.md)** (guide) — 2026-09-01
-- **[omnibase_spi Documentation Templates](../guides/omnibase-spi-documentation-templates.md)** (guide) — 2026-09-01
 - **[omnibase_spi Implementation Examples](../guides/omnibase-spi-implementation-examples.md)** (guide) — 2026-09-01
 - **[omnibase_spi Integration Testing](../guides/omnibase-spi-integration-testing.md)** (guide) — 2026-09-01
 - **[omnibase_spi Memory Protocols Guide](../guides/omnibase-spi-memory-protocols-guide.md)** (guide) — 2026-09-01
@@ -296,12 +289,10 @@ All knowledge base artifacts sorted by date.
 - **[ONEX Core Terminology](../reference/onex-terminology.md)** (reference) — 2026-08-25
 - **[DoD Receipt Hashing, Append-Only, and Supersession](../reference/receipt-hashing-and-supersession.md)** (reference) — 2026-08-25
 - **[Repository Registry](../reference/repository-registry.md)** (reference) — 2026-08-25
-- **[Standard Documentation Layout](../reference/standard-doc-layout.md)** (reference) — 2026-08-25
 - **[Typed-Metadata Policy](../reference/typed-metadata-policy.md)** (reference) — 2026-08-25
 - **[Adding a Hook Handler](../guides/adding-a-hook-handler.md)** (guide) — 2026-08-19
 - **[Adding a Skill](../guides/adding-a-skill.md)** (guide) — 2026-08-19
 - **[Adding an Agent](../guides/adding-an-agent.md)** (guide) — 2026-08-19
-- **[(historical) Event-Driven Agent Routing Proposal](../architecture/event-driven-routing-proposal.md)** (architecture) — 2026-08-18
 ## 2026-07
 
 - **[Application database cutover receipts](../runbooks/application-database-cutover-receipts.md)** (runbook) — 2026-07-31
@@ -360,7 +351,6 @@ All knowledge base artifacts sorted by date.
 - **[Test Discipline](../reference/omniclaude-test-discipline.md)** (reference) — 2026-06-24
 - **[Verification Doctrine](../reference/omniclaude-verification-doctrine.md)** (reference) — 2026-06-24
 - **[ADR-0043: Render Pydantic-Generated JSON Schema With Stock @rjsf, No Custom Field](../adrs/ADR-0043-omnidash-rjsf-discriminated-union-handling.md)** (adr) — 2026-06-20
-- **[(historical) Delegation Bridge Architecture, Hook-Driven](../architecture/delegation-architecture.md)** (architecture) — 2026-06-20
 - **[ADR-0008: Delegation Config Authority and Budget-Aware Tier Cost](../adrs/ADR-0008-delegation-config-authority-and-budget-aware-tier-cost.md)** (adr) — 2026-06-18
 - **[ADR-0009: Complexity-Aware Delegation Routing](../adrs/ADR-0009-complexity-aware-delegation-routing.md)** (adr) — 2026-06-18
 - **[ADR-0042: Cross-Renderer Typed Empty-State Gate](../adrs/ADR-0042-omnidash-cross-renderer-typed-empty-state-gate.md)** (adr) — 2026-06-18
@@ -388,8 +378,10 @@ All knowledge base artifacts sorted by date.
 - **[Completion Requires Durable Evidence](../pivots/PIVOT-0003-completion-requires-durable-evidence.md)** (pivot) — 2026-05-23
 - **[Reducers Own State Progression](../pivots/PIVOT-0004-reducers-own-state-progression.md)** (pivot) — 2026-05-23
 - **[Event Streams Are Not Authoritative State](../pivots/PIVOT-0005-event-streams-are-not-authoritative-state.md)** (pivot) — 2026-05-23
+- **[Delegation thin-shim architecture: the delegate skill as a shim over one market node](../plans/2026-05-12-delegation-thin-shim-architecture.md)** (plan) — 2026-05-12
 - **[Canary-to-routing feedback loop](../plans/2026-05-11-canary-routing-feedback-loop.md)** (plan) — 2026-05-11
 - **[Fix onex run-node to publish to contract-declared topics](../plans/2026-05-02-run-node-contract-topic-resolution.md)** (plan) — 2026-05-02
+- **[A/B model cost comparison: one task through several models, compared side by side](../plans/2026-05-01-ab-model-cost-comparison.md)** (plan) — 2026-05-01
 ## 2026-04
 
 - **[ADR-0041: BaselinesROICard Stays Bespoke, Outside the Generic Widget Primitives](../adrs/ADR-0041-omnidash-baselines-roi-card-stays-bespoke.md)** (adr) — 2026-04-29
@@ -406,6 +398,7 @@ All knowledge base artifacts sorted by date.
 - **[ADR-0051: Sibling Plugin Strategy (omnigemini, omnimemory, omniintelligence)](../adrs/ADR-0051-sibling-plugin-strategy.md)** (adr) — 2026-04-23
 - **[Validation stack architecture — implementation plan](../plans/2026-04-11-validation-stack-architecture-plan.md)** (plan) — 2026-04-11
 - **[Platform readiness gap closure plan](../plans/2026-04-07-platform-readiness-gap-closure.md)** (plan) — 2026-04-07
+- **[Local workflow runner: finishing RuntimeLocal so a workflow runs with no infrastructure](../plans/2026-04-04-local-workflow-runner.md)** (plan) — 2026-04-04
 - **[Plugin cache freshness — preventing stale plugin deployments](../plans/2026-04-02-plugin-cache-freshness.md)** (plan) — 2026-04-02
 - **[Package install CLI and channel-adapter scaffold generator](../plans/2026-04-01-package-install-cli-and-scaffold-generator.md)** (plan) — 2026-04-01
 - **[Test-driven ticket-pipeline iteration loop](../plans/2026-04-01-test-driven-pipeline-iteration-loop.md)** (plan) — 2026-04-01
@@ -421,7 +414,6 @@ All knowledge base artifacts sorted by date.
 ## 2026-02
 
 - **[Cross-Repo Merge Dependency Graph](../reference/merge-dependency-graph.md)** (reference) — 2026-02-24
-- **[(historical) Agent Routing Before and After the Event-Driven Migration](../architecture/routing-architecture-comparison.md)** (architecture) — 2026-02-20
 - **[Testing Guide](../guides/omniclaude-testing-guide.md)** (guide) — 2026-02-20
 - **[ADR-0045: Remove YAML Loading from Synchronous Hook Path](../adrs/ADR-0045-candidate-list-injection.md)** (adr) — 2026-02-19
 - **[ADR-0046: Fail-Fast Routing — No Silent Fallback to general-purpose](../adrs/ADR-0046-no-fallback-routing.md)** (adr) — 2026-02-19
