@@ -18,7 +18,6 @@ summary: "Documents the ONEX Four-Node Architecture design pattern and each node
 
 # ONEX Four-Node Architecture Documentation
 
-> **Version**: 0.4.0
 > **Status**: Production
 > **See Also**: ONEX Terminology Guide for canonical definitions of all ONEX concepts.
 
@@ -2000,7 +1999,6 @@ This architecture documentation provides comprehensive coverage of the ONEX Four
 
 ---
 
-**Document Version**: 0.4.0
 **Primary Maintainer**: ONEX Framework Team
 
 **Related Documentation**:

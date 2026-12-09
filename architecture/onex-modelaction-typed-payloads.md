@@ -31,22 +31,30 @@ action = ModelAction(
 )
 
 # AFTER (required)
-from omnibase_core.models.core import ModelTransformationActionPayload
+from uuid import uuid4
+
+from omnibase_core.enums.enum_workflow_execution import EnumActionType
+from omnibase_core.models.core.model_node_action_type import ModelNodeActionType
+from omnibase_core.models.core.model_predefined_categories import OPERATION
+from omnibase_core.models.orchestrator.payloads import ModelDataActionPayload
 
 action = ModelAction(
-    action_type=EnumActionType.COMPUTE,
-    payload=ModelTransformationActionPayload(
+    action_type=EnumActionType.EFFECT,
+    target_node_type="NodeEffect",
+    payload=ModelDataActionPayload(
         action_type=ModelNodeActionType(
-            category=EnumActionCategory.TRANSFORMATION,
-            name="transform",
+            name="read",
+            category=OPERATION,
+            display_name="Read Data",
+            description="Read data from storage",
         ),
-        input_format="json",
-        output_format="yaml",
-    )
+    ),
+    lease_id=uuid4(),
+    epoch=1,
 )
 ```
 
-**Migration**: See [Migrating from dict[str, Any]](../guides/MIGRATING_FROM_DICT_ANY.md) for step-by-step instructions.
+**Migration**: See the [dict[str, Any] Prevention Guide](./onex-dict-str-any-prevention.md) for the typed replacements.
 
 ---
 
@@ -128,10 +136,12 @@ A type alias `ActionPayloadType` is provided for use in `ModelAction`:
 ```python
 from omnibase_core.models.orchestrator.payloads import ActionPayloadType
 
-# In ModelAction (future):
+# ModelAction.payload accepts any object implementing ProtocolActionPayload
 class ModelAction(BaseModel):
-    payload: ActionPayloadType  # Typed discriminated union
+    payload: ProtocolActionPayload
 ```
+
+`ModelAction.payload` accepts any object implementing `ProtocolActionPayload` (a runtime-checkable protocol with a `kind` property); the ten semantic payload classes all do, via `ModelActionPayloadBase`. `ActionPayloadType` is an alias of the `SpecificActionPayload` union for callers that want the closed set.
 
 ### Factory Functions
 
@@ -259,15 +269,15 @@ payload = create_action_payload(
 
 ### Source Files
 
-- **Type alias and factory**: `model_action_typed_payload.py`
-- **Package init**: `__init__.py`
-- **Base class and types**: `model_action_payload_base.py`, `model_action_payload_types.py`
-- **Specific payloads**: Located in `models/core/` - includes `model_data_action_payload.py`, `model_lifecycle_action_payload.py`, `model_transformation_action_payload.py`, `model_validation_action_payload.py`, and others
+- **Type alias and factory**: `src/omnibase_core/models/orchestrator/payloads/model_action_typed_payload.py`
+- **Package init**: `src/omnibase_core/models/orchestrator/payloads/__init__.py`
+- **Base class and types**: `model_action_payload_base.py`, `model_action_payload_types.py` (in `src/omnibase_core/models/core/`)
+- **Specific payloads**: Located in `src/omnibase_core/models/core/` as `model_*_action_payload.py` - includes `model_data_action_payload.py`, `model_lifecycle_action_payload.py`, `model_transformation_action_payload.py`, `model_validation_action_payload.py`, and others
 
 ### Test Files
 
-- **Integration tests**: `test_model_action_typed_payload.py`
-- **Base payload tests**: `test_model_action_payload_types.py`
+- **Integration tests**: `tests/unit/models/orchestrator/payloads/test_model_action_typed_payload.py`
+- **Base payload tests**: `tests/unit/models/core/test_model_action_payload_types.py`
 
 ## Migration Path
 
@@ -279,7 +289,7 @@ payload = create_action_payload(
 
 ### Phase 2: Update ModelAction (COMPLETE)
 
-- Replaced `payload: dict[str, Any]` with `payload: SpecificActionPayload`
+- Replaced `payload: dict[str, Any]` with `payload: ProtocolActionPayload`
 - Updated all callers to use typed payloads
 - Added factory functions for payload creation
 
@@ -308,7 +318,7 @@ payload = create_action_payload(
 
 ## Related Documents
 
-- Payload Type Architecture - Typed payload discriminated union design
-- ONEX Four-Node Architecture - Core node type patterns
-- [dict[str, Any] Prevention Guide](./DICT_STR_ANY_PREVENTION.md) - Mypy enforcement for type safety
-- Container Types - ModelContainer vs ModelONEXContainer
+- [Payload Type Architecture](./onex-payload-type-architecture.md) - Typed payload discriminated union design
+- [ONEX Four-Node Architecture](./onex-four-node-architecture.md) - Core node type patterns
+- [dict[str, Any] Prevention Guide](./onex-dict-str-any-prevention.md) - Mypy enforcement for type safety
+- [Container Types](./onex-container-types.md) - ModelContainer vs ModelONEXContainer
