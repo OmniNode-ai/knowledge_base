@@ -29,7 +29,7 @@ This page lists repositories; the one-line product install is `uv tool install -
 ## Platform Components
 
 The repositories `make install` clones when you run the `omnibase`
-installer. This is the literal content of `repos.yaml`.
+installer. This is the content of `repos.yaml`, except that the `omnimarket` description reflects the repository's current role.
 
 | Repository | Type | Description |
 |---|---|---|

@@ -94,7 +94,7 @@ Consequences:
 
 Decision: D-006 Contract schema model source-of-truth location
 Status: Reconsidered
-Current state: Superseded in practice. The ticket contract and day-close models are owned by `omnibase_core` (`omnibase_core.models.ticket.model_ticket_contract.ModelTicketContract`, `omnibase_core.models.governance.model_day_close.ModelDayClose`), and every repository's contract-validation workflow validates `contracts/<ticket_id>.yaml` with the installed `omnibase_core` model rather than a composite action from `onex_change_control`.
+Current state: Superseded in practice. The ticket contract and day-close models are owned by `omnibase_core` (`omnibase_core.models.ticket.model_ticket_contract.ModelTicketContract`, `omnibase_core.models.governance.model_day_close.ModelDayClose`), and the contract-validation workflow of each repository that has one validates `contracts/<ticket_id>.yaml` with the installed `omnibase_core` model rather than a composite action from `onex_change_control`.
 Owner: OmniNode / ONEX
 Date: 2025-12-19
 
@@ -270,7 +270,7 @@ Consequences:
 
 Decision: D-005 Central Contract Location in onex_change_control
 Status: Accepted
-Current state: Superseded in practice. The composite action is no longer called; each repository's CI validates `contracts/<ticket_id>.yaml` with the installed `omnibase_core` model.
+Current state: Superseded in practice. The composite action is no longer called; each repository that validates contracts does so with the installed `omnibase_core` model.
 Owner: OmniNode / ONEX
 Date: 2026-03-08
 Supersedes: Provisional per-repo decision recorded 2025-12-19
