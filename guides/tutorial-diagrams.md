@@ -104,25 +104,25 @@ Tutorial file: [`docs/tutorials/overlays.exhibit.html`](../docs/tutorials/overla
 ```mermaid
 flowchart LR
   subgraph z0["Developer Laptop / Installer"]
-    n0["bifrost_overrides.yaml<br/>Per-machine endpoint overlay (gitignored)"]
+    n0["bifrost_overrides.yaml<br/>Per-machine endpoint overlay in your home directory..."]
   end
   subgraph z1["Build / Deploy Lane"]
-    n1["bifrost_delegation.yaml<br/>Committed base config — endpoint_url: null"]
+    n1["bifrost_delegation.yaml<br/>Committed base config — local rungs endpoint_url: null..."]
     n2["contract.yaml<br/>Declares BIFROST_CONTRACT_PATH / BIFROST_OVERLAY_PATH as..."]
-    n3["dev.bifrost.yaml<br/>Committed per-lane endpoint overlay → .env sidecar"]
-    n8["render_bifrost_delegation_contract<br/>Re-seeds deployed contract from packaged source on every..."]
+    n3["lane overlay (bifrost_lane_overlay.v3)<br/>Typed per-lane overlay: each backend's complete URL and..."]
+    n8["render_bifrost_delegation_contract<br/>Container start: renders the deployed contract from the..."]
   end
   subgraph z2["In-Process Runtime Resolution"]
-    n4["delegation_config_provenance<br/>Single env-read surface — logs CONTRACT_OVERLAY_ENV vs..."]
+    n4["delegation_config_provenance<br/>Single env-read surface — logs CONTRACT_OVERLAY_ENV..."]
     n5["load_bifrost_delegation_config<br/>Reads base + overlay files, drives deep-merge, then..."]
     n6["deep_merge_bifrost_delegation_config<br/>Pure-compute recursive merge — overlay wins, lists merge by..."]
-    n7["_load_bifrost_endpoints<br/>@lru_cache(maxsize=1) — restart to clear"]
+    n7["_load_bifrost_endpoints<br/>@lru_cache(maxsize=1) — rebuilt when the config bindings..."]
     n9["EnumOverlayScope + SCOPE_ORDER<br/>Six-tier precedence ladder BASE(0)→SESSION(5)"]
     n10["ContractMergeEngine<br/>Applies ordered ModelOverlayStackEntry patches sorted by..."]
-    n11["Config Authority Doctrine<br/>Contracts own structure, secrets manager owns secret..."]
+    n11["Config authority rule<br/>Contracts own structure, the secret store owns secret..."]
   end
-  subgraph z3["secrets manager Secret Store"]
-    n12["secrets manager<br/>Secret values resolve here at the effect boundary — never..."]
+  subgraph z3["Secret Store"]
+    n12["Secret store<br/>Secret values resolve here at the effect boundary — never..."]
   end
   n1 -->|"2"| n5
   n2 -->|"3"| n7
@@ -133,8 +133,8 @@ flowchart LR
   n6 -.->|"6"| n5
   n3 -->|"9"| n8
   n8 -.->|"10"| n1
-  n9 -->|"12"| n10
-  n11 -.->|"16"| n12
+  n9 -->|"11"| n10
+  n11 -.->|"13"| n12
 ```
 
 The tour, step by step:
@@ -149,12 +149,9 @@ The tour, step by step:
 8. Build the lookup once, then reuse it
 9. A per-location address card, kept on the record
 10. Refresh from the master copy on every restart
-11. A second use: a locked door that stays shut by default
-12. The permission slip points the way
-13. Check the seal before the door opens
-14. A clear order of who overrides whom
-15. A reusable, sealed form for personal settings
-16. Who is allowed to own what
+11. A clear order of who overrides whom
+12. A reusable, sealed form for personal settings
+13. Who is allowed to own what
 
 ### Projections & the dashboard
 
@@ -165,25 +162,25 @@ Tutorial file: [`docs/tutorials/projections-dashboard.exhibit.html`](../docs/tut
 ```mermaid
 flowchart LR
   subgraph z0["Browser / Omnidash UI"]
-    n0["the control-plane page<br/>Submits tasks, polls projection rows, renders the pipeline..."]
-    n1["useProjectionQuery / HttpSnapshotSource<br/>React-Query hook + HTTP data-source adapter, polls GET..."]
+    n0["the SEA Control page<br/>Generate panel posts the task, the node generations panel..."]
+    n1["useNodeGenerations / readProjection<br/>React Query hook + projection reader, GET..."]
   end
-  subgraph z1["Kafka / Redpanda Bus"]
-    n2(("Kafka / Redpanda Bus"))
+  subgraph z1["Event Bus"]
+    n2(("Event Bus"))
   end
-  subgraph z2["projection-api FastAPI"]
-    n3["generation_publisher<br/>Thin publisher behind POST /api/generate. Mints..."]
-    n9["projection-api (FastAPI)<br/>GET /projection/(topic) — looks up startup-pinned topic..."]
-    n10["build_projection_topic_map<br/>Scans all omnimarket contract.yaml files for projection_api..."]
+  subgraph z2["Server Edge: Dashboard Server + Projection API"]
+    n3["POST /api/sea/generate<br/>Dashboard server route: mints a correlation_id and invokes..."]
+    n9["projection-api (FastAPI)<br/>GET /projection/(topic): read_projection_page over the..."]
+    n10["build_projection_topic_map<br/>Reads each node contract.yaml in the installed package for..."]
   end
-  subgraph z3["Projection Consumer"]
-    n4["HandlerGenerationConsumer<br/>Consumes node-generation-requested, runs LLM generation +..."]
-    n5["DelegationProjectionRunner<br/>Extends BaseProjectionRunner. Consumes terminal event..."]
-    n6["unwrap_envelope<br/>Strips the outer payload/data wrapper from raw Kafka bytes..."]
+  subgraph z3["Nodes in the Runtime"]
+    n4["HandlerGenerationConsumer<br/>Orchestrator node: consumes node-generation-requested..."]
+    n5["DelegationProjectionWriter<br/>Runtime-hosted writer for node_projection_delegation..."]
+    n6["RuntimeProjectionWriter<br/>Applies one runtime delivery at a time: topic, partition..."]
   end
-  subgraph z4["omnidash_analytics Postgres"]
-    n7["omnidash_analytics Postgres<br/>Materialized read-model store. Holds generation_events..."]
-    n8["node_projection_delegation contract<br/>Declares subscribe_topics, db_io (omnidash_analytics), and..."]
+  subgraph z4["Projection Postgres"]
+    n7["Projection Postgres<br/>Materialized read-model store. Holds generation_events..."]
+    n8["node_projection_delegation contract<br/>Declares handler routing, db_io (generation_events) and..."]
   end
   n0 -->|"2"| n3
   n3 -->|"3"| n4
@@ -201,16 +198,16 @@ flowchart LR
 The tour, step by step:
 
 1. Someone places an order
-2. The order is written on a ticket and posted
+2. The order is written on a ticket and handed in
 3. The kitchen does the real cooking
 4. The finished plate is set out for pickup
 5. A record-keeper hears the order is ready
-6. They open the package to see what's inside
+6. They read the label on the package
 7. The order is written into the order book
-8. A bookmark is moved and a note posted
+8. A note is posted that the order is filed
 9. The front screen learns which book to read
-10. It checks every book actually exists
-11. The screen checks the book every few seconds
+10. It says plainly which books it can open
+11. The screen checks the book on a steady rhythm
 12. It asks the back room for the latest page
 13. The back room hands back the current page
 14. The result appears on the customer's screen
@@ -418,27 +415,27 @@ Tutorial file: [`docs/tutorials/endpoint-resolution-bifrost.exhibit.html`](../do
 ```mermaid
 flowchart LR
   subgraph z0["Contract Zone"]
-    n0["routing_tiers.yaml<br/>Cost-ordered tier ladder: local → cheap_cloud → claude"]
-    n1["bifrost_delegation.yaml<br/>Source-of-truth contract: backends, secret_refs..."]
-    n2["task_class_contracts.v1.yaml<br/>Per-task-class policy: cloud_routing_policy..."]
+    n0["routing_tiers.yaml<br/>Tier ladder: local → cheap_cloud → cheap_frontier → claude..."]
+    n1["bifrost_delegation.yaml<br/>Packaged backend contract: backends, secret_refs..."]
+    n2["task_class_contracts.v1.yaml<br/>Per-task-class policy: cloud_routing_policy, pricing..."]
   end
   subgraph z1["Overlay / Render Zone"]
-    n3["render_bifrost_delegation_contract<br/>Container startup: reads source contract, fills null..."]
-    n4["Deployed Contract<br/>Fully-resolved contract on disk — local endpoints..."]
+    n3["render_bifrost_delegation_contract<br/>Container start: merges the base contract with the lane's..."]
+    n4["Deployed Contract<br/>Rendered contract on disk: every bound endpoint complete..."]
   end
   subgraph z2["Routing-Reducer Zone"]
-    n5["delegation_config_provenance.py<br/>Provenance surface: every config path read is logged as..."]
-    n6["load_bifrost_delegation_config<br/>Loads deployed contract + optional overlay, deep-merges on..."]
-    n7["delta — NodeDelegationRoutingReducer<br/>Pure REDUCER: iterates tiers, applies task-class..."]
+    n5["delegation_config_provenance.py<br/>Provenance surface: each config path read is logged as..."]
+    n6["load_bifrost_delegation_config<br/>Loads the contract plus an overlay, merges on backend_id /..."]
+    n7["delta — NodeDelegationRoutingReducer<br/>The routing reducer: walks the tiers, applies task-class..."]
   end
   subgraph z3["Secret-Resolution Zone"]
     n8(("the Event Bus"))
-    n9["secret_store_resolver.py<br/>Probe (required=False) at routing time, resolve..."]
-    n10["secrets-manager store / AdapterEnvSecretStore<br/>ProtocolSecretStore implementation: the secrets manager in..."]
+    n9["secret_store_resolver.py<br/>Probe at routing time (api_key_ref_available), resolve at..."]
+    n10["Secret store (ProtocolSecretStore)<br/>On your machine: the local secret store, filled with onex..."]
   end
-  subgraph z4["Gateway / Execution Zone"]
-    n11["HandlerBifrostGateway<br/>Evaluates routing rules, attempts backends with circuit..."]
-    n12["Provider HTTP Endpoint<br/>e.g. https://api.anthropic.com/v1/chat/completions —..."]
+  subgraph z4["Call Effect Zone"]
+    n11["HandlerInferenceIntent<br/>node_llm_delegation_call_effect: resolves the key, posts..."]
+    n12["Provider HTTP Endpoint<br/>Receives the complete URL verbatim, no path construction..."]
   end
   n2 -->|"2"| n7
   n5 -->|"3"| n6
@@ -466,7 +463,7 @@ The tour, step by step:
 6. Filling in the blanks at startup
 7. A quick lookup table in memory
 8. Do we even have the key for this?
-9. Picking the cheapest one that fits
+9. Picking the first option that fits
 10. A sealed instruction with a key tag, not the key
 11. The key leaves the vault only at the last moment
 12. Calling the exact address, as written
