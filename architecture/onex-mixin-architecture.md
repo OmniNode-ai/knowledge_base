@@ -28,8 +28,6 @@ A mixin is not one of those building blocks. It is a Python class that adds meth
    - `NodeCompute`: `MixinHandlerRouting`
    - `NodeReducer`: `MixinFSMExecution`
    - `NodeOrchestrator`: `MixinWorkflowExecution`, `MixinHandlerRouting`, `MixinNodeDispatch`
-
-   `omnibase_core.nodes` also defines four ready-made service wrappers, `ModelServiceEffect`, `ModelServiceCompute`, `ModelServiceReducer` and `ModelServiceOrchestrator`, that add the service mixins such as `MixinHealthCheck` and `MixinMetrics`.
 2. **You construct it with a container.** Every base class takes one constructor argument, `container: ModelONEXContainer`, the dependency-injection container.
 3. **The contract supplies the configuration.** The contract models in `omnibase_core.models.contracts` (`ModelContractBase` and the four archetype models) set `extra="forbid"`, so a contract key the model does not declare fails validation. A subcontract enters a contract only through a field the model declares by name. For example, `ModelContractReducer` declares `state_machine` (a `ModelFSMSubcontract`) and `caching` (a `ModelCachingSubcontract`).
 4. **The mixin uses the subcontract.** Some mixin methods take the subcontract as an argument, for example `MixinFSMExecution.execute_fsm_transition(fsm_contract: ModelFSMSubcontract, trigger: str, context)` and `MixinComputeExecution.execute_contract_pipeline(contract: ModelComputeSubcontract, ...)`.
@@ -38,9 +36,7 @@ A node can need no code of its own. The reducer `NodeChainVerifyReducer` in `omn
 
 ## Where it lives
 
-All of this is in the `omnibase_core` repository:
-
-- `src/omnibase_core/nodes/` (`omnibase_core.nodes`): the archetype base classes and the service wrappers.
+- `src/omnibase_core/nodes/` (`omnibase_core.nodes`): the archetype base classes.
 
 ## Current limits
 
