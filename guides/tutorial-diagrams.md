@@ -296,7 +296,7 @@ flowchart LR
     n1["transport_mock_lint.py<br/>Flags AsyncMock/MagicMock without spec= on bus and..."]
   end
   subgraph z1["Pre-Commit Layer (local gate)"]
-    n2[".pre-commit-config.yaml<br/>176 hooks (December 2026), fail_fast: false, legacy..."]
+    n2[".pre-commit-config.yaml<br/>176 hooks (December 2026), fail_fast: false, shrink-only..."]
     n3["reject-deploy-gate-skip-token.sh<br/>Reads staged blobs via git show :$file, rejects any..."]
   end
   subgraph z2["Spec Propagation (architecture-handshakes)"]
@@ -341,7 +341,7 @@ The tour, step by step:
 10. A guard reads the proof the change brought with it
 11. The proof has to survive a suspicious auditor
 12. The forged-pass guard searches everywhere
-13. A new rule rolls out to every workshop at once
+13. A new rule is checked in every workshop
 14. For old messes, the pile can only shrink
 15. One last check before it enters the warehouse
 
@@ -1231,7 +1231,7 @@ The tour, step by step:
 1. Say up front what would prove you wrong
 2. A fingerprint of the exact wording
 3. The paperwork travels with the change
-4. A machine may propose; a person decides
+4. A proposal is not an acceptance
 5. Each piece of proof says how to test it
 6. The promised tests are run, not just listed
 7. A guard checks the paperwork before anything lands
