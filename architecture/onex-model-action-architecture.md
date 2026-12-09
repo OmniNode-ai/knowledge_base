@@ -15,7 +15,7 @@ refs: []
 
 # ModelAction Architecture
 
-> **See Also**: ONEX Terminology Guide for canonical definitions. This document expands on the **Action** concept from the terminology guide.
+> **See Also**: [ONEX Terminology](../reference/onex-terminology.md) for canonical definitions. This document expands on the **Action** concept from the terminology reference.
 
 ## Overview
 
