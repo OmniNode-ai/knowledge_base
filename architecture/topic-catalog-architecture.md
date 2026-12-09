@@ -11,9 +11,7 @@ refs: []
 
 ## What the topic catalog is
 
-The topic catalog answers one question for a running platform: which topics exist, and which
-nodes publish to and subscribe to each one. A client sends a query on the bus and gets a snapshot
-back.
+A client sends a query on the bus and gets a snapshot back.
 
 The catalog does not create topics or decide where messages go. Topics are created from node
 contracts at runtime start (see [Event streaming topics](event-streaming-topics.md)); the catalog
@@ -23,14 +21,7 @@ reports what has been declared.
 
 1. A client publishes a `ModelTopicCatalogQuery` on `onex.cmd.platform.topic-catalog-query.v1`.
 2. The registration orchestrator subscribes to that topic.
-3. The handler calls `build_catalog()` on a catalog service, through the protocol
-   `ProtocolTopicCatalogService`. Two classes implement it: `HandlerTopicCatalogPostgres` reads the
-   `subscribe_topics` and `publish_topics` columns of the `node_registrations` table, which holds
-   one row per registered node, and `ServiceTopicCatalog` reads every `contract.yaml` under its
-   `contracts_dir` (by default the `nodes/` directory of the installed `omnibase_infra` package).
-   When the orchestrator is wired, it asks the container for `HandlerTopicCatalogPostgres` first
-   and falls back to `ServiceTopicCatalog`.
-4. The handler returns exactly one event, a `ModelTopicCatalogResponse`, which is published on
+3. The handler returns exactly one event, a `ModelTopicCatalogResponse`, which is published on
    `onex.evt.platform.topic-catalog-response.v1`. The response carries the correlation id of the
    incoming request (a new one is generated when the request has none), which is how a client
    matches a response to its query.

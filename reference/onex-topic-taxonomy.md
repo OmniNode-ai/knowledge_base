@@ -17,18 +17,6 @@ onex.{kind}.{producer}.{event-name}.v{n}
 
 For example `onex.evt.platform.node-heartbeat.v1` or `onex.cmd.platform.topic-catalog-query.v1`.
 
-The rules, as enforced by `validate_topic_suffix` in `omnibase_core.validation.validator_topic_suffix`:
-
-1. The whole name is lowercase.
-2. It starts with `onex.`.
-3. It has exactly five dot-separated segments.
-4. The second segment, the kind, is one of `cmd`, `evt`, `intent`, `snapshot` or `dlq`.
-5. The producer and event-name segments are kebab-case: lowercase letters, digits and single
-   hyphens, starting with a letter and not ending with a hyphen.
-6. The name does not start with an environment prefix (`dev`, `staging`, `prod`, `test` or
-   `local`).
-7. It contains no control characters.
-
 The producer segment names the repository or domain that owns the topic, such as `platform`,
 `omnibase-infra`, `omniclaude` or `omnimarket`. How the kind maps
 to a message category is on [Message category to topic mapping](../architecture/onex-message-topic-mapping.md).
@@ -60,10 +48,6 @@ to a message category is on [Message category to topic mapping](../architecture/
    `parse_topic_suffix` returns the parts directly, and `is_valid_topic_suffix` returns a plain
    boolean. These two and `validate_topic_suffix` are stateless and safe to call from any thread.
 
-3. **Find the platform's topics.** The platform's own topics are listed in the
-   [omnibase_infra topic taxonomy](omnibase-infra-topic-taxonomy.md), and how they are provisioned
-   is described in [Event streaming topics](../architecture/event-streaming-topics.md).
-
 ## Where it lives
 
 Repository `omnibase_core`: the validator in `omnibase_core.validation.validator_topic_suffix`
@@ -82,6 +66,6 @@ linter in `scripts/validation/lint_topic_names.py`.
 
 ## Related
 
-- [omnibase_infra topic taxonomy](omnibase-infra-topic-taxonomy.md): the platform topic list
+- [omnibase_infra topic taxonomy](omnibase-infra-topic-taxonomy.md)
 - [Message category to topic mapping](../architecture/onex-message-topic-mapping.md)
 - [Topic catalog architecture](../architecture/topic-catalog-architecture.md)

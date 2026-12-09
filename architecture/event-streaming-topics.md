@@ -11,8 +11,7 @@ refs: []
 
 This page explains how a topic comes to exist on an ONEX broker: where it is declared, how it is
 created, and how code refers to it. The naming rules are on the
-[topic naming standard](../reference/onex-topic-taxonomy.md) page, and the platform topics are
-listed in the [omnibase_infra topic taxonomy](../reference/omnibase-infra-topic-taxonomy.md).
+[topic naming standard](../reference/onex-topic-taxonomy.md) page.
 
 ## How it works
 
@@ -52,12 +51,9 @@ listed in the [omnibase_infra topic taxonomy](../reference/omnibase-infra-topic-
            "cleanup.policy": "delete"
    ```
 
-2. **Created on the broker.** `TopicProvisioner` scans the contracts it is given, through
-   `ContractTopicExtractor`, and builds one `ModelTopicSpec` per topic. When
+2. **Created on the broker.** `TopicProvisioner` builds one `ModelTopicSpec` per topic. When
    `ONEX_RUNTIME_NODE_SELECTION` is set, only topics declared by the selected contracts are kept.
-   An undeclared replication factor is resolved by the environment's replication policy when the
-   topic is created. The provisioner lists the broker's existing topics and creates only the
-   missing ones.
+   The provisioner lists the broker's existing topics and creates only the missing ones.
 
 3. **Referred to from code.** `omnibase_infra` keeps generated topic enums, one per producer, in
    `src/omnibase_infra/enums/generated/`, for example `EnumPlatformTopic` in
@@ -86,8 +82,7 @@ orchestrator's is the example above) and the generated enums in
   `omnibase_infra.topics.platform_topic_suffixes` is marked transitional and the provisioner does
   not read it; per-topic settings for topics owned by other repositories are still partly held
   there rather than in their contracts, and new per-topic settings belong in the owning contract.
-- In `omnibase_infra`, retention and partition counts vary per topic; read the owning contract's
-  `topic_config` before relying on a value.
+- In `omnibase_infra`, retention and partition counts vary per topic.
 
 ## Related
 

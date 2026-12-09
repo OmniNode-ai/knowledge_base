@@ -57,17 +57,14 @@ directly: runtime and adapter authors, and anyone writing a test or a tool again
 
 3. **Publish.** `await bus.publish(topic, key, value, headers=None)` returns a
    `ModelPublishReceipt` holding the partition and offset the broker assigned. The key decides the
-   partition, so messages with the same key keep their order. When `headers` is omitted, the bus
-   builds a `ModelEventHeaders` itself. `publish` raises `InfraUnavailableError` if `start()` has
-   not been called, and `InfraConnectionError` if every retry fails. The rules are in
-   [Topic naming standard](../reference/onex-topic-taxonomy.md) and the
-   [omnibase_infra topic taxonomy](../reference/omnibase-infra-topic-taxonomy.md).
+   partition. When `headers` is omitted, the bus builds a `ModelEventHeaders` itself. `publish`
+   raises `InfraUnavailableError` if `start()` has not been called. The rules are in
+   [Topic naming standard](../reference/onex-topic-taxonomy.md).
 
 4. **Subscribe.** The consumer group comes from an explicit `group_id`, or from a
-   `ModelNodeIdentity(env, service, node_name, version)` (from `omnibase_infra.models`), from which
-   the bus derives `{env}.{service}.{node_name}.{purpose}.{version}`. `subscribe` raises
-   `ValueError` when neither is given or `on_message` is missing. The second positional argument is
-   the node identity, so pass a group name as `group_id=` by keyword. The naming rule is recorded
+   `ModelNodeIdentity(env, service, node_name, version)` (from `omnibase_infra.models`). The second
+   positional argument is the node identity, so pass a group name as `group_id=` by keyword. The
+   naming rule is recorded
    in the [consumer group naming ADR](../reference/omnibase-infra-adr-consumer-group-naming.md).
 
    ```python
@@ -84,8 +81,8 @@ directly: runtime and adapter authors, and anyone writing a test or a tool again
    ```
 
    Each message arrives as a `ModelEventMessage` with `topic`, `key`, `value`, `headers`, `offset`
-   and `partition`. Several callbacks may subscribe to one topic; each receives every message. The
-   in-memory bus has the same `subscribe` signature, without `auto_offset_reset`.
+   and `partition`. The in-memory bus has the same `subscribe` signature, without
+   `auto_offset_reset`.
 
 5. **Handle failures and check health.** After `circuit_breaker_threshold` consecutive broker
    failures (default 5) the circuit opens and calls fail fast until
@@ -95,8 +92,7 @@ directly: runtime and adapter authors, and anyone writing a test or a tool again
    [error handling best practices](../guides/onex-error-handling-best-practices.md)). On the Kafka
    bus, `await bus.health_check()` returns a dictionary whose `healthy` entry is true only when the
    bus is started, the producer is open and the dispatch-deadline status is not `unhealthy`.
-   Dead-letter topics are covered in [DLQ message format](dlq-message-format.md) and the
-   [DLQ replay runbook](../runbooks/omnibase-infra-dlq-replay.md).
+   Dead-letter topics are covered in [DLQ message format](dlq-message-format.md).
 
 ## Where it lives
 
