@@ -1107,7 +1107,7 @@ workflow_coordination:
 |-------|----------|
 | Coding standards | CLAUDE.md (authoritative source) |
 | Quick start | Quick Start Guide |
-| Node archetypes | Node Archetypes Reference (internal knowledge base) |
+| Node archetypes | [Node Archetypes Reference](onex-node-archetypes.md) |
 | Architecture | Architecture Overview |
 | Registration example | 2-Way Registration (complete 4-phase walkthrough) |
 | All patterns | Pattern Documentation |

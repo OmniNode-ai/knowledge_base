@@ -33,13 +33,16 @@ A message is non-replayable when `should_replay()` returns `False`:
 - `error_type` is in `EnumNonRetryableErrorCategory` (e.g. `ValidationError`,
   `ProtocolConfigurationError`), or
 - it falls outside the active replay filter (topic / error-type / correlation /
-  time-range).
+  time-range), or
+- the original body is empty, redacted or unreadable, the original topic is itself
+  a dead-letter topic, or the original topic is declared a broadcast topic in the
+  replay policy (see the contract's `replay_policy`).
 
 ## Quarantine topic
 
 | Field | Value |
 |-------|-------|
-| Topic | `onex.dlq.omnibase-infra.quarantine.v1` (`TOPIC_DLQ_QUARANTINE`) |
+| Topic | `onex.dlq.omnibase-infra.quarantine.v1` (built by `build_dlq_topic("quarantine")`) |
 | Producer | `NodeDlqReplayEffect` (`DLQQuarantineProducer`) |
 | Key | original message `correlation_id` |
 | Retention | long retention, MUST exceed replay-topic retention (default 90d) |
@@ -49,6 +52,10 @@ decision: `quarantine_correlation_id`, `quarantined_at`, `reason`,
 `original_topic`, `original_correlation_id`, `error_type`, `retry_count`, and the
 `source_dlq_topic` / `source_dlq_offset` / `source_dlq_partition` coordinates
 needed for re-entry.
+
+A record that cannot be parsed is quarantined with its raw bytes base64-encoded
+(`quarantine_class: unparseable_dlq_record`) and carries only the source DLQ
+coordinates.
 
 ## Ownership
 

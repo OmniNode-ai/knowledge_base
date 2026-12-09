@@ -21,7 +21,7 @@ Accepted
 
 ## Context
 
-The handler implementations (HandlerVault, HandlerConsul, HandlerDb, HttpRestHandler) each contained `health_check()` methods that returned information about their connection state and readiness. A code review (PR #91) identified inconsistency in the return types across handlers:
+The handler implementations (HandlerVault, HandlerConsul, HandlerDb, HttpRestHandler) each contained `health_check()` methods that returned information about their connection state and readiness. A code review (omnibase_infra PR #91) identified inconsistency in the return types across handlers:
 
 - HandlerVault: `dict[str, JsonValue]`
 - HandlerConsul: `dict[str, JsonValue]`
@@ -147,5 +147,5 @@ If existing code calls `handler.health_check()`:
 
 ## References
 
-- **PR #99**: Implementation pull request
-- **PR #91**: Code review that identified the inconsistency
+- **omnibase_infra PR #99**: Implementation pull request
+- **omnibase_infra PR #91**: Code review that identified the inconsistency

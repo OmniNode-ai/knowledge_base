@@ -13,7 +13,7 @@ refs: []
 
 **Status**: Implemented
 **Date**: 2025-12-28
-**PR**: #106
+**PR**: omnibase_infra #106
 
 ## Context
 
@@ -58,7 +58,7 @@ def parse_env_int(
     *,
     min_value: int | None = None,
     max_value: int | None = None,
-    transport_type: EnumInfraTransportType | None = None,
+    transport_type: EnumInfraTransportType,
     service_name: str = "unknown",
 ) -> int:
 ```
@@ -72,7 +72,7 @@ def parse_env_float(
     *,
     min_value: float | None = None,
     max_value: float | None = None,
-    transport_type: EnumInfraTransportType | None = None,
+    transport_type: EnumInfraTransportType,
     service_name: str = "unknown",
 ) -> float:
 ```
@@ -217,6 +217,6 @@ def test_timeout_below_minimum_uses_default(
 ## References
 
 - `src/omnibase_infra/utils/util_env_parsing.py` - Implementation
-- `.env.example` lines 353-366 - Documentation of soft validation behavior
+- `docs/env-example-full.txt` (section "Range Validation Behavior") - Operator-facing documentation of soft validation behavior
 - `tests/unit/handlers/test_handler_http_env.py` - Comprehensive test coverage
 - `tests/unit/handlers/test_handler_http.py` - Integration with HTTP handler

@@ -11,9 +11,9 @@ refs: []
 
 # Node Registration Orchestrator
 
-**Type**: ORCHESTRATOR
-**Version**: 1.0.0
-**Contract Version**: 1.0.0
+**Type**: ORCHESTRATOR_GENERIC
+**Node Version**: 1.0.2
+**Contract Version**: 1.1.2
 
 The Registration Orchestrator coordinates node lifecycle registration workflows by consuming introspection events, computing registration intents via a reducer, and executing those intents through effect nodes.
 
@@ -30,7 +30,6 @@ flowchart TB
     subgraph Input["Input Events"]
         IE[NodeIntrospectionEvent]
         RT[RuntimeTick]
-        RRI[RegistryRequestIntrospectionEvent]
     end
 
     subgraph Orchestrator["Registration Orchestrator Workflow"]
@@ -65,7 +64,6 @@ flowchart TB
 
     IE --> RI
     RT --> RI
-    RRI --> RI
 
     RI --> RP
     RP --> ET
@@ -343,7 +341,7 @@ stateDiagram-v2
         PostgresDone --> [*]
     }
 
-    ExecutingRegistrations --> AggregatingResults: Both complete
+    ExecutingRegistrations --> AggregatingResults: Registration complete
 
     state AggregatingResults {
         [*] --> CollectResults
@@ -382,7 +380,7 @@ stateDiagram-v2
 | `status` | `Literal["success", "failed"]` | Overall workflow status |
 | `postgres_applied` | `bool` | Whether PostgreSQL registration succeeded |
 | `postgres_error` | `str \| None` | PostgreSQL error message if any |
-| `intent_results` | `list[ModelIntentExecutionResult]` | Results of each intent execution |
+| `intent_results` | `tuple[ModelIntentExecutionResult, ...]` | Results of each intent execution |
 | `total_execution_time_ms` | `float` | Total workflow execution time |
 
 ### Intent Models
@@ -436,10 +434,11 @@ payload: ModelPostgresIntentPayload
 | Topic Pattern | Event Type | Description |
 |---------------|------------|-------------|
 | `onex.evt.platform.node-introspection.v1` | `NodeIntrospectionEvent` | Node introspection data |
-| `onex.evt.platform.registry-request-introspection.v1` | `RegistryRequestIntrospectionEvent` | Registry request |
 | `onex.intent.platform.runtime-tick.v1` | `RuntimeTick` | Internal tick for timeout evaluation |
 | `onex.cmd.platform.node-registration-acked.v1` | `NodeRegistrationAcked` | Node acknowledges registration acceptance |
 | `onex.evt.platform.node-heartbeat.v1` | `NodeHeartbeatEvent` | Periodic heartbeat for liveness tracking |
+| `onex.cmd.platform.topic-catalog-query.v1` | `TopicCatalogQuery` | Request for a topic catalog snapshot from dashboard or other consumers |
+| `onex.cmd.platform.request-introspection.v1` | `TopicCatalogRequest` | Request for `onex.evt.*` topics from accumulated introspection state |
 
 ### Published Events
 
@@ -453,6 +452,8 @@ payload: ModelPostgresIntentPayload
 | `onex.evt.platform.node-registration-ack-received.v1` | `NodeRegistrationAckReceived` | ACK received |
 | `onex.evt.platform.node-became-active.v1` | `NodeBecameActive` | Node activated |
 | `onex.evt.platform.node-liveness-expired.v1` | `NodeLivenessExpired` | Liveness expired |
+| `onex.evt.platform.topic-catalog-response.v1` | `TopicCatalogResponse` | Full catalog snapshot |
+| `onex.evt.platform.topic-catalog-changed.v1` | `TopicCatalogChanged` | Catalog version changed |
 
 ## Coroutine Safety
 
@@ -460,7 +461,7 @@ This orchestrator is **NOT coroutine-safe** for concurrent workflow invocations.
 
 ## Limitations & Implementation Status
 
-> Re-verified against live code 2026-08-26 (the tracking ticket). The "MVP, reducer not implemented,
+> Re-verified against live code 2026-08-26. The "MVP, reducer not implemented,
 > ProtocolProjectionReader does not exist" framing below this note previously described an earlier
 > state of this node and is now stale — both are implemented and wired. See the corrected status
 > below.
@@ -473,7 +474,7 @@ The orchestrator is wired into `MessageDispatchEngine` via domain-specific wirin
 | Component | Location | Notes |
 |-----------|----------|-------|
 | Dispatchers | `dispatchers/` (6 files) | `dispatcher_catalog_request.py`, `dispatcher_node_heartbeat.py`, `dispatcher_node_introspected.py`, `dispatcher_node_registration_acked.py`, `dispatcher_runtime_tick.py`, `dispatcher_topic_catalog_query.py` |
-| Handlers | `handlers/` (6 files) | One handler per dispatched event; each delegates its decision to `RegistrationReducerService` |
+| Handlers | `handlers/` (6 files) | One handler per dispatched event; each delegates its decision to `RegistrationReducerService` except the two catalog handlers (`HandlerTopicCatalogQuery`, `HandlerCatalogRequest`), which serve topic-catalog requests |
 | Reducer service | `services/registration_reducer_service.py` | Pure-function reducer: `decide_introspection`, `decide_ack`, `decide_heartbeat`, `decide_timeout`. Zero I/O. |
 | Domain wiring | `wiring.py` | Registers dispatchers with `MessageDispatchEngine`; constructs `ProjectionReaderRegistration` and injects it into handlers |
 | Timeout coordination | `timeout_coordinator.py` | Coordinates `RuntimeTick` → `ServiceTimeoutScanner` → `ServiceTimeoutEmitter`, using the injected tick time (never system clock) |
@@ -486,10 +487,9 @@ The orchestrator is wired into `MessageDispatchEngine` via domain-specific wirin
 | Contract | **Complete** | `contract.yaml` | Full workflow definition with coordination rules |
 | Protocols | **Complete** | `protocols.py` | `ProtocolReducer`, `ProtocolEffect` defined |
 | Models | **Complete** | `models/` | Input, output, intent, state models |
-| README | **Complete** | `README.md` | This file |
-| Effect Node | **Complete** | `nodes/effects/registry_effect.py` | Alias at `nodes/node_registry_effect/` |
+| Effect Node | **Complete** | `nodes/node_registry_effect/` (`registry_effect.py`, `node.py`, `contract.yaml`) | Executes registration operations (`register_node`, `deregister_node`, `retry_partial_failure`) against PostgreSQL |
 | Reducer Impl | **Complete** | `services/registration_reducer_service.py` | Wired into all 4 handlers (introspected, ack, heartbeat, runtime-tick) |
-| Projection Reader | **Complete** | `omnibase_spi.protocols` (the tracking ticket, `omnibase_spi#44`) | `ProtocolProjectionReader` resolved as a contract dependency; `ProjectionReaderRegistration` implementation wired in `wiring.py` |
+| Projection Reader | **Complete** | `omnibase_spi.protocols` (`omnibase_spi#44`) | `ProtocolProjectionReader` resolved as a contract dependency; `ProjectionReaderRegistration` implementation wired in `wiring.py` |
 | Dispatch wiring | **Complete** | `wiring.py` | Registers all 6 dispatchers with `MessageDispatchEngine` |
 | Timeout coordination | **Complete** | `timeout_coordinator.py` | Contract-driven time injection via `RuntimeTick`; not implicit dispatch context |
 
@@ -501,5 +501,5 @@ The orchestrator is wired into `MessageDispatchEngine` via domain-specific wirin
 
 ## Related Documentation
 
-- Registration Workflow - Complete registration flow documentation
-- Validation Exemptions (`../../validation/validation_exemptions.yaml`) - Exemption for domain-grouped protocols
+- [Registration Workflow](../architecture/registration-workflow.md) - Complete registration flow documentation
+- Validation Exemptions (`src/omnibase_infra/validation/validation_exemptions.yaml`) - Exemption for domain-grouped protocols

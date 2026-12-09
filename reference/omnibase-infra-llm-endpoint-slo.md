@@ -172,6 +172,4 @@ appropriate endpoint from the table above.
 
 ## Related Documentation
 
-- ADR-004: Performance Baseline Thresholds - Calibration methodology for E2E registration tests
-- `~/.claude/CLAUDE.md` — "LLM Inference" section (operator machine config, not tracked in this repo) - Authoritative endpoint list and selection guide
-- docs/performance/README.md - Performance documentation index
+- [Performance Baseline Thresholds](omnibase-infra-adr-performance-baseline-thresholds.md) - Calibration methodology for E2E registration tests
