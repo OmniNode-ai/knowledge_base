@@ -67,7 +67,6 @@ Pydantic's default ignores unknown fields, so a typo in a request field name is 
 ### 1. Swallowing exceptions
 
 ```python
-# BAD: the caller sees an empty result and never learns the write failed
 try:
     self._repository.upsert_user(request.user_id, request.email)
 except Exception:
@@ -124,10 +123,6 @@ A cache or result list kept on a handler instance grows without bound and makes 
 ### 1. Testing only the happy path
 
 Every `raise ModelOnexError` in a handler deserves a test that triggers it and asserts on `error_code`. Every model constraint (`min_length`, `gt`, a `Literal`) deserves one test that it rejects bad input with `pydantic.ValidationError`.
-
-### 2. Reaching real services from unit tests
-
-A handler that builds its own database or HTTP client cannot be tested without one.
 
 ### 3. Forgetting that `async def handle` needs an async test
 

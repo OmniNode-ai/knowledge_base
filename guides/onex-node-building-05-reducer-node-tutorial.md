@@ -27,7 +27,7 @@ A REDUCER folds events into state. Written as a function it is
 delta(state, event) -> (new_state, intents[])
 ```
 
-and it is **pure**: no I/O, no clock, no hidden instance state. The same state and event always give the same new state. When the fold decides that something should happen in the outside world (a log line, a write, a notification), the reducer does not do it. It returns an **intent**, a typed description of the side effect, and an EFFECT node carries it out.
+and it is **pure**: no I/O, no clock. The same state and event always give the same new state. When the fold decides that something should happen in the outside world (a log line, a write, a notification), the reducer does not do it. It returns an **intent**, a typed description of the side effect, and an EFFECT node carries it out.
 
 As a node, a reducer has the same handler shape as every other kind: `handle(self, request: ModelX) -> ModelY`. The two arguments and two results of `delta` are composed into one request and one response. omnibase_core's own compliance report reducer (`omnibase_core/nodes/node_compliance_report_reducer/`) does exactly this: its request model holds `state` and `check_result`, and its response model holds the new `state` and the `intents`.
 
