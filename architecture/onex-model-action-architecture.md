@@ -13,6 +13,8 @@ refs: []
 
 # ModelAction Architecture
 
+> **See Also**: [ONEX Terminology](../reference/onex-terminology.md) for canonical definitions. This document expands on the **Action** concept from the terminology reference.
+
 ## What a ModelAction is
 
 `ModelAction` is the command an orchestrator hands to another node. An orchestrator in ONEX coordinates a workflow: it decides which step runs next and in what order, but it does no I/O itself. Instead of calling a compute node or writing to a database, it builds a `ModelAction` that says what kind of work is wanted, which node type should do it, and with what input, and returns that action as data. Whatever runs the orchestrator then delivers the action to the target node.

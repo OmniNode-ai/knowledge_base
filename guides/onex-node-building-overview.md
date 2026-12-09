@@ -41,7 +41,7 @@ from omnibase_core.nodes import NodeCompute, NodeEffect, NodeReducer, NodeOrches
 # All nodes must use the FSM/workflow-driven implementations above
 ```
 
-> **Terminology Reference**: For canonical definitions of ONEX concepts (Event, Intent, Action, Reducer, Orchestrator, Effect, Handler, Projection, Runtime), see the [ONEX Terminology Guide](../reference/onex-terminology-guide.md).
+> **Terminology Reference**: For canonical definitions of ONEX concepts (Event, Intent, Action, Reducer, Orchestrator, Effect, Handler, Projection, Runtime), see the [ONEX Terminology](../reference/onex-terminology.md) reference.
 
 ## Fundamental Concept: Nodes Are Thin Shells
 
@@ -106,7 +106,6 @@ Each tutorial takes you from zero to a working, tested node:
 
 - 07. Patterns Catalog - Common patterns with code
 - 08. Common Pitfalls - What to avoid
-- 10. Agent Templates - Agent-friendly structured templates
 
 ## Quick Start
 
@@ -120,7 +119,6 @@ Each tutorial takes you from zero to a working, tested node:
 **Built nodes before?** Jump to:
 
 - Patterns Catalog for reusable patterns
-- Agent Templates for structured templates
 
 ## Development Notes
 
@@ -130,9 +128,6 @@ This guide is designed to be developer-friendly with:
 - ✅ **Complete code examples**: Copy-paste ready
 - ✅ **Step-by-step instructions**: Actionable numbered steps
 - ✅ **Validation checkpoints**: Verify success at each stage
-- ✅ **Template library**: Reusable structured templates
-
-See Agent Templates for specialized agent-focused content.
 
 ## Prerequisites
 

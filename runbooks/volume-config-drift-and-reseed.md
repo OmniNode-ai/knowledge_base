@@ -1,6 +1,6 @@
 ---
 type: runbook
-status: current
+status: stale
 date: "2026-07-21"
 title: "Volume Config Drift Gate + Re-seed Procedure"
 topics: [omnibase-infra, volume, config, drift, reseed]
@@ -8,6 +8,8 @@ refs: []
 ---
 
 # Volume Config Drift Gate + Re-seed Procedure
+
+> **Stale: this page describes how the delegation contract was rendered to a volume as it was, and is kept for reference.** The contract is now rebuilt from its base contract and lane overlay on every runtime start, so the re-seed steps no longer apply; the current behaviour is in `render_bifrost_delegation_contract.py` and `config_provenance.py` under `src/omnibase_infra/runtime/` in the `omnibase_infra` repository.
 
 ## Problem
 

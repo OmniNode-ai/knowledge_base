@@ -13,6 +13,8 @@ refs: []
 
 # ModelIntent Architecture
 
+> **See Also**: [ONEX Terminology](../reference/onex-terminology.md) for canonical definitions. This document expands on the **Intent** concept from the terminology reference.
+
 ## What an intent is
 
 An intent is a side effect written down as data instead of performed. A reducer in ONEX is meant to be a pure function of its input,

@@ -1,6 +1,6 @@
 ---
 type: guide
-status: current
+status: stale
 date: "2026-09-02"
 title: "Testing Guide - omnibase_core"
 topics:
@@ -12,6 +12,8 @@ refs: []
 <!-- Migrated from omnibase_core:docs/guides/TESTING_GUIDE.md on 2026-09-02 -->
 
 # Testing Guide - omnibase_core
+
+> **Stale: this page describes the `omnibase_core` test setup as it was, and is kept for reference.** Its CI pipeline, pytest settings and several sample calls no longer match the code; the current setup is the `[tool.pytest.ini_options]` section of `pyproject.toml` and the `tests/` tree in the `omnibase_core` repository.
 
 **Status**: ✅ Complete
 
