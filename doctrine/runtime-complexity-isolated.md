@@ -54,7 +54,7 @@ A developer adds a capability as a node, a `contract.yaml` and a handler, in the
 
 ## Example: replay proven without a cluster
 
-`node_delivery_replay_projection_compute` is a pure COMPUTE node whose contract marks its lifecycle as experimental. Its contract says it is "Directly-invoked only (no Kafka producer/consumer)" and that "Determinism is proven in-process/in-test — no live bus/DB/cluster dependency". The replay logic lives in one contracted node with no I/O, so its claim, that the same sequence always yields the same checksum and cursor, is proven by replay validation in a test, and the runtime calls the same node through its contract.
+`node_delivery_replay_projection_compute` is a pure COMPUTE node whose contract marks its lifecycle as experimental. Its contract says it is "Directly-invoked only (no Kafka producer/consumer)" and that "Determinism is proven in-process/in-test — no live bus/DB/cluster dependency". The replay logic lives in one contracted node with no I/O, so its claim, that the same sequence always yields the same checksum and cursor, is proven by replay validation in a test, and when the node is invoked the runtime resolves the same handler through its contract.
 
 ## What breaking it looks like
 
@@ -63,7 +63,7 @@ A new script dropped into `scripts/` is refused by the canonical-file-shape chec
 ## Where the code does otherwise
 
 - The canonical-file-shape baseline in `omnibase_infra` still lists many code files outside the canonical locations, including tools named on these doctrine pages, such as `src/omnibase_infra/runtime/freshness_monitor.py`, `scripts/validation/check_migration_class.py` and `scripts/ci/c28_consumer_flow_probe.py`. The ratchet stops growth; it does not move them.
-- The purity validator honours a per-line suppression, `# node-purity-ok: <reason>`. In `omnimarket` the `node-purity` hook covers compute and reducer nodes only, and an explicit list of older handler files is excluded from it.
+- The purity validator honours a per-line suppression, `# node-purity-ok: <reason>`. In `omnimarket` the `node-purity` hook covers compute and reducer nodes only, and an explicit list of files is excluded from it.
 
 ## Related
 

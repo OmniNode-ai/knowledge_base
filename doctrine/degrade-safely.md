@@ -27,7 +27,7 @@ The system must not:
 
 ## What this means in practice
 
-A projection declares in its contract what it does when it falls behind; a projection contract cannot be built without making that choice. A consumer that cannot write a row for a valid event holds its place in the stream rather than moving past it, and a message the system cannot handle goes to a dead-letter topic with a reason rather than being dropped or reinterpreted.
+A projection contract (`ModelProjectionContract`) declares what the projection does when it falls behind, and it cannot be built without making that choice. A consumer that cannot write a row for a valid event holds its place in the stream rather than moving past it, and a message the system cannot handle goes to a dead-letter topic with a reason rather than being dropped or reinterpreted.
 
 So a developer does not wrap a write in an exception handler that carries on regardless, does not fill in a default for a field that never arrived, and does not let a reader serve stale rows unless the staleness is visible. An outage that shows up as lag is acceptable; an outage that shows up as nothing at all is not (see [Fail Fast and Loud](fail-fast-and-loud.md)).
 
@@ -57,5 +57,6 @@ Committing the offset after a failed write is the classic break: lag reads zero,
 ## Where the code does otherwise
 
 - In `omnibase_infra` source, nothing outside its own module and its tests constructs `ServiceFreshnessMonitor`. The monitor is tested, but the runtime source does not start it, so the degraded and recovered events have no producer unless something else does.
+- The projections registered in `omnibase_infra` are the only ones in source described by a `ModelProjectionContract`; the projection nodes in `omnimarket` declare no `degraded_semantics`.
 - No source in `omnibase_core`, `omnibase_infra` or `omnimarket` reads `degraded_semantics` to change what a reader is served. The only consumer is the freshness monitor, which copies the declared behaviour into the degraded event.
 - A projection whose freshness query fails, or returns no rows, is skipped for that cycle with a log line: it is neither marked degraded nor recovered.

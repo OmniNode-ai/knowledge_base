@@ -30,7 +30,7 @@ A developer writing a schema change splits it into an additive step that the run
 
 ## Where it is enforced
 
-- **Every schema migration declares its class.** In `omnibase_infra`, `config/migration_classes.yaml` gives each forward migration under `docker/migrations` one of three classes: `expand-only` (additive and backward-compatible with older code), `forward-only` (anything else), or `contract` (the destructive half of an expand/contract pair). `scripts/validation/check_migration_class.py` refuses an undeclared migration, a stale entry, and a destructive statement declared `expand-only`; when it cannot prove a file additive, it reports a finding. It runs as the pre-commit hook `onex-check-migration-class` and in the `node-migration-declaration-check` job of `.github/workflows/ci.yml`, whose next step checks that applied node migrations are append-only.
+- **Each `omnibase_infra` migration declares its class.** `config/migration_classes.yaml` gives each forward migration under `docker/migrations` one of three classes: `expand-only` (additive and backward-compatible with older code), `forward-only` (anything else), or `contract` (the destructive half of an expand/contract pair). `scripts/validation/check_migration_class.py` refuses an undeclared migration, a stale entry, and a destructive statement declared `expand-only`; when it cannot prove a file additive, it reports a finding. It runs as the pre-commit hook `onex-check-migration-class` and in the `node-migration-declaration-check` job of `.github/workflows/ci.yml`, whose next step checks that applied node migrations are append-only.
 - **Rollback is earned, not assumed.** A `forward-only` or `contract` migration is a rollback barrier: no composition older than it is an eligible rollback candidate. The one way to lift a barrier is a recorded run of the paired down-migration in `config/migration_down_executions.yaml`, written only by `scripts/migrations/record_down_migration_execution.py`. That script applies forward, down and forward again in a fresh database, records PASS only when the down step restored the earlier catalog exactly, and binds the record to the sha256 of both scripts. The file header puts it plainly: "A down-script existing on disk lifts nothing."
 
 ## Example: shadow routing
@@ -43,7 +43,9 @@ A destructive statement in a migration declared `expand-only` fails the class ch
 
 ## Where the code does otherwise
 
-Many migrations in the registry are declared `forward-only`, which makes each a rollback barrier, and only a few have a recorded down-migration run. The `contract` class is defined but no migration is declared with it. Recovery from most non-additive schema changes is therefore a forward repair, not a rollback.
+In `omnibase_infra`, many migrations are declared `forward-only`, which makes each a rollback barrier, and only a few have a recorded down-migration run. The `contract` class is defined but no migration is declared with it. Recovery from most non-additive schema changes there is therefore a forward repair, not a rollback.
+
+The declarations cover only the migrations under `omnibase_infra` `docker/migrations`. Migrations kept in other repositories, such as `omnidash` `db/migrations` and `omnimemory` `deployment/database/migrations`, declare no class, and the checker does not read them.
 
 ## Related records
 
