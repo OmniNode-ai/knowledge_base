@@ -19,7 +19,7 @@ summary: "Defines the Pure FSM Reducer pattern, in which Reducer nodes operate a
 
 A reducer in ONEX is the node kind that holds state. The pattern it follows is a pure state machine: from the current state and its input it computes the next state, and it performs no side effects itself.
 
-An **intent** is a typed description of a side effect ("persist this state", "record this metric"). Keeping I/O out of the reducer is what makes it deterministic, replayable and testable without a database or a bus.
+An **intent** is a typed description of a side effect ("persist this state", "record this metric").
 
 ## Form 1: a reducer handler that returns projections
 

@@ -16,7 +16,7 @@ summary: "Defines the canonical execution shapes for the ONEX Four-Node Architec
 
 ## What an execution shape is
 
-An **execution shape** is one allowed pairing of a message category with the kind of node that may receive it. The shapes answer one question when you design a flow: *if I put this kind of message on a topic, which kind of node is allowed to consume it?* What a node may send back out is a second, separate rule, enforced on the handler's output model. Both rules are described below.
+An **execution shape** is one allowed pairing of a message category with the kind of node that may receive it. The shapes answer one question when you design a flow: *if I put this kind of message on a topic, which kind of node is allowed to consume it?* What a node may send back out is a second, separate rule. Both rules are described below.
 
 ## How it works
 
@@ -53,7 +53,7 @@ An **execution shape** is one allowed pairing of a message category with the kin
    assert "No canonical shape" in bad.rationale
    ```
 
-5. **The output is checked against the node kind.** A handler returns a `ModelHandlerOutput` (`src/omnibase_core/models/dispatch/model_handler_output.py`). Its model validator, `validate_node_kind_constraints`, rejects an output that breaks the table below by raising `ModelOnexError` with error code `CONTRACT_VIOLATION`, and it runs when the output is built:
+5. **The output is checked against the node kind.** The `ModelHandlerOutput` model validator, `validate_node_kind_constraints`, rejects an output that breaks the table below by raising `ModelOnexError` with error code `CONTRACT_VIOLATION`, and it runs when the output is built:
 
    | Node kind | `events` | `intents` | `projections` | `result` |
    |---|---|---|---|---|
@@ -65,7 +65,7 @@ An **execution shape** is one allowed pairing of a message category with the kin
 
 A reducer folds events into state and returns the new state as a projection (a read-optimised view of that state). A compute node transforms a typed input into a typed result with no side effects.
 
-Node registration in `omnibase_infra` is a working example of the first step. The registration orchestrator's contract (`src/omnibase_infra/nodes/node_registration_orchestrator/contract.yaml`) subscribes to `onex.evt.platform.node-introspection.v1` and lists `onex.evt.platform.node-registration-result.v1` and `onex.evt.platform.node-registration-rejected.v1` among its publish topics. Its introspection handler (`handlers/handler_node_introspected.py`) returns a `ModelHandlerOutput` with `node_kind` ORCHESTRATOR carrying the events and intents of its registration decision, and empty `projections` and no `result`. [Execution Shape Examples](onex-execution-shape-examples.md) shows one real node per shape.
+The registration orchestrator's contract (`src/omnibase_infra/nodes/node_registration_orchestrator/contract.yaml`) subscribes to `onex.evt.platform.node-introspection.v1` and lists `onex.evt.platform.node-registration-result.v1` and `onex.evt.platform.node-registration-rejected.v1` among its publish topics. Its introspection handler (`handlers/handler_node_introspected.py`) returns a `ModelHandlerOutput` with `node_kind` ORCHESTRATOR carrying the events and intents of its registration decision, and empty `projections` and no `result`. [Execution Shape Examples](onex-execution-shape-examples.md) shows one real node per shape.
 
 ## Where it lives
 
