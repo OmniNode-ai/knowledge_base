@@ -11,7 +11,7 @@ refs: []
 
 ## Summary
 
-Every message on the ONEX event bus is wrapped in `ModelEventEnvelope[T]`, defined in `omnibase_core` at `src/omnibase_core/models/events/model_event_envelope.py`. The field names below are the names that model declares. Use them exactly: the model is `extra="forbid"`, so a field it does not declare is rejected with a validation error, not ignored.
+Messages on the ONEX event bus travel in an envelope, `ModelEventEnvelope[T]`, defined in `omnibase_core` at `src/omnibase_core/models/events/model_event_envelope.py`. The field names below are the names that model declares. Use them exactly: the model is `extra="forbid"`, so a field it does not declare is rejected with a validation error, not ignored.
 
 How the envelope is built and carried through the runtime is described in [Envelope Flow Architecture](../architecture/onex-envelope-flow-architecture.md).
 
@@ -22,7 +22,7 @@ How the envelope is built and carried through the runtime is described in [Envel
 | `payload` | `T` | required | The wrapped message |
 | `envelope_id` | `UUID` | new `uuid4()` | Unique id of this envelope |
 | `envelope_timestamp` | `datetime` | now, UTC | When the envelope was created |
-| `correlation_id` | `UUID \| None` | `None` | Shared by every message that belongs to one request |
+| `correlation_id` | `UUID \| None` | `None` | Correlation id for request tracing |
 | `parent_envelope_id` | `UUID \| None` | `None` | `envelope_id` of the envelope whose consumption caused this one; `None` means the start of a chain. Must not equal `envelope_id` |
 | `source_tool` | `str \| None` | `None` | Tool that created the event |
 | `target_tool` | `str \| None` | `None` | Intended recipient tool |
@@ -32,7 +32,7 @@ How the envelope is built and carried through the runtime is described in [Envel
 | `payload_type` | `str \| None` | `None` | Class name of the payload model |
 | `payload_schema_version` | `ModelSemVer \| None` | `None` | Schema version of the payload type |
 | `priority` | `int`, 1 to 10 | `5` | 10 is highest |
-| `timeout_seconds` | `int \| None`, greater than 0 | `None` | Timeout for handling the message |
+| `timeout_seconds` | `int \| None`, greater than 0 | `None` | Timeout in seconds |
 | `retry_count` | `int`, 0 or more | `0` | 0 is the first attempt |
 | `request_id` | `UUID \| None` | `None` | Request id for tracing |
 | `trace_id` | `UUID \| None` | `None` | Distributed trace id |
@@ -58,7 +58,7 @@ Because the envelope refuses undeclared fields, a consumer on an `omnibase_core`
 
 ## Example producer
 
-The Claude Code hook publisher in `omniclaude` (`src/omniclaude/handlers/handler_hook_local_bus_publish.py`) writes an envelope as plain JSON to a local bus proxy. Its `build_body` function builds:
+The Claude Code hook publisher in `omniclaude` (`src/omniclaude/handlers/handler_hook_local_bus_publish.py`) posts an envelope as plain JSON to the host's local bus proxy (an HTTP proxy in front of the bus). Its `build_body` function builds a request body whose record value is this envelope:
 
 ```python
 envelope = {

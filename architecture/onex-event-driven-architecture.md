@@ -32,7 +32,7 @@ How a single message is unwrapped, handed to a handler and re-wrapped is covered
 
 Paths are relative to each repository's `src/<package>/` directory.
 
-Node code does not use any of these directly. A node declares what it consumes and produces in its `contract.yaml`, and its handler is a typed method, `handle(self, request: ModelX) -> ModelY`. The runtime in `omnibase_infra` owns every consumer and producer.
+Node code does not use any of these directly. A node declares what it consumes and produces in its `contract.yaml`, and its handler is a typed method, `handle(self, request: ModelX) -> ModelY`. For a node, the Kafka consumers and producers are created by the runtime in `omnibase_infra`, not by the node.
 
 ## Topics
 
@@ -42,7 +42,7 @@ Topic names follow one pattern, checked in `omnibase_core` (`src/omnibase_core/t
 onex.{kind}.{producer}.{event-name}.v{n}
 ```
 
-`kind` is one of `cmd` (a command: a request for something to be done), `evt` (an event: a fact that happened), `intent` (a described side effect for another node to carry out), `snapshot`, or `dlq` (a dead-letter topic). Topic names carry no environment prefix; the environment is part of the consumer group name instead.
+`kind` is one of `cmd` (a command: a request for something to be done), `evt` (an event: a fact that happened), `intent` (a described side effect for another node to carry out), `snapshot`, or `dlq` (a dead-letter topic). Topic names carry no environment prefix; the environment is part of the consumer group name instead (see [Envelope Flow Architecture](onex-envelope-flow-architecture.md)).
 
 Topics are declared in the node's contract, never written into application code:
 
@@ -67,7 +67,7 @@ event_bus:
 | `ProtocolEventBusLifecycle` | `start()`, `shutdown()`, `close()`, `health_check()` |
 | `ProtocolEventBus` | All three combined |
 
-`omnibase_infra` provides `EventBusKafka` for real deployments and `EventBusInmemory` for local runs and tests. The same handler code runs on either.
+`omnibase_infra` provides `EventBusKafka`, the Kafka-backed bus, and `EventBusInmemory`, an in-memory bus. Handlers never see the bus, so the same handler code runs on either.
 
 ## Message kinds and execution shapes
 
@@ -85,14 +85,14 @@ See [Canonical Execution Shapes](onex-canonical-execution-shapes.md) for example
 
 ## What each archetype may output
 
-ONEX has four node archetypes: EFFECT (talks to the outside world), COMPUTE (pure transformation), REDUCER (folds events into state) and ORCHESTRATOR (coordinates multi-step work). Each may produce only certain kinds of output. `ModelHandlerOutput` (`src/omnibase_core/models/dispatch/model_handler_output.py`) enforces this in a validator and raises a contract-violation error otherwise:
+ONEX has four core node archetypes: EFFECT (talks to the outside world), COMPUTE (pure transformation), REDUCER (folds events into state) and ORCHESTRATOR (coordinates multi-step work). Each may produce only certain kinds of output. `ModelHandlerOutput` (`src/omnibase_core/models/dispatch/model_handler_output.py`) enforces this in a validator and raises a contract-violation error otherwise:
 
 | Archetype | events | intents | projections | result |
 |-----------|--------|---------|-------------|--------|
 | ORCHESTRATOR | yes | yes | no | no |
 | REDUCER | no | no | yes | no |
 | EFFECT | yes | no | no | no |
-| COMPUTE | no | no | no | required |
+| COMPUTE | no | no | no | required (a void compute may omit it) |
 
 A *projection* is a write to a read model, the state other parts of the system query. Under these rules a reducer does not publish events or emit intents, and ORCHESTRATOR is the only archetype whose `ModelHandlerOutput` may carry intents.
 
@@ -100,9 +100,9 @@ A handler with the canonical signature returns its own result model rather than 
 
 ## Intents and how they reach effect nodes
 
-An intent describes a side effect without performing it. Core platform intents (registration, persistence, lifecycle) are a typed union in `omnibase_core.models.intents`. For other workflows the general-purpose model is `ModelIntent` (`src/omnibase_core/models/reducer/model_intent.py`), with fields `intent_id`, `intent_type` (a string such as `log_event` or `write`), `target`, `payload`, `priority` (1 to 10, higher is more urgent), `lease_id` and `epoch`. `payload` must be a typed model that satisfies `ProtocolIntentPayload`; a plain dict is not accepted.
+An intent describes a side effect without performing it. Core platform intents (registration, persistence, lifecycle) are a typed union in `omnibase_core.models.intents`. For other workflows the general-purpose model is `ModelIntent` (`src/omnibase_core/models/reducer/model_intent.py`), with fields `intent_id`, `intent_type` (a string such as `log_event` or `write`), `target`, `payload`, `priority` (1 to 10, higher is more urgent), `lease_id` and `epoch`. `payload` is typed as `ProtocolIntentPayload`: use one of the typed payload models from `omnibase_core.models.reducer.payloads`.
 
-A contract states which effect node carries out each intent type in an `intent_consumption` block, read as `ModelContractIntentConsumption`. From `omnibase_infra`, `src/omnibase_infra/nodes/node_build_loop_projection_compute/contract.yaml`:
+A contract states which effect node carries out each intent type in an `intent_consumption` block, whose schema is `ModelContractIntentConsumption`. From `omnibase_infra`, `src/omnibase_infra/nodes/node_build_loop_projection_compute/contract.yaml`:
 
 ```yaml
 intent_consumption:
@@ -116,23 +116,21 @@ The applier always works in the same order: projections, then intents, then outp
 
 ## When a message cannot be processed
 
-The subscription wiring (`event_bus_subcontract_wiring.py`) sorts failures into two classes:
+`EventBusSubcontractWiring` (`event_bus_subcontract_wiring.py`) sorts failures into two classes. The contract auto-wiring path (`auto_wiring/handler_wiring.py`) builds its own consume callback with separate retry and dead-letter handling, which this page does not describe.
 
 - **Content errors**: schema validation failures, malformed JSON, configuration errors. Retrying will not help. The default is `dlq_and_commit`: the message is written to a dead-letter topic and its offset is committed.
 - **Infrastructure errors**: timeouts, lost connections, unavailable services (`RuntimeHostError` and its subclasses). These may clear on retry. The wiring counts attempts per correlation id against its retry budget. Until the budget is spent, the error is raised and the offset is not committed, so the broker delivers the message again. When the budget is spent, the default is `fail_fast`: the same, without a dead-letter write.
 
 Both defaults come from `ModelDlqConfig` (`src/omnibase_infra/models/event_bus/model_dlq_config.py`, fields `on_content_error` and `on_infra_exhausted`), and the retry budget from `ModelConsumerRetryConfig` (`model_consumer_retry_config.py` in the same directory: `max_attempts`, `backoff_ms`, `backoff_multiplier`, `backoff_strategy`, `max_backoff_ms`, `jitter_enabled`).
 
-Dead-letter topics always have the form `onex.dlq.*`, derived from the original topic by `get_dlq_topic_for_original` (`src/omnibase_infra/event_bus/topic_constants.py`). A failure on a message read from a dead-letter topic is logged and its offset committed; it is not written to another dead-letter topic. The offset is committed only after the dead-letter write is confirmed; if it is not, the message is delivered again.
-
-`omnibase_core` also has descriptor models for retry and circuit breaking, `ModelDescriptorRetryPolicy` and `ModelDescriptorCircuitBreaker`, which a handler's descriptor can carry as `retry_policy` and `circuit_breaker`. They are separate from the bus consumer's retry budget above.
+By default a dead-letter topic is derived from the original topic by `get_dlq_topic_for_original` (`src/omnibase_infra/event_bus/topic_constants.py`) and has the form `onex.dlq.*`; a contract can also declare its own `dlq_topics`. A failure on a message read from a dead-letter topic is logged and its offset committed; it is not written to another dead-letter topic. When dead-lettering is enabled, the offset is committed only after the dead-letter write is confirmed; if it is not, the message is delivered again.
 
 ## Ordering and duplicates
 
 - Delivery is at least once. A message can arrive more than once, after a redelivery or a retry.
 - Output events get a deterministic `envelope_id`, `uuid5(correlation_id, "<event class name>:<index>")`, so a redelivered input produces the same output ids and a consumer can drop repeats by id.
 - Order holds only within a partition. The runtime keys each output event by the first of `entity_id`, `node_id`, `session_id` or `correlation_id` found on the payload, so events about one entity land on the same partition in order. An event with none of these fields has no key and no ordering guarantee.
-- Every published envelope carries the `correlation_id` of the request it belongs to, and `parent_envelope_id`, the id of the envelope whose consumption caused it.
+- An envelope the runtime publishes in response to a consumed message carries that message's `correlation_id` and a `parent_envelope_id`, the id of the consumed envelope.
 
 ## Testing
 
