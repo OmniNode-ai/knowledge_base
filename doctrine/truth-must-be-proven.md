@@ -28,7 +28,7 @@ Local artifacts, scratch files, and ephemeral logs are not completion evidence.
 
 ## What this means in practice
 
-Work is not done because a command exited 0 on the author's machine, a log line said "success" or a status field changed. It is done when a check that someone else can run, against state outside the author's workstation, shows the outcome, and when that same check would have failed without the change. A developer writes the evidence for a change as executable checks committed beside it, not as prose in a ticket or a pull request.
+Work is not done because a command exited 0 on the author's machine, a log line said "success" or a status field changed.
 
 ## Where it is enforced
 
