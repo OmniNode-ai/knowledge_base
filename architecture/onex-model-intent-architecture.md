@@ -15,7 +15,7 @@ refs: []
 
 # ModelIntent Architecture
 
-> **See Also**: ONEX Terminology Guide for canonical definitions. This document expands on the **Intent** concept from the terminology guide.
+> **See Also**: [ONEX Terminology](../reference/onex-terminology.md) for canonical definitions. This document expands on the **Intent** concept from the terminology reference.
 
 ## Overview
 
