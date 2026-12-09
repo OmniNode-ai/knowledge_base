@@ -28,9 +28,8 @@ to a message category is on [Message category to topic mapping](../architecture/
    [Repository map and runtime concepts](../architecture/repository-map-and-runtime-concepts.md).
    Names that several repositories share are in `omnibase_core.topics.TopicBase`;
    `build_topic(base)` validates one and returns it unchanged.
-   `omnibase_core/contracts/topic_registry.yaml` records registered topics with an owner, a
-   `schema_ref` naming the payload model, and a durability tier (`durable`, `transient` or
-   `ephemeral`).
+   `omnibase_core/contracts/topic_registry.yaml` records registered topics with an owner and a
+   durability tier (`durable`, `transient` or `ephemeral`).
 
 2. **Check the name.**
 
