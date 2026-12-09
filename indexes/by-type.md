@@ -313,6 +313,7 @@ Knowledge base artifacts grouped by type.
 - **[Getting Started: Self-Hosting the Full Stack](../guides/getting-started-self-hosted.md)** — current
 - **[Run a status check before delegating a task](../guides/run-a-status-check-before-delegating.md)** — current. For a developer who finished Connect your first service to OmniNode. Add a second node, gated_delegate, that asks your status service about a named service and starts a delegated task only when the answer is healthy. It runs as onex node gated_delegate and leaves ordinary onex delegate calls alone. Today delegation has no extension slot, so the node wraps it.
 - **[What OmniNode is, and where it stands](../guides/what-is-omninode.md)** — current
+- **[Validate the OmniMarket RightModeler integration](../guides/omnimarket-rightmodeler-validation.md)** — draft. Validate the client, durable state and runtime terminal wiring without treating synthetic responses as model-quality evidence.
 
 ## Reference
 
@@ -432,3 +433,4 @@ Knowledge base artifacts grouped by type.
 - **[Database Index Monitoring Runbook](../runbooks/omnibase-infra-database-index-monitoring.md)** — current
 - **[Dead Letter Queue (DLQ) Replay Guide](../runbooks/omnibase-infra-dlq-replay.md)** — stale
 - **[Event Bus Operations Runbook](../runbooks/omnibase-infra-event-bus-operations.md)** — current
+- **[OmniMarket RightModeler model-swap validation](../runbooks/omnimarket-rightmodeler-model-swap-validation.md)** — draft. Configure the proposed HTTP evidence boundary and durable recovery state. A compatible operator-provided service and aligned package releases remain prerequisites.
