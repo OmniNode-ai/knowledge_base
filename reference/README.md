@@ -30,7 +30,6 @@ API surface pages, migrated out of the `omnibase_core` repository.
 - [`onex-error-code-standards.md`](onex-error-code-standards.md) — ONEX Error Code Standards
 - [`onex-file-headers.md`](onex-file-headers.md) — File Header Conventions
 - [`onex-naming-conventions.md`](onex-naming-conventions.md) — ONEX Naming Conventions
-- [`onex-terminology-guide.md`](onex-terminology-guide.md) — Terminology Guide
 - [`onex-version-semantics.md`](onex-version-semantics.md) — Version Field Semantics in ONEX Models
 - [`omnibase-core-api-documentation.md`](omnibase-core-api-documentation.md) — ONEX Core Public API Reference
 - [`omnibase-core-contract-validator-api.md`](omnibase-core-contract-validator-api.md) — Contract Validator API
@@ -56,14 +55,13 @@ API surface pages, migrated out of the `omnibase_core` repository.
 ## Cross-repository standards
 
 Conventions that apply in more than one repository: event envelope field names, the
-database boundary, typed metadata, documentation layout, test harness bindings and the
-agent instruction file template.
+database boundary, typed metadata, test harness bindings and the agent instruction file
+template.
 
 - [`agent-md-template.md`](agent-md-template.md) — AGENT.md Template
 - [`db-boundary-policy.md`](db-boundary-policy.md) — DB Boundary Policy
 - [`dual-binding-cases.md`](dual-binding-cases.md) — Dual-Binding Test Cases — the Harness Convention
 - [`event-envelope-field-names.md`](event-envelope-field-names.md) — Event Envelope Canonical Field Names
-- [`standard-doc-layout.md`](standard-doc-layout.md) — Standard Documentation Layout
 - [`typed-metadata-policy.md`](typed-metadata-policy.md) — Typed-Metadata Policy
 
 ## omnibase_infra
