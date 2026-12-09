@@ -33,11 +33,11 @@ Cross-source global ordering is valid only when a shared ingest ledger, or equiv
 - A Kafka offset orders events only within one partition of one topic. Comparing positions across topics or partitions needs a shared authority that assigns comparable values.
 - An event time is the time the producer recorded. A consumer does not stamp one with its own clock, and does not guess an offset for a timestamp that has none.
 
-No source field named `event_time_ms` exists today; the event-time rule above applies to whichever event-time field a projection uses, such as the envelope's `envelope_timestamp`.
+No field named `event_time_ms` exists in the platform code today; the event-time rule above applies to whichever event-time field a projection uses, such as the envelope's `envelope_timestamp`.
 
 ## Where it is enforced today
 
-- **The ordering contract.** `omnibase_infra` declares `ModelProjectionOrderingContract` in `src/omnibase_infra/models/projection/model_projection_ordering_contract.py`, with `projection_table`, `primary_order_field`, `tie_breaker_field`, `direction` and `non_authoritative_fields`. Its one registered instance is:
+- **The ordering contract.** `omnibase_infra` declares `ModelProjectionOrderingContract` in `src/omnibase_infra/models/projection/model_projection_ordering_contract.py`, with `projection_table`, `primary_order_field`, `tie_breaker_field`, `direction` and `non_authoritative_fields`. The registered instance, for the `dispatch_eval_results` table, is:
 
   ```python
   DISPATCH_EVAL_RESULTS_ORDERING_CONTRACT = ModelProjectionOrderingContract(
@@ -51,7 +51,7 @@ No source field named `event_time_ms` exists today; the event-time rule above ap
 
   `test_dispatch_eval_results_projection_ordering_contract_registered` in `tests/unit/db/test_dispatch_eval_results_migration.py` pins each field, and the same file checks that the table's migration creates the `evaluated_at desc` index.
 - **The cursor contract.** Every `ModelProjectionContract` (`src/omnibase_infra/models/projection/model_projection_contract.py`) must carry a `cursor`, a `ModelCursorContract` whose `cursor_type` is one of `kafka_offset`, `timestamp` or `sequence`.
-- **Stale-event rejection.** `ModelRegistrationProjection` stores `last_applied_event_id`, `last_applied_offset`, `last_applied_sequence` and `last_applied_partition`; `src/omnibase_infra/projectors/contracts/registration_projector.yaml` maps them from the envelope's message id, `offset`, `sequence_number` and `partition`. `ModelSequenceInfo.is_stale_compared_to` (`src/omnibase_infra/models/projection/model_sequence_info.py`) treats a lower sequence as stale and, for the same sequence in the same partition, a lower offset as stale. `tests/unit/models/projection/test_model_sequence_info.py` pins those cases.
+- **Position fields and a staleness comparison.** `ModelRegistrationProjection` stores `last_applied_event_id`, `last_applied_offset`, `last_applied_sequence` and `last_applied_partition`; `src/omnibase_infra/projectors/contracts/registration_projector.yaml` maps them from the envelope's message id, `offset`, `sequence_number` and `partition`. `ModelSequenceInfo.is_stale_compared_to` (`src/omnibase_infra/models/projection/model_sequence_info.py`) treats a lower sequence as stale and, for the same sequence in the same partition, a lower offset as stale, and `ModelRegistrationProjection.is_stale` calls it. `tests/unit/models/projection/test_model_sequence_info.py` pins those cases.
 - **Clock authority for event time.** The runtime's `_extract_projection_envelope_timestamp` in `src/omnibase_infra/runtime/auto_wiring/handler_wiring.py` passes on the producer's `envelope_timestamp` only when it is a timezone-aware `datetime`. Otherwise it returns `None`: "never `now()`, never an invented time".
 
 ## What breaking it looks like
@@ -60,9 +60,10 @@ A reader that orders by `created_at` shows rows in the order they were written, 
 
 ## Where the code does otherwise
 
-- "Every projection must declare its ordering contract" is not enforced. `ordering_contract_ref` on `ModelProjectionContract` is optional and defaults to `None`, and the three projections registered in `projection_contract_registry.py` (`contract_registry`, `topic_registry` and `registration`) all leave it `None`. All three use a `kafka_offset` cursor.
-- The one ordering contract orders by a timestamp, `evaluated_at`, with `dispatch_id` as tie-breaker: an explicitly contracted field, but not an ingest-assigned sequence, and the contract does not state whose clock sets it. `ModelCursorContract` likewise admits a `timestamp` cursor.
+- "Every projection must declare its ordering contract" is not enforced. `ordering_contract_ref` on `ModelProjectionContract` is optional and defaults to `None`, and the projections registered in `projection_contract_registry.py` (`contract_registry`, `topic_registry` and `registration`) all set it to `None`. All use a `kafka_offset` cursor.
+- The registered ordering contract orders by a timestamp, `evaluated_at`, with `dispatch_id` as tie-breaker, not by an ingest-assigned sequence, and `ModelProjectionOrderingContract` has no field that names whose clock sets it. `ModelCursorContract` also admits a `timestamp` cursor.
 - In `registration_projector.yaml`, the `state_transition` partial update is described as "a simplified upsert WITHOUT sequence ordering checks" and carries `skip_ordering_check: true`; it relies on the event-processing pipeline for order.
+- In `src`, `ModelRegistrationProjection.is_stale` has no caller outside its own docstring examples, and `registration_projector.yaml` refers to a `projector_registration.py` that is not in the repository, so the code that applies the staleness check to a registration write is not shown.
 
 ## Related records
 

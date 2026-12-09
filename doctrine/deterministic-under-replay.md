@@ -40,8 +40,8 @@ Anything that decides authoritative state takes everything it needs as input: th
 
 ## Where it is enforced today
 
-- **Purity of pure nodes.** `omnibase_core` runs `scripts/check_node_purity.py` as the `check-node-purity` pre-push hook in `.pre-commit-config.yaml` and as the `node-purity-check` job in `.github/workflows/ci.yml`. It scans COMPUTE and REDUCER nodes for networking, filesystem, subprocess and threading use and exits 1 on a violation. `ValidatorNodePurity` (`src/omnibase_core/validation/validator_node_purity.py`) applies the rules `net-client`, `env-access` and `file-io`.
-- **Replay seams.** `omnibase_core` provides `ServiceTimeInjector` (a `fixed_time` makes every time query return that time), `ServiceRNGInjector` (a seeded generator) and `InjectorUUID` under `src/omnibase_core/services/replay/`, and `ModelReplayContext` (`src/omnibase_core/models/replay/model_replay_context.py`) bundles the frozen time, RNG seed and effect records a replay needs. Core's node mixins, such as `mixins/mixin_node_executor.py`, read the time through a `ServiceTimeInjector` instance rather than calling the clock directly.
+- **Purity of pure nodes.** `omnibase_core` runs `scripts/check_node_purity.py` as the `check-node-purity` pre-push hook in `.pre-commit-config.yaml` and as the `node-purity-check` job in `.github/workflows/ci.yml`. It scans the COMPUTE and REDUCER nodes under `src/omnibase_core` for networking, database-client, filesystem, subprocess and threading use and exits 1 on a violation. `ValidatorNodePurity` (`src/omnibase_core/validation/validator_node_purity.py`) applies the rules `net-client`, `env-access` and `file-io`.
+- **Replay seams.** `omnibase_core` provides `ServiceTimeInjector` (a `fixed_time` makes every time query return that time), `ServiceRNGInjector` (a seeded generator) and `InjectorUUID` under `src/omnibase_core/services/replay/`, and `ModelReplayContext` (`src/omnibase_core/models/replay/model_replay_context.py`) bundles the frozen time, RNG seed and effect records a replay needs. Core's node mixins, such as `mixins/mixin_node_executor.py`, take the timestamps on the events they emit from a `ServiceTimeInjector` instance.
 - **Replay safety.** `ServiceReplaySafetyEnforcer` (`src/omnibase_core/services/replay/service_replay_safety_enforcer.py`) classifies each effect as deterministic or not. Its default mode is `STRICT`, in which a non-deterministic effect raises `ModelOnexError` with `REPLAY_ENFORCEMENT_BLOCKED`; the other modes are `WARN`, `PERMISSIVE` and `MOCKED`. Its behaviour is pinned by `tests/unit/services/replay/test_service_replay_safety_enforcer.py`.
 
 ## An example: replaying a delivery sequence
@@ -55,12 +55,12 @@ Its handler (`handlers/handler_delivery_replay_projection.py`) states the proper
 
 ## What breaking it looks like
 
-A reducer that writes `datetime.now()` into a state column, or reads a row from the database to decide a transition, produces different state each time the same events are replayed. Database or network access inside a pure node fails the purity check in CI. A replay of the same sequence that yields a different `projection_checksum` is reported as `diverged`.
+A reducer that writes `datetime.now()` into a state column, or reads a row from the database to decide a transition, produces different state each time the same events are replayed. Database or network access inside a pure node fails the purity check in CI. When an expected result is supplied, a replay of the same sequence that yields a different `projection_checksum` is reported as `diverged`.
 
 ## Where the code does not yet hold the line
 
-- The static checks do not catch clock or randomness reads. `check_node_purity.py` lists `datetime`, `time`, `random`, `uuid` and `secrets` among the standard-library modules a pure node may import, and `ValidatorNodePurity` covers only network clients, environment access and file I/O. A wall-clock read inside a reducer passes CI; only a replay comparison or the enforcer, where a caller uses it, exposes it.
-- The delivery replay node is marked `lifecycle: experimental` and is invoked directly; its contract declares no event-bus topics and says determinism "is proven in-process/in-test". Live projections are not continuously replayed against it.
+- The node purity checks do not catch clock or randomness reads. `check_node_purity.py` lists `datetime`, `time`, `random`, `uuid` and `secrets` among the standard-library modules a pure node may import, and `ValidatorNodePurity` covers only network clients, environment access and file I/O. A call such as `datetime.now(UTC)` inside a reducer passes both.
+- The delivery replay node is marked `lifecycle: experimental` and is invoked directly; its contract declares no bus producer or consumer and says determinism "is proven in-process/in-test".
 
 ## Related records
 

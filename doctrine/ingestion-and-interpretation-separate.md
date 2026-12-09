@@ -52,8 +52,8 @@ The line is between pieces of code, not between processes. In `omnibase_infra`, 
 ## Where it is enforced today
 
 - **Malformed and unroutable input is classified, not interpreted.** `EnumDlqFailureClass` (`src/omnibase_infra/enums/enum_dlq_failure_class.py`) names why a message was dead-lettered: `PUBLISHER_MALFORMED` (the payload failed validation for every candidate model), `NO_DISPATCHER`, `VALID_UNROUTED`, `CONSUMER_ERROR`, `PROJECTION_WEDGE_EXHAUSTED` and `DISPATCH_DEADLINE_EXCEEDED`. The dispatch engine assigns `publisher_malformed`.
-- **Duplicate detection by message identity, where a contract defines it.** The event ledger's `node_ledger_write_effect` contract describes a `(topic, partition, kafka_offset)` unique constraint for idempotent writes, and the registration projection records `last_applied_event_id`, taken from the envelope's message id.
-- **A projection consumer must have something that applies its results.** In `src/omnibase_infra/runtime/auto_wiring/handler_wiring.py`, a contract that declares `consumer_purpose` `audit` or `projection` with no result applier is wired as `FAILED`, not skipped, with the reason that "it would consume offsets and drop every intent". With `ONEX_WIRING_STRICT_MODE=1`, `service_kernel.py` asserts that no wiring failed, so the runtime does not boot; otherwise it logs a warning.
+- **Duplicate detection, where a contract defines it.** The event ledger's `node_ledger_write_effect` contract describes a `(topic, partition, kafka_offset)` unique constraint for idempotent writes, and the registration projection records `last_applied_event_id`, taken from the envelope's message id.
+- **A projection consumer must have something that applies its results.** In `src/omnibase_infra/runtime/auto_wiring/handler_wiring.py`, a contract that declares `consumer_purpose` `audit` or `projection` with no result applier is wired as `FAILED`, not skipped, with the reason that "it would consume offsets and drop every intent". With `ONEX_WIRING_STRICT_MODE=1`, the wiring step raises on a failed contract and `service_kernel.py` asserts that none failed, so the runtime does not boot.
 
 ## An example: the transport does not invent facts
 
@@ -65,7 +65,7 @@ A consumer that applies a reducer while reading the topic, or stamps a missing e
 
 ## Where the code does otherwise
 
-Transport and interpretation share one runtime process, so this principle is about which code owns which step, not about running them in separate services.
+Transport and interpretation share one runtime process, so this principle is about which code owns which step, not about running them in separate services. Strict wiring mode is off unless `ONEX_WIRING_STRICT_MODE` is set; without it a `FAILED` wiring outcome is only logged as a warning.
 
 ## Related records
 
