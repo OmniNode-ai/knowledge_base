@@ -62,8 +62,8 @@ does the lookup:
   variable named in `endpoint_url_env`, for example `BIFROST_LOCAL_CODER_ENDPOINT_URL` or
   `BIFROST_LOCAL_EMBEDDING_ENDPOINT_URL`. The value is the complete chat URL, such as
   `http://localhost:8000/v1/chat/completions`.
-- The contract leaves the model id empty for local backends. The resolver reads it from the variable
-  paired with the endpoint variable: `LLM_CODER_MODEL_NAME` for the coder endpoint,
+- The contract leaves the model id empty (`model_name: null`) for its local backends. The resolver
+  then reads it from the variable paired with the endpoint variable: `LLM_CODER_MODEL_NAME` for the coder endpoint,
   `LLM_EMBEDDING_MODEL_NAME` for the embedding endpoint.
 - A backend whose URL or model id is unset is skipped so the next one can serve. There is no
   hardcoded fallback URL or model; if nothing resolves, the result is `None`.
@@ -85,11 +85,14 @@ trigger matching:
    (`src/omniclaude/nodes/node_agent_routing_compute/handler_routing_llm.py`).
 
 The handler first honours an explicit request in the prompt (`@agent-name`, "use agent-X"). Otherwise
-it runs the trigger matcher, sends up to five scored candidates to the model with `temperature`
-0.0 and `max_tokens` 150, and checks that the name the model returns is a known agent. If the model
-call fails or returns an unknown name, the handler falls back to the highest-confidence trigger
-candidate and records why; the wrapper marks such a result `fallback_used`. The prompt template carries a version string
-(`_ROUTING_PROMPT_VERSION`) that is reported with each decision.
+it runs the trigger matcher and sends the model up to five scored candidates that meet the
+confidence threshold (0.5), with `temperature` 0.0 and `max_tokens` 150. It checks that the name the
+model returns is one of those candidates. If the model call fails or returns another name, the
+handler falls back to the highest-confidence trigger candidate and records why; the wrapper marks
+such a result `fallback_used`. If no trigger candidate meets the threshold, the handler does not
+call the model at all and returns the agent `general-purpose` with confidence 0.0, also marked
+`fallback_used`. The prompt template carries a version string (`_ROUTING_PROMPT_VERSION`) that is
+reported with each decision.
 
 ### Timeouts
 
@@ -98,25 +101,29 @@ own. The default is 0.1 seconds. A value at or below 0.01 or above 60 is rejecte
 the default is used. The health check's HTTP timeout is 85% of the budget, so it fails cleanly
 before the outer timeout fires. Because the two calls are sequential, the worst case is about twice
 the budget before the prompt falls through. Set a larger value when the model runs on another
-machine.
+machine. The plugin's prompt hook runs the whole routing script under a five-second limit
+(`plugins/onex/hooks/scripts/user-prompt-submit.sh`), so a budget near that limit cannot work.
 
 ## LatencyGuard
 
 `LatencyGuard` (`plugins/onex/hooks/lib/latency_guard.py`) is an in-memory, one-per-process guard
-with two independent ways to switch LLM routing off:
+with two independent ways to switch LLM routing off. The prompt hook starts the routing script as a
+new process for each prompt, so on that path the guard starts empty every time and its limits only
+act within one run:
 
 | Condition | Rule | Recovery |
 |-----------|------|----------|
 | Latency | P95 of the last 100 routing calls exceeds 80 ms, once at least 10 samples exist | Re-enabled after a 300-second cooldown |
-| Agreement | The share of decisions where the model and trigger matching chose the same agent falls below 60% over a 3-day window, once at least 20 observations exist | Re-enabled when the rate is back at 60% or more |
+| Agreement | The share of decisions where the model and trigger matching chose the same agent falls below 60% over a 3-day window, once at least 20 observations exist | Re-enabled when a new observation brings the rate back to 60% or more |
 
-Latency is measured on the model call only, not the health check. After every successful model
-decision the wrapper runs trigger matching in the same call, compares the two picks and records the
-result with `LatencyGuard.record_agreement()`.
+Latency is measured on the model call only, not the health check. Whenever the model path returns
+a result, the wrapper runs trigger matching in the same call, compares the two picks and records the
+outcome with `LatencyGuard.record_agreement()`.
 
 ## Events
 
-Two events are emitted through the plugin's emit client. Both are fire-and-forget: a failed emit is
+Two LLM-specific events are emitted through the plugin's emit client, besides the general
+`routing.decision` event. Both are fire-and-forget: a failed emit is
 logged at debug level and routing continues. Topics are defined in `src/omniclaude/hooks/topics.py`
 and `plugins/onex/lib/event_registry/omniclaude.yaml`.
 
@@ -130,8 +137,9 @@ field names for existing consumers: `selected_agent`, `fuzzy_top_candidate`,
 
 **`llm.routing.fallback`** goes to `onex.evt.omniclaude.llm-routing-fallback.v1` in two cases:
 the LLM path returned nothing, or the handler returned a result marked `fallback_used` (the model
-call failed or named an unknown agent, and the handler used its top trigger candidate). The payload is `session_id`, `correlation_id`, `fallback_reason`, `llm_url`
-(currently always null) and `routing_prompt_version`.
+call failed or named an unknown agent and the handler used its top trigger candidate, or no
+candidate met the threshold). The payload is `session_id`, `correlation_id`, `fallback_reason`,
+`llm_url` (currently always null) and `routing_prompt_version`.
 
 ## Failure behaviour
 
@@ -143,6 +151,7 @@ call failed or named an unknown agent, and the handler used its top trigger cand
 | Health check fails or times out | `None`, fallback event, trigger matching |
 | Routing call times out | Latency recorded with the guard, `None`, fallback event, trigger matching |
 | Model call fails inside the handler, or the model names an unknown agent | Handler returns its best trigger candidate; fallback event |
+| No trigger candidate meets the confidence threshold | Handler returns `general-purpose` without calling the model; fallback event |
 
 ## Key files
 

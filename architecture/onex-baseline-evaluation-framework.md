@@ -18,12 +18,14 @@ package and the runner and helpers in the public `omnibase_infra` package.
 collector, the event payload builder and the regression check exist and are covered by
 `omnibase_infra`'s unit tests. Nothing in the public repositories calls them: there is no
 command, skill, scheduled job or dashboard that runs an evaluation or shows its results, no suite
-file, and no function that pairs the runs and builds a report. To use the framework you write that
+file in the format the runner takes, and no function that pairs the runs and builds a report. To use the framework you write that
 glue yourself.
 
 ## Data models (omnibase_core)
 
-Models are in `omnibase_core.models.governance` and enums in `omnibase_core.enums.governance`.
+Each model has its own module in `omnibase_core.models.governance`, for example
+`omnibase_core.models.governance.model_eval_task`; that package does not re-export them. The enums
+are exported from `omnibase_core.enums.governance`.
 
 | Model | What it holds |
 |-------|---------------|
@@ -67,7 +69,8 @@ one mode or one task. For each task run the runner:
 4. Runs each of the task's `setup_commands` as a shell command in the repository, with a 60-second
    limit each. A failing setup ends the run with `success=False`.
 5. Runs each of the task's `success_criteria` as a shell command; a criterion passes when it exits
-   0 within `max_duration_seconds`. The run succeeds when every criterion passes.
+   0 within `max_duration_seconds`. The run succeeds when every criterion passes, so a task with no
+   criteria succeeds.
 
 The runner records two metrics: `latency_ms`, the time spent on setup and criteria, and, when the
 task has criteria, `success_rate`, the share of criteria that passed. It does not send the task's
@@ -100,7 +103,8 @@ All in `src/omnibase_infra/services/eval/`:
   different feature: it sends evaluation tasks to OpenAI-compatible model endpoints under a budget
   cap. The declaration of the eval-completed topic in
   `src/omnibase_infra/topics/platform_topic_suffixes.py` describes it as the topic for autonomous
-  LLM evaluation results.
+  LLM evaluation results and names `ServiceAutoEvalRunner` as its producer, although that module
+  contains no publishing code.
 - omnimarket has its own evaluation nodes, for example `node_model_eval_orchestrator`,
   `node_delegation_eval_orchestrator`, `node_llm_eval_harness` and
   `node_code_eval_trial_orchestrator`. Its eval-results view, `node_projection_eval_results`, is

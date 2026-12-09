@@ -13,13 +13,13 @@ refs: []
 # Environment-Based Configuration Management
 
 ONEX components take their runtime settings from environment variables, but there is no single
-configuration framework or shared base class behind that. Instead, the public `omnibase_infra` and
-`omnibase_core` packages use four patterns, each suited to a different kind of setting. This page
-describes those four patterns and when to use each one.
+configuration framework behind that. Instead, the public `omnibase_infra` and `omnibase_core`
+packages use several patterns, each suited to a different kind of setting. This page describes the
+four most common ones and when to use each, then points to one more.
 
 | Pattern | Package | Use it for |
 |---------|---------|------------|
-| A settings class per service (`pydantic-settings`) | omnibase_infra | All the settings of one long-running service |
+| A settings class per service (`pydantic-settings`) | omnibase_infra | All the settings of one service |
 | Bounded parsing of one variable (`parse_env_int`, `parse_env_float`) | omnibase_infra | A single numeric tuning value inside a handler |
 | A `from_env()` constructor with a variable prefix | omnibase_infra | A small reusable config object that several services build, each under its own prefix |
 | Defaults packaged as YAML (`ModelResilienceDefaults`) | omnibase_core | Library defaults that are not meant to be set per deployment |
@@ -27,7 +27,7 @@ describes those four patterns and when to use each one.
 ## Settings class per service
 
 Many `omnibase_infra` services (the retry worker, the observability consumers, the session
-consumer and store, and others) define one `pydantic-settings` `BaseSettings` class with its own
+consumer, and others) define one `pydantic-settings` `BaseSettings` class with its own
 variable prefix. The retry worker's class, from
 `src/omnibase_infra/services/retry_worker/config_retry_worker.py`, shows the shape:
 
@@ -135,13 +135,20 @@ file once and caches the result. Its sections are `retry_config`, `retry_policy`
 `circuit_breaker`, `throttling` and `connection_pool`. No environment variable overrides these
 values; a change is a change to the file and a new release of `omnibase_core`.
 
+## Handler binding configuration
+
+A separate mechanism sets the configuration of a handler binding. `BindingConfigResolver`
+(`src/omnibase_infra/runtime/binding_config_resolver.py`) builds it in layers: a base configuration
+from one `config_ref` (a `file:` or `env:` reference, or a reference to a secret store), then inline values on top, then
+environment overrides on top of both. An override variable is named
+`<prefix>_<HANDLER_TYPE>_<FIELD>`, for example `HANDLER_DB_TIMEOUT_MS`, and only a fixed set of
+fields can be overridden this way (`ENABLED`, `PRIORITY`, `TIMEOUT_MS`, `RATE_LIMIT_PER_SECOND`,
+`MAX_RETRIES`, `BACKOFF_STRATEGY`, `BASE_DELAY_MS`, `MAX_DELAY_MS` and `NAME`). The prefix is the
+`env_prefix` of `ModelBindingConfigResolverConfig`, which defaults to `HANDLER`.
+
 ## Current limits
 
-- There is no shared configuration base class, no registry of configuration objects, no automatic
-  mapping of variables to fields beyond what `pydantic-settings` itself does, and no generated list
-  of every variable. The variables a component reads are found in its settings class or at its
-  `parse_env_*` and `from_env()` calls.
-- There is no ONEX helper that detects a production environment. A service that needs to behave
-  differently in production must read its own setting for it.
+- To find the variables a component reads, look in its settings class or at its `parse_env_*` and
+  `from_env()` calls.
 - Defaults in a settings class are a choice of each service. When a value is a credential, such
   as a database DSN, leave it without a default so that a missing value fails at startup.
