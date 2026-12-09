@@ -13,7 +13,7 @@ refs: []
 
 # Mixin-Subcontract Mapping Guide
 
-This guide pairs each mixin in `omnibase_core` with the subcontract that configures it, where one exists, and says how real each pairing is in code. It is a reference for developers who read or maintain nodes built on the archetype base classes. [Mixin Architecture](../architecture/onex-mixin-architecture.md) explains where mixins sit in the architecture and why new nodes do not use them.
+This guide pairs each mixin in `omnibase_core` with the subcontract that configures it, where one exists, and says how real each pairing is in code. It is a reference for developers who read or maintain nodes built on the archetype base classes. [Mixin Architecture](../architecture/onex-mixin-architecture.md) explains where mixins sit in the architecture.
 
 ## Quick reference
 
@@ -21,9 +21,7 @@ This guide pairs each mixin in `omnibase_core` with the subcontract that configu
 |---|---|---|
 | Is | A Python class that adds methods and state to a node class | A Pydantic model that describes configuration |
 | Package | `omnibase_core.mixins` | `omnibase_core.models.contracts.subcontracts` |
-| File name | `mixin_<name>.py`, class `Mixin<Name>` | `model_<name>_subcontract.py`, class `Model<Name>Subcontract` |
 | Reaches a node by | Inheritance, usually through an archetype base class | A field on a contract model, an attribute, or a method argument |
-| Count | 40 classes in the package, plus `MixinNodeDispatch` in `omnibase_core.runtime.mixin_node_dispatch` | 30 classes |
 
 A mixin and a subcontract with matching names are not automatically connected. A mixin reads a subcontract only if its code takes one as an argument or reads it from the contract. In `omnibase_core`, only four mixins do that.
 
@@ -34,7 +32,7 @@ A mixin and a subcontract with matching names are not automatically connected. A
 | `MixinFSMExecution` | `ModelFSMSubcontract` | `execute_fsm_transition(fsm_contract, trigger, context)`, `validate_fsm_contract(fsm_contract)`, `reset_fsm_state(fsm_contract)` and `is_terminal_state(fsm_contract)` take the subcontract. `NodeReducer` loads it from `contract.state_machine` when it is constructed. | `state_machine` (alias `state_transitions`) on `ModelContractReducer` |
 | `MixinHandlerRouting` | `ModelHandlerRoutingSubcontract` | `_init_handler_routing(handler_routing, ...)` builds the routing table that `route_to_handlers` uses | `handler_routing` on every contract (`ModelContractBase`) |
 | `MixinComputeExecution` | `ModelComputeSubcontract` | `execute_contract_pipeline(contract: ModelComputeSubcontract, ...)` and `validate_compute_contract(contract)` | none; passed as an argument |
-| `MixinEffectExecution` (through `NodeEffect`) | `ModelEffectSubcontract` | `NodeEffect.process()` reads the node's `effect_subcontract` attribute | none; the attribute is set after construction |
+| `MixinEffectExecution` (through `NodeEffect`) | `ModelEffectSubcontract` | `NodeEffect.process()` takes the operations from the node's `effect_subcontract` attribute and hands them to the mixin in `operation_data`, unless the contract's `handler_routing` names a default handler | none; the constructor loads the attribute from `contract_data` when it has an `effect_subcontract` key, otherwise you set it |
 
 The FSM subcontract's YAML fields are `state_machine_name`, `state_machine_version`, `initial_state`, `terminal_states`, `error_states`, `states` (each with `state_name`, `state_type`, `description`, `is_terminal`, ...) and `transitions` (each with `transition_name`, `from_state`, `to_state`, `trigger`, `conditions`, `actions`, ...). The subcontract has no `is_initial`, `is_error` or `event_trigger` keys. The initial and error states are named by `initial_state` and `error_states`, and a transition fires on its `trigger`. [Subcontract Architecture](../architecture/onex-subcontract-architecture.md) shows a real FSM.
 
@@ -54,11 +52,11 @@ These pairs share a name, and for five of them the catalog file `mixins/mixin_me
 | `MixinNodeLifecycle` | `ModelLifecycleSubcontract` (catalog) | none | `emit_node_start`, `emit_node_success`, `emit_node_failure`, `cleanup_lifecycle_resources` |
 | `MixinToolExecution` | `ModelToolExecutionSubcontract` (catalog) | none | `handle_tool_execution_request_event`, `get_execution_event_patterns`, `process` |
 
-The subcontract models in this table are real and validate their own fields. You can construct one in code and pass its values to the mixin yourself. No library code does that for you.
+The subcontract models in this table are real and validate their own fields. You can construct one in code and pass its values to the mixin yourself; nothing in `omnibase_core` does that for you.
 
 ## Mixins with no subcontract
 
-The other mixins have no subcontract model: `MixinCanonicalYAMLSerializer`, `MixinCLIHandler`, `MixinContractMetadata`, `MixinContractPublisher`, `MixinContractStateReducer`, `MixinDebugDiscoveryLogging`, `MixinDiscovery`, `MixinEventBus`, `MixinEventDrivenNode`, `MixinFailFast`, `MixinHashComputation`, `MixinIntrospectFromContract`, `MixinIntrospectionPublisher`, `MixinLazyEvaluation`, `MixinLazyValue`, `MixinNodeExecutor`, `MixinNodeIdFromContract`, `MixinNodeService`, `MixinNodeSetup`, `MixinNodeTypeValidator`, `MixinRequestResponseIntrospection`, `MixinSensitiveFieldRedaction`, `MixinSerializable`, `MixinServiceRegistry`, `MixinTraceCapture`, `MixinTruncationValidation` and `MixinYAMLSerialization`. `MixinEventBus` has no subcontract of its own, but the `event_bus` contract field (`ModelEventBusSubcontract`) is read by the runtime host to wire topics.
+The other mixins have no subcontract model: `MixinCanonicalYAMLSerializer`, `MixinCLIHandler`, `MixinContractMetadata`, `MixinContractPublisher`, `MixinContractStateReducer`, `MixinDebugDiscoveryLogging`, `MixinDiscovery`, `MixinEventBus`, `MixinEventDrivenNode`, `MixinFailFast`, `MixinHashComputation`, `MixinIntrospectFromContract`, `MixinIntrospectionPublisher`, `MixinLazyEvaluation`, `MixinLazyValue`, `MixinNodeExecutor`, `MixinNodeIdFromContract`, `MixinNodeService`, `MixinNodeSetup`, `MixinNodeTypeValidator`, `MixinRequestResponseIntrospection`, `MixinSensitiveFieldRedaction`, `MixinSerializable`, `MixinServiceRegistry`, `MixinTraceCapture`, `MixinTruncationValidation` and `MixinYAMLSerialization`. `MixinEventBus` has no subcontract of its own. The `event_bus` contract field (`ModelEventBusSubcontract`) is read by `EventBusSubcontractWiring` in `omnibase_infra`, which wires topic subscriptions.
 
 ## Subcontracts with no mixin
 
@@ -73,7 +71,7 @@ The remaining subcontracts serve other parts of the platform rather than a mixin
 
 ## Node types
 
-Each archetype base class already includes the mixins it needs: `NodeReducer` has `MixinFSMExecution`, `NodeCompute` has `MixinHandlerRouting`, and `NodeEffect` and `NodeOrchestrator` have `MixinHandlerRouting` and `MixinNodeDispatch` plus `MixinEffectExecution` or `MixinWorkflowExecution`. Do not list one of these again in a subclass. Nothing restricts which other mixins a node class may add. On the contract side, the compute and effect contract models refuse `state_management` and `aggregation`, and the compute contract also refuses `state_transitions`.
+Each archetype base class already includes the mixins it needs: `NodeReducer` has `MixinFSMExecution`, `NodeCompute` has `MixinHandlerRouting`, and `NodeEffect` and `NodeOrchestrator` have `MixinHandlerRouting` and `MixinNodeDispatch` plus `MixinEffectExecution` or `MixinWorkflowExecution`. Do not list one of these again in a subclass. Nothing restricts which other mixins a node class may add. On the contract side, each contract model accepts only the subcontract fields it declares (see [Subcontract Architecture](../architecture/onex-subcontract-architecture.md)).
 
 ## Limits
 

@@ -17,7 +17,7 @@ This guide shows how a node gets mixin behaviour and subcontract configuration i
 
 ## Before you start: do you need a mixin?
 
-For a new node, usually not. The architecture's building blocks are a contract, a thin node and a handler that holds the logic ([Repository map and runtime concepts](../architecture/repository-map-and-runtime-concepts.md)). The scaffold (`onex new node <name> --type <type>`, walked through in [Your first node](omnibase-core-first-node.md)) writes a node class with no base class and no mixins. It binds the handler through `handler_routing.default_handler` in `contract.yaml`. The archetype base classes and their mixins are migration debt, and new work does not subclass them.
+For a new node, usually not. The architecture's building blocks are a contract, a thin node and a handler that holds the logic ([Repository map and runtime concepts](../architecture/repository-map-and-runtime-concepts.md)). The scaffold (`onex new node <name> --type <type>`, walked through in [Your first node](omnibase-core-first-node.md)) writes a node class with no base class and no mixins, and its `contract.yaml` binds the handler through `handler_routing.default_handler`. The `onex` command comes from the `omninode-onex` package, as [Your first node](omnibase-core-first-node.md) explains.
 
 The rest of this guide applies when you work on a node that does subclass `NodeEffect`, `NodeCompute`, `NodeReducer`, `NodeOrchestrator` or one of their service wrappers, as many `omnibase_infra` nodes do.
 
@@ -81,7 +81,7 @@ contract = ModelContractReducer.from_yaml(yaml_text)
 fsm = contract.state_machine  # ModelFSMSubcontract or None
 ```
 
-An unknown top-level key or a missing required field is rejected, and `from_yaml` raises `ModelOnexError`. The compute and effect models also run `ModelSubcontractConstraintValidator`, which refuses `state_management`, `aggregation` and `state_transitions` on a compute contract, and `state_management` and `aggregation` on an effect contract.
+An unknown top-level key or a missing required field is rejected, and `from_yaml` raises `ModelOnexError`. A compute contract with a `state_management` key, for example, fails because the model declares no such field.
 
 For whole directories, `omnibase_core.cli.cli_commands` defines `onex validate [DIRECTORIES] [--strict] [--quiet]`. [Your first node](omnibase-core-first-node.md) shows it in use.
 
@@ -101,7 +101,7 @@ Each mixin adds its own methods. These signatures are taken from `src/omnibase_c
 How each archetype picks up its subcontract:
 
 - **Reducer.** When `NodeReducer` is constructed, if the node has a `contract` with a `state_machine`, it keeps it as `self.fsm_contract` and initializes the FSM state. Otherwise FSM capability is inactive. A reducer whose behaviour lives entirely in the contract needs no code in the node class. The `omnibase_infra` chain-verify reducer is exactly that: a `NodeReducer` subclass whose `__init__` only calls `super().__init__(container)`.
-- **Effect.** `NodeEffect` reads `self.effect_subcontract` (a `ModelEffectSubcontract`), which you set after construction. `ModelContractEffect` has no field for it. `NodeEffect.get_circuit_breaker(operation_id: UUID)` returns the per-operation `ModelCircuitBreaker`, and the breaker states are `EnumCircuitBreakerState` (`omnibase_core.enums.enum_circuit_breaker_state`). See [Effect Subcontracts](onex-effect-subcontracts.md).
+- **Effect.** `NodeEffect` uses `self.effect_subcontract` (a `ModelEffectSubcontract`) unless the contract's `handler_routing` names a default handler, which `process` dispatches to instead. The constructor loads the attribute from `contract_data` when it has an `effect_subcontract` key; otherwise you set it after construction. `ModelContractEffect` has no field for it. See [Effect Subcontracts](onex-effect-subcontracts.md).
 - **Compute.** `MixinComputeExecution.execute_contract_pipeline(contract: ModelComputeSubcontract, ...)` runs a declared pipeline.
 
 ## Step 5: Test
@@ -112,7 +112,6 @@ Every base class needs a container, so construct the node with a `ModelONEXConta
 
 - No YAML mixin definition exists, and no loader resolves subcontract files referenced from a node contract.
 - Mixin combinations are not validated.
-- The node-type restrictions on subcontracts are enforced only for compute and effect contracts.
 - Subcontract models with `extra="ignore"` accept wrong keys without an error.
 
 ## Next steps

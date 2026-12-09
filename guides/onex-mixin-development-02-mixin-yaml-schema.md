@@ -71,7 +71,7 @@ mixin_metrics:
 
 ### Fields
 
-Each entry is validated by `ModelMixinMetadata` (`omnibase_core.models.core.model_mixin_metadata`). That model sets `extra="ignore"`, so keys it does not declare are dropped.
+`ModelMixinMetadataCollection.from_yaml` validates each entry as a `ModelMixinMetadata` (`omnibase_core.models.core.model_mixin_metadata`). That model sets `extra="ignore"`, so keys it does not declare are dropped. `MixinDiscovery` validates the same entries as a different model, `ModelMixinInfo` (`omnibase_core.models.discovery.model_mixin_info`).
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
@@ -96,7 +96,7 @@ The sub-models `ModelMixinConfigField`, `ModelMixinPreset`, `ModelMixinCodePatte
 
 ### Validation
 
-`ModelMixinMetadata.validate_compatibility` raises `ModelOnexError` with `EnumCoreErrorCode.VALIDATION_FAILED` when a mixin name appears in both `compatible_with` and `incompatible_with`. Nothing else is checked. Module paths in `requires`, class names in `compatible_with`, and code in `code_patterns` are not compared with the code. Some do not exist: `omnibase_core.core.onex_container`, listed under `requires` above, is not a module in the package.
+`ModelMixinMetadata.validate_compatibility` raises `ModelOnexError` with `EnumCoreErrorCode.VALIDATION_FAILED` when a mixin name appears in both `compatible_with` and `incompatible_with`. Beyond field types, nothing else is checked. Module paths in `requires`, class names in `compatible_with`, and code in `code_patterns` are not compared with the code. Some do not exist: `omnibase_core.core.onex_container`, listed under `requires` above, is not a module in the package.
 
 ### Reading the catalog
 
@@ -117,7 +117,7 @@ metrics = catalog.get_mixin("mixin_metrics")
 
 ### What the catalog covers
 
-The file has 45 entries, and they do not match the classes one to one:
+The entries do not match the classes one to one:
 
 - `MixinRetry`, `MixinCircuitBreaker`, `MixinLogging`, `MixinSecurity`, `MixinSerialization` and `MixinValidation` have entries but no Python class.
 - The `mixin_introspection` entry names `MixinIntrospection`; the class is `MixinNodeIntrospection`.
@@ -142,10 +142,6 @@ mixins:
 ```
 
 The file's own header defines the values. `handler_type_category` is `compute`, `effect` or `nondeterministic_compute`. `nondeterminism_classification` is `deterministic`, `time`, `random`, `network` or `external_state`. `phase` runs from 1 (pure compute) to 4 (orchestration), and `migration_priority` from 1 (highest) to 5. `scripts/mixin_dependency_graph.py` builds a dependency graph from the file. `ModelMixinMapping` (`omnibase_core.models.core.model_mixin_mapping`) models a subset of these fields: it has no `phase`, `migration_priority` or `ordering_constraints` and it forbids extra keys, so the script does not load the file through it.
-
-## Node type names
-
-Two spellings are in use. `EnumNodeKind` (`omnibase_core.enums.enum_node_kind`) has lowercase values: `effect`, `compute`, `reducer`, `orchestrator` and `runtime_host`. The `applicable_node_types` field on `ModelHealthCheckSubcontract` and `ModelWorkflowCoordinationSubcontract` is a plain `list[str]` whose default uses uppercase strings such as `"COMPUTE"`.
 
 ## Where to go next
 
