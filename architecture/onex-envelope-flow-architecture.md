@@ -44,7 +44,7 @@ class HandlerADRGeneration:
         ...
 ```
 
-The runtime that does the envelope work lives in `omnibase_infra`, under `src/omnibase_infra/runtime/`. Each received message goes to the `MessageDispatchEngine`, which routes it to the matching handler.
+The runtime that does the envelope work lives in `omnibase_infra`, under `src/omnibase_infra/runtime/`.
 
 ## Where it lives
 

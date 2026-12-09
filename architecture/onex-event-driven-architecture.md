@@ -15,7 +15,7 @@ refs: []
 
 ## What it is
 
-This page covers what a developer meets when a node uses the ONEX event bus: the bus interfaces, how intents are handed on, and the delivery guarantees.
+This page covers what a developer meets when a node uses the ONEX event bus: the bus interfaces and the delivery guarantees.
 
 ## How it works
 
@@ -31,7 +31,7 @@ This page covers what a developer meets when a node uses the ONEX event bus: the
 
 2. **The bus interfaces.** `omnibase_core` splits the bus interface into small protocols so a component can ask for only what it needs: `ProtocolEventBusPublisher`, `ProtocolEventBusSubscriber` and `ProtocolEventBusLifecycle`. `omnibase_infra` has the Kafka-backed and in-memory implementations, `EventBusKafka` and `EventBusInmemory`.
 3. **Message kinds.** `EnumMessageCategory` in `omnibase_core` has the members `EVENT`, `COMMAND` and `INTENT`, and the same module defines `EnumExecutionShape`, the allowed routes from a message kind to a node archetype. See [Canonical Execution Shapes](onex-canonical-execution-shapes.md) for examples.
-4. **Intents.** An intent describes a side effect without performing it. When a dispatch produces intents, `DispatchResultApplier` hands them to its intent executor. If intents are produced and no executor is configured, the applier raises an error rather than drop them.
+4. **Intents.** An intent describes a side effect without performing it. If intents are produced and no executor is configured, `DispatchResultApplier` raises an error rather than drop them.
 5. **Order of effects.** The applier always works in the same order: projections, then intents, then output events. A failure at an earlier step stops the later ones, so a downstream consumer never sees an event before the writes it depends on.
 
 ## Where it lives
