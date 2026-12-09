@@ -14,7 +14,7 @@ superseded_by: []
 
 # ADR-0047: Dual-Topic Emission for Prompt Privacy
 
-> **Status note.** The dual-topic split still holds. The observability payload is no longer a sanitized 100-character preview: it is produced by the contract-resolved capture-redaction transform. `handler_event_emitter.py`, named below, is no longer in the tree, and "ADR-001" in the text is ADR-0044 in this ledger.
+> **Status note.** The dual-topic split still holds. The observability payload is no longer a sanitized 100-character preview: it is produced by the contract-resolved capture-redaction transform. `handler_event_emitter.py`, named below, is no longer at that path (it is now `src/omniclaude/hooks/handler_event_emitter.py`), and "ADR-001" in the text is ADR-0044 in this ledger.
 
 **Date**: 2026-02-19
 **Status**: Accepted
