@@ -465,7 +465,7 @@ The tour, step by step:
 8. Do we even have the key for this?
 9. Picking the first option that fits
 10. A sealed instruction with a key tag, not the key
-11. The key leaves the vault only at the last moment
+11. The key leaves the vault
 12. Calling the exact address, as written
 
 ### The event envelope
