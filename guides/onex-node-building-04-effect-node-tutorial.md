@@ -13,1144 +13,394 @@ refs: []
 summary: "A tutorial for building a File Backup Node that performs atomic file operations with transaction support, retry logic, circuit breaker patterns, and rollback handling. Offers the recommended ModelServiceEffect wrapper or the NodeEffect base class, plus testing and troubleshooting. For intermediate developers following the node tutorials."
 ---
 
-<!-- Migrated from omnibase_core:docs/guides/node-building/04_EFFECT_NODE_TUTORIAL.md on 2026-09-02 -->
-
-> **Note**: For authoritative coding standards, see CLAUDE.md.
-
 # EFFECT Node Tutorial: Build a File Backup System
 
-**Reading Time**: 30 minutes
-**Difficulty**: Intermediate
-**Prerequisites**: What is a Node?, Node Types
+**Prerequisites**: [What is a Node?](onex-node-building-01-what-is-a-node.md), [Node Types](onex-node-building-02-node-types.md), and the [COMPUTE Node Tutorial](onex-node-building-03-compute-node-tutorial.md), which this tutorial follows step for step.
+**What you'll build**: an EFFECT node that copies a file into a backup directory, atomically and without writing the same content twice.
 
-## Recommended Approach
+Every file, command and output below was run: the tests pass, `onex validate` passes, and the outputs shown are what the commands printed.
 
-This tutorial shows **TWO approaches**:
+## What an EFFECT node is
 
-1. **RECOMMENDED (95% of use cases)**: `ModelServiceEffect` wrapper
-   - Production-ready with built-in features
-   - Minimal boilerplate
-   - Health checks, metrics, event bus, transaction support included
+An EFFECT node is the one place in an ONEX system where I/O happens: files, databases, HTTP calls, message brokers. COMPUTE and REDUCER nodes are pure and must not touch the outside world; when they need something written or fetched, an EFFECT node does it. See [Canonical Execution Shapes](../architecture/onex-canonical-execution-shapes.md) for how the four node kinds hand work to each other.
 
-2. **ADVANCED (5% of use cases)**: `NodeEffect` base class
-   - Custom mixin composition
-   - Selective feature inclusion
-   - More control, more setup
+Like every node, an EFFECT node is a directory holding a `contract.yaml`, a `handlers/` package and a `models/` package. The contract names the handler class and the two models; the runtime reads the contract, builds the typed request from the incoming message, calls the handler, and wraps the response. The node class holds no logic.
 
-**Start with ModelServiceEffect unless you have specific needs for NodeEffect.**
-
-See Node Class Hierarchy Guide for detailed comparison.
-
-## What You'll Build
-
-In this tutorial, you'll build a production-ready **File Backup Node** that:
-
-- Performs atomic file operations with transaction support
-- Implements retry logic with exponential backoff
-- Uses circuit breaker patterns for resilience
-- Handles rollback scenarios gracefully
-- Provides comprehensive error handling
-
-## Execution Shape
-
-> **Canonical Execution Shape**: EFFECT nodes execute **Intent to Effect** operations.
-> They receive Intents from REDUCER nodes or Actions from ORCHESTRATOR nodes and perform the actual I/O.
-> See Canonical Execution Shapes for the complete pattern.
-
----
-
-## Handler Architecture
-
-> **Architectural Rule**: Nodes are thin coordination shells. Business logic belongs in **handlers**, not in the node class itself. The node delegates to a handler, and the handler returns a `ModelHandlerOutput`.
-
-### EFFECT Output Constraints
-
-| Field | COMPUTE | EFFECT | REDUCER | ORCHESTRATOR |
-|-------|---------|--------|---------|--------------|
-| `result` | Required | **Forbidden** | Forbidden | Forbidden |
-| `events[]` | Forbidden | **Allowed** | Forbidden | Allowed |
-| `intents[]` | Forbidden | Forbidden | Forbidden | Allowed |
-| `projections[]` | Forbidden | Forbidden | Allowed | Forbidden |
-
-EFFECT nodes return **events** describing what happened (e.g., "file backed up", "API called"). They do NOT return a typed `result` -- that is exclusive to COMPUTE nodes.
-
-### Handler-Based Pattern (Recommended)
-
-In production ONEX code, the EFFECT node delegates I/O execution to a handler. The handler returns `ModelHandlerOutput.for_effect(events=[...])`:
+The handler has the canonical shape used by every node kind:
 
 ```python
-from omnibase_core.models.dispatch.model_handler_output import ModelHandlerOutput
-from omnibase_core.models.core.model_onex_envelope import ModelOnexEnvelope
-from omnibase_core.models.events.model_event_envelope import ModelEventEnvelope
-from omnibase_core.models.container.model_onex_container import ModelONEXContainer
-from omnibase_core.nodes import NodeEffect
-
-from your_project.nodes.model_file_backup_input import ModelFileBackupInput
-
-
-class HandlerFileBackup:
-    """Handler containing the actual I/O logic for file backups."""
-
-    async def execute(
-        self,
-        envelope: ModelOnexEnvelope,
-        input_data: ModelFileBackupInput,
-    ) -> ModelHandlerOutput:
-        """
-        Execute file backup and return events describing what happened.
-
-        Args:
-            envelope: The incoming ONEX envelope (provides IDs for tracing)
-            input_data: File backup input configuration
-
-        Returns:
-            ModelHandlerOutput with events (EFFECT constraint).
-        """
-        # Perform actual I/O
-        source_content = input_data.source_path.read_bytes()
-        input_data.backup_path.parent.mkdir(parents=True, exist_ok=True)
-        input_data.backup_path.write_bytes(source_content)
-
-        # EFFECT nodes return events, NOT result
-        backup_event = ModelEventEnvelope(
-            event_type="file.backed_up",
-            payload={
-                "source_path": str(input_data.source_path),
-                "backup_path": str(input_data.backup_path),
-                "size_bytes": len(source_content),
-            },
-        )
-
-        return ModelHandlerOutput.for_effect(
-            input_envelope_id=envelope.metadata.envelope_id,
-            correlation_id=envelope.metadata.correlation_id,
-            handler_id="handler_file_backup",
-            events=[backup_event],
-        )
-
-
-class NodeFileBackupEffect(NodeEffect):
-    """Thin shell -- delegates to handler."""
-
-    def __init__(self, container: ModelONEXContainer) -> None:
-        super().__init__(container)
-        # Production code should resolve the handler via container DI:
-        #   self._handler = container.get_service(ProtocolFileBackupHandler)
-        self._handler = HandlerFileBackup()
-
-    async def process(
-        self,
-        envelope: ModelOnexEnvelope,
-        input_data: ModelFileBackupInput,
-    ) -> ModelHandlerOutput:
-        return await self._handler.execute(envelope, input_data)
+class HandlerSomething:
+    def handle(self, request: ModelSomethingInput) -> ModelSomethingOutput:
+        ...
 ```
 
-The tutorial below shows I/O logic inline for teaching clarity. In production, always extract logic into a handler.
+What makes it an EFFECT handler is only that it does I/O, and that the contract says so (`descriptor.purity: impure`). Two rules follow from doing I/O:
 
----
+- **Dependencies come in through the constructor.** A location, a client or a store is a constructor argument, so a test passes its own and the runtime passes the real one.
+- **Failures are raised as `ModelOnexError`** with an `EnumCoreErrorCode` and a `context` dict, with the original exception chained by `from`.
 
-**Why EFFECT Nodes?**
+The handler never takes, reads or returns an event envelope. The [Handler Authoring Guide](handler-authoring-guide.md) covers the shape in full; this tutorial applies it to a file backup.
 
-EFFECT nodes handle all external interactions in the ONEX architecture:
-- File I/O operations
-- Database operations
-- API calls
-- Event emission
-- Any operation with side effects
+## Project setup
 
-**Tutorial Structure**:
-1. Define input/output models
-2. Create the EFFECT node implementation
-3. Write comprehensive tests
-4. See it in action with usage examples
-
----
-
-## Prerequisites Check
-
-Before starting, verify your environment:
+`omninode-onex` installs the `onex` command and pins `omnibase-core`. Create a project and scaffold an effect node:
 
 ```bash
-# Check Poetry is installed
-uv --version
-
-# Verify you're in the omnibase_core directory
-pwd  # Should end with /omnibase_core
-
-# Install dependencies
-uv sync
-
-# Run a quick test to ensure everything works
-uv run pytest tests/unit/nodes/test_node_effect.py -v -k "test_file_operation" --maxfail=1
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python omninode-onex
+.venv/bin/onex init file-backup
+cd file-backup
+../.venv/bin/onex new node file-backup --type effect
 ```
 
-If tests pass, you're ready to begin!
-If tests fail, see [Troubleshooting](#troubleshooting) at the end of this guide.
+The scaffold writes the node package `src/file_backup/nodes/file_backup/`:
 
----
+```text
+contract.yaml
+node_file_backup_effect.py
+handlers/handler_file_backup.py
+models/model_file_backup_input.py
+models/model_file_backup_output.py
+```
 
-## Define the Input Model
+The generated contract (its comments removed), which you do not edit for this tutorial:
 
-**File**: `src/your_project/nodes/model_file_backup_input.py`
+```yaml
+name: file_backup
 
-EFFECT nodes use **ModelEffectInput** as a base, but we'll create a domain-specific model for clarity:
+node_type: EFFECT_GENERIC
+
+contract_version: {major: 1, minor: 0, patch: 0}
+node_version: {major: 0, minor: 1, patch: 0}
+
+input_model: file_backup.nodes.file_backup.models.model_file_backup_input.ModelFileBackupInput
+output_model: file_backup.nodes.file_backup.models.model_file_backup_output.ModelFileBackupOutput
+
+handler:
+  module: file_backup.nodes.file_backup.handlers.handler_file_backup
+  class: HandlerFileBackup
+  input_model: file_backup.nodes.file_backup.models.model_file_backup_input.ModelFileBackupInput
+
+handler_routing:
+  default_handler: file_backup.nodes.file_backup.handlers.handler_file_backup:HandlerFileBackup
+
+terminal_event: onex.evt.file_backup.file_backup-completed.v1
+
+descriptor:
+  node_archetype: effect
+  purity: impure
+  runtime_profiles:
+    - effects
+  idempotent: false
+  timeout_ms: 30000
+
+event_bus:
+  subscribe_topics:
+    - onex.cmd.file_backup.file_backup-requested.v1
+  publish_topics:
+    - onex.evt.file_backup.file_backup-completed.v1
+
+golden_path: []
+dod_evidence: []
+```
+
+What the contract says:
+
+- `node_type: EFFECT_GENERIC` and `descriptor.node_archetype: effect` classify the node; `purity: impure` and `idempotent: false` declare that it does I/O and that a repeat is not assumed safe.
+- `input_model` and `output_model` are dotted paths to the two model classes.
+- `handler` (module, class, input model) and `handler_routing.default_handler` (`module:ClassName`) both bind `HandlerFileBackup`. The local runtime reads both; keep them pointing at the same class.
+- `event_bus` declares the command topic the node consumes and the event topic it publishes, in the `onex.cmd.<package>.<name>.v1` / `onex.evt.<package>.<name>.v1` form. `terminal_event` is the topic the runtime treats as the completion signal.
+
+## Define the request and response models
+
+**File**: `src/file_backup/nodes/file_backup/models/model_file_backup_input.py`
 
 ```python
-"""Input model for file backup EFFECT node."""
+"""Input model for file-backup."""
 
-from pathlib import Path
-from uuid import UUID, uuid4
+from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field
+
+__all__ = ["ModelFileBackupInput"]
 
 
 class ModelFileBackupInput(BaseModel):
-    """
-    Input configuration for file backup operations.
-
-    This model defines what data the EFFECT node receives
-    to perform file backup operations with transaction support.
-    """
+    """The typed request the handler receives."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    # Source file to back up
-    source_path: Path = Field(
-        ...,
-        description="Path to the source file to back up",
-    )
-
-    # Backup destination
-    backup_path: Path = Field(
-        ...,
-        description="Path where backup should be created",
-    )
-
-    # Operation configuration
-    atomic: bool = Field(
-        default=True,
-        description="Whether to use atomic operations (recommended)",
-    )
-
-    verify_backup: bool = Field(
-        default=True,
-        description="Whether to verify backup after creation",
-    )
-
-    # Retry configuration
-    max_retries: int = Field(
-        default=3,
-        ge=0,
-        le=10,
-        description="Maximum number of retry attempts on failure",
-    )
-
-    retry_delay_ms: int = Field(
-        default=1000,
-        ge=100,
-        le=30000,
-        description="Initial retry delay in milliseconds (exponential backoff)",
-    )
-
-    # Operation tracking
-    operation_id: UUID = Field(
-        default_factory=uuid4,
-        description="Unique identifier for this operation",
-    )
-
-    # Metadata for logging and tracing
-    metadata: dict[str, str] = Field(
-        default_factory=dict,
-        description="Additional metadata for operation tracing",
-    )
+    source_path: str = Field(min_length=1, description="File to back up")
 ```
 
-**Key Points**:
-- Uses Pydantic v2 `ConfigDict` for configuration
-- Immutable (`frozen=True`) for safety
-- Descriptive field documentation
-- Sensible defaults with validation constraints
-- UUID tracking for operations
-
----
-
-## Define the Output Model
-
-**File**: `src/your_project/nodes/model_file_backup_output.py`
+**File**: `src/file_backup/nodes/file_backup/models/model_file_backup_output.py`
 
 ```python
-"""Output model for file backup EFFECT node."""
+"""Output model for file-backup."""
 
-from datetime import datetime
-from pathlib import Path
-from uuid import UUID
+from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field
 
+__all__ = ["ModelFileBackupOutput"]
+
 
 class ModelFileBackupOutput(BaseModel):
-    """
-    Output results from file backup operations.
+    """The typed response the handler returns."""
 
-    This model defines what data the EFFECT node returns
-    after completing backup operations.
-    """
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
-    model_config = ConfigDict(frozen=True)
-
-    # Operation result
-    success: bool = Field(
-        ...,
-        description="Whether the backup operation succeeded",
-    )
-
-    # File information
-    source_path: Path = Field(
-        ...,
-        description="Original source file path",
-    )
-
-    backup_path: Path = Field(
-        ...,
-        description="Created backup file path",
-    )
-
-    source_size_bytes: int = Field(
-        ...,
-        ge=0,
-        description="Size of source file in bytes",
-    )
-
-    backup_size_bytes: int = Field(
-        ...,
-        ge=0,
-        description="Size of backup file in bytes",
-    )
-
-    # Verification result
-    verified: bool = Field(
-        default=False,
-        description="Whether backup was verified",
-    )
-
-    checksum_match: bool | None = Field(
-        default=None,
-        description="Whether checksums match (if verification enabled)",
-    )
-
-    # Transaction details
-    transaction_id: UUID | None = Field(
-        default=None,
-        description="Transaction ID if atomic operation was used",
-    )
-
-    rollback_performed: bool = Field(
-        default=False,
-        description="Whether rollback was performed due to error",
-    )
-
-    # Performance metrics
-    processing_time_ms: float = Field(
-        ...,
-        ge=0,
-        description="Total processing time in milliseconds",
-    )
-
-    retry_count: int = Field(
-        default=0,
-        ge=0,
-        description="Number of retries performed",
-    )
-
-    # Operation tracking
-    operation_id: UUID = Field(
-        ...,
-        description="Unique identifier for this operation",
-    )
-
-    completed_at: datetime = Field(
-        default_factory=datetime.now,
-        description="Timestamp when operation completed",
-    )
-
-    # Error information (if applicable)
-    error_message: str | None = Field(
-        default=None,
-        description="Error message if operation failed",
-    )
+    source_path: str = Field(description="The file that was backed up")
+    backup_path: str = Field(description="Where the copy was written")
+    sha256: str = Field(description="SHA-256 of the copied bytes")
+    bytes_copied: int = Field(description="Size of the copy in bytes")
+    already_present: bool = Field(description="True if an identical backup existed")
 ```
 
-**Key Points**:
-- Uses Pydantic v2 `ConfigDict` for configuration
-- Comprehensive result information
-- Transaction tracking for rollback scenarios
-- Performance metrics included
-- Error details when failures occur
-- Verification results for data integrity
+Both models are frozen and `extra="forbid"`: an unknown field is a validation error, not silently dropped data. `onex validate` allows one model class per file.
 
----
+## Implement the handler
 
-## Implement the EFFECT Node
-
-### RECOMMENDED: Using ModelServiceEffect Wrapper
-
-For **95% of use cases**, use the production-ready `ModelServiceEffect` wrapper that includes all standard features:
-
-**File**: `src/your_project/nodes/node_file_backup_effect.py`
-
-> **Tutorial Simplification**: The example below places logic directly in the node class for clarity. In production, always use the [handler delegation pattern](#handler-architecture) shown above -- nodes must be thin shells that delegate to handlers.
+**File**: `src/file_backup/nodes/file_backup/handlers/handler_file_backup.py`
 
 ```python
-"""
-File Backup EFFECT Node - Production Implementation.
+"""Handler for file-backup: copies one file into a content-addressed backup."""
 
-Demonstrates EFFECT node capabilities:
-- Atomic file operations with transactions
-- Retry logic with exponential backoff
-- Circuit breaker patterns
-- Rollback on failures
-- Comprehensive error handling
-"""
+from __future__ import annotations
 
 import hashlib
-import time
+import os
 from pathlib import Path
 
 from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
-from omnibase_core.enums.enum_effect_types import EnumEffectType
-from omnibase_core.enums.enum_log_level import EnumLogLevel as LogLevel
-from omnibase_core.errors import ModelOnexError
-from omnibase_core.infrastructure.infra_bases import ModelServiceEffect
-from omnibase_core.logging.logging_structured import emit_log_event_sync as emit_log_event
-from omnibase_core.models.container.model_onex_container import ModelONEXContainer
-from omnibase_core.nodes import ModelEffectInput, ModelEffectOutput
+from omnibase_core.errors.model_onex_error import ModelOnexError
 
-from your_project.nodes.model_file_backup_input import ModelFileBackupInput
-from your_project.nodes.model_file_backup_output import ModelFileBackupOutput
+from file_backup.nodes.file_backup.models.model_file_backup_input import (
+    ModelFileBackupInput,
+)
+from file_backup.nodes.file_backup.models.model_file_backup_output import (
+    ModelFileBackupOutput,
+)
+
+__all__ = ["HandlerFileBackup"]
 
 
-class NodeFileBackupEffect(ModelServiceEffect):
-    """
-    File Backup EFFECT Node.
+class HandlerFileBackup:
+    """Canonical definition-B handler: typed request in, typed response out.
 
-    Performs atomic file backup operations with transaction support,
-    retry logic, and verification capabilities.
-
-    Key Features:
-    - Atomic file operations (using temp files + rename)
-    - Transaction support with automatic rollback
-    - Retry logic with exponential backoff
-    - Checksum verification of backups
-    - Circuit breaker for repeated failures
-    - Comprehensive error handling and logging
+    The backup location arrives through the constructor. The copy is named
+    after its content hash and written to a temporary file that is renamed
+    into place, so a reader never sees a half-written backup and a retry of
+    the same request writes nothing new.
     """
 
-    def __init__(self, container: ModelONEXContainer) -> None:
-        """Initialize file backup EFFECT node."""
-        super().__init__(container)
+    def __init__(self, state_root: Path = Path(".onex_state")) -> None:
+        self._backup_dir = state_root / "backups"
 
-        # Track backup statistics
-        self.backup_stats = {
-            "total_backups": 0,
-            "successful_backups": 0,
-            "failed_backups": 0,
-            "total_bytes_backed_up": 0,
-        }
-
-    async def backup_file(
-        self,
-        input_data: ModelFileBackupInput,
-    ) -> ModelFileBackupOutput:
-        """
-        Perform file backup operation with full EFFECT capabilities.
-
-        Args:
-            input_data: Backup configuration and parameters
-
-        Returns:
-            ModelFileBackupOutput: Backup results with verification
-
-        Raises:
-            ModelOnexError: If backup fails after all retries
-        """
-        start_time = time.time()
-
-        # Convert domain model to ModelEffectInput
-        effect_input = self._convert_to_effect_input(input_data)
-
-        # Execute via base NodeEffect.process() for retry/circuit breaker support
+    def handle(self, request: ModelFileBackupInput) -> ModelFileBackupOutput:
+        source = Path(request.source_path)
         try:
-            effect_output = await self.process(effect_input)
-
-            # Extract results from effect output
-            result_data = effect_output.result
-
-            # Build output model
-            output = ModelFileBackupOutput(
-                success=True,
-                source_path=input_data.source_path,
-                backup_path=input_data.backup_path,
-                source_size_bytes=result_data.get("source_size_bytes", 0),
-                backup_size_bytes=result_data.get("backup_size_bytes", 0),
-                verified=result_data.get("verified", False),
-                checksum_match=result_data.get("checksum_match"),
-                transaction_id=effect_output.operation_id,
-                rollback_performed=False,
-                processing_time_ms=effect_output.processing_time_ms,
-                retry_count=effect_output.retry_count,
-                operation_id=input_data.operation_id,
-            )
-
-            # Update statistics
-            self.backup_stats["total_backups"] += 1
-            self.backup_stats["successful_backups"] += 1
-            self.backup_stats["total_bytes_backed_up"] += output.backup_size_bytes
-
-            emit_log_event(
-                LogLevel.INFO,
-                f"File backup successful: {input_data.source_path} -> {input_data.backup_path}",
-                {
-                    "node_id": str(self.node_id),
-                    "operation_id": str(input_data.operation_id),
-                    "source_size_bytes": output.source_size_bytes,
-                    "processing_time_ms": output.processing_time_ms,
-                    "retry_count": output.retry_count,
-                },
-            )
-
-            return output
-
-        except ModelOnexError as e:
-            processing_time = (time.time() - start_time) * 1000
-
-            # Update failure statistics
-            self.backup_stats["total_backups"] += 1
-            self.backup_stats["failed_backups"] += 1
-
-            emit_log_event(
-                LogLevel.ERROR,
-                f"File backup failed: {e.message}",
-                {
-                    "node_id": str(self.node_id),
-                    "operation_id": str(input_data.operation_id),
-                    "source_path": str(input_data.source_path),
-                    "error": str(e),
-                },
-            )
-
-            # Return failure output
-            return ModelFileBackupOutput(
-                success=False,
-                source_path=input_data.source_path,
-                backup_path=input_data.backup_path,
-                source_size_bytes=0,
-                backup_size_bytes=0,
-                rollback_performed=True,
-                processing_time_ms=processing_time,
-                operation_id=input_data.operation_id,
-                error_message=e.message,
-            )
-
-    def _convert_to_effect_input(
-        self,
-        input_data: ModelFileBackupInput,
-    ) -> ModelEffectInput:
-        """Convert domain model to base ModelEffectInput."""
-        return ModelEffectInput(
-            effect_type=EnumEffectType.FILE_OPERATION,
-            operation_data={
-                "operation_type": "backup",
-                "source_path": str(input_data.source_path),
-                "backup_path": str(input_data.backup_path),
-                "atomic": input_data.atomic,
-                "verify_backup": input_data.verify_backup,
-            },
-            operation_id=input_data.operation_id,
-            transaction_enabled=input_data.atomic,
-            retry_enabled=True,
-            max_retries=input_data.max_retries,
-            retry_delay_ms=input_data.retry_delay_ms,
-            circuit_breaker_enabled=True,
-            metadata=input_data.metadata,
-        )
-
-    async def _execute_effect(
-        self,
-        input_data: ModelEffectInput,
-        transaction: object | None,
-    ) -> dict[str, object]:
-        """
-        Execute the actual backup operation.
-
-        This method is called by NodeEffect.process() and handles
-        the core backup logic.
-        """
-        operation_data = input_data.operation_data
-        source_path = Path(operation_data["source_path"])
-        backup_path = Path(operation_data["backup_path"])
-        atomic = operation_data.get("atomic", True)
-        verify = operation_data.get("verify_backup", True)
-
-        # Validate source file exists
-        if not source_path.exists():
+            data = source.read_bytes()
+        except FileNotFoundError as exc:
             raise ModelOnexError(
-                error_code=EnumCoreErrorCode.RESOURCE_UNAVAILABLE,
-                message=f"Source file not found: {source_path}",
-                context={
-                    "node_id": str(self.node_id),
-                    "source_path": str(source_path),
-                },
-            )
+                error_code=EnumCoreErrorCode.FILE_NOT_FOUND,
+                message="source file does not exist",
+                context={"source_path": request.source_path},
+            ) from exc
+        except OSError as exc:
+            raise ModelOnexError(
+                error_code=EnumCoreErrorCode.FILE_READ_ERROR,
+                message="could not read the source file",
+                context={"source_path": request.source_path},
+            ) from exc
 
-        # Create backup directory if needed
-        backup_path.parent.mkdir(parents=True, exist_ok=True)
+        digest = hashlib.sha256(data).hexdigest()
+        target = self._backup_dir / f"{source.stem}.{digest[:12]}{source.suffix}"
+        already_present = target.exists()
+        if not already_present:
+            partial = target.with_name(target.name + ".partial")
+            try:
+                self._backup_dir.mkdir(parents=True, exist_ok=True)
+                partial.write_bytes(data)
+                os.replace(partial, target)
+            except OSError as exc:
+                partial.unlink(missing_ok=True)
+                raise ModelOnexError(
+                    error_code=EnumCoreErrorCode.FILE_WRITE_ERROR,
+                    message="could not write the backup",
+                    context={"backup_path": str(target)},
+                ) from exc
 
-        # Perform atomic backup
-        if atomic:
-            result = await self._atomic_backup(
-                source_path,
-                backup_path,
-                verify,
-                transaction,
-            )
-        else:
-            result = await self._simple_backup(
-                source_path,
-                backup_path,
-                verify,
-            )
-
-        return result
-
-    async def _atomic_backup(
-        self,
-        source_path: Path,
-        backup_path: Path,
-        verify: bool,
-        transaction: object | None,
-    ) -> dict[str, object]:
-        """Perform atomic backup using temp file + rename pattern."""
-        temp_backup = backup_path.with_suffix(backup_path.suffix + ".tmp")
-
-        try:
-            # Read source file
-            source_content = source_path.read_bytes()
-            source_size = len(source_content)
-
-            # Calculate source checksum if verification enabled
-            source_checksum = None
-            if verify:
-                source_checksum = hashlib.sha256(source_content).hexdigest()
-
-            # Write to temp file
-            temp_backup.write_bytes(source_content)
-
-            # Atomically rename temp to final
-            temp_backup.replace(backup_path)
-
-            # Register rollback operation if transaction active
-            if transaction and hasattr(transaction, "add_operation"):
-
-                def rollback_backup() -> None:
-                    """Rollback function to delete backup on failure."""
-                    if backup_path.exists():
-                        backup_path.unlink()
-
-                transaction.add_operation(
-                    "file_backup",
-                    {"backup_path": str(backup_path)},
-                    rollback_backup,
-                )
-
-            # Verify backup if requested
-            verified = False
-            checksum_match = None
-
-            if verify:
-                backup_content = backup_path.read_bytes()
-                backup_checksum = hashlib.sha256(backup_content).hexdigest()
-                checksum_match = source_checksum == backup_checksum
-                verified = True
-
-                if not checksum_match:
-                    raise ModelOnexError(
-                        error_code=EnumCoreErrorCode.VALIDATION_ERROR,
-                        message="Backup verification failed - checksum mismatch",
-                        context={
-                            "source_checksum": source_checksum,
-                            "backup_checksum": backup_checksum,
-                        },
-                    )
-
-            return {
-                "source_size_bytes": source_size,
-                "backup_size_bytes": len(source_content),
-                "verified": verified,
-                "checksum_match": checksum_match,
-                "backup_path": str(backup_path),
-            }
-
-        except Exception:
-            # Clean up temp file on error
-            if temp_backup.exists():
-                temp_backup.unlink()
-            raise
-
-    async def _simple_backup(
-        self,
-        source_path: Path,
-        backup_path: Path,
-        verify: bool,
-    ) -> dict[str, object]:
-        """Perform simple (non-atomic) backup."""
-        source_content = source_path.read_bytes()
-        backup_path.write_bytes(source_content)
-
-        verified = False
-        checksum_match = None
-
-        if verify:
-            backup_content = backup_path.read_bytes()
-            source_checksum = hashlib.sha256(source_content).hexdigest()
-            backup_checksum = hashlib.sha256(backup_content).hexdigest()
-            checksum_match = source_checksum == backup_checksum
-            verified = True
-
-        return {
-            "source_size_bytes": len(source_content),
-            "backup_size_bytes": len(source_content),
-            "verified": verified,
-            "checksum_match": checksum_match,
-            "backup_path": str(backup_path),
-        }
-
-    def get_backup_stats(self) -> dict[str, float]:
-        """Get backup statistics for monitoring."""
-        return {
-            **self.backup_stats,
-            "success_rate": (
-                self.backup_stats["successful_backups"]
-                / max(self.backup_stats["total_backups"], 1)
-            )
-            * 100,
-        }
+        return ModelFileBackupOutput(
+            source_path=request.source_path,
+            backup_path=str(target),
+            sha256=digest,
+            bytes_copied=len(data),
+            already_present=already_present,
+        )
 ```
 
-**What `ModelServiceEffect` Provides**:
-- **Health Checks**: Built-in readiness and liveness endpoints
-- **Metrics**: Automatic prometheus-style metrics tracking
-- **Event Bus**: Kafka/Redpanda integration for event publishing
-- **Circuit Breaker**: Automatic failure protection
-- **Transaction Management**: Built-in `ModelEffectTransaction` with rollback support
-- **Retry Logic**: Exponential backoff retry mechanism
-- **Circuit Breakers**: Per-service circuit breaker patterns
-- **Effect Handlers**: Registry for custom effect operations
-- **Concurrency Control**: Semaphore for limiting concurrent effects
-- **Performance Tracking**: Built-in metrics for effect execution
-- **Configuration Support**: Automatic config loading from `NodeConfigProvider`
+Points to note:
 
-**Key Implementation Features**:
+- **The constructor takes `state_root`.** The local runtime passes its own disk-state root when a handler's constructor declares a parameter with that name; a test passes a temporary directory.
+- **Atomic write.** The bytes go to a `.partial` file first and `os.replace` renames it into place, so a reader sees either no backup or a complete one. If the write fails, the partial file is removed.
+- **Safe to repeat.** The backup is named after a prefix of its SHA-256, so backing up unchanged content a second time finds the existing copy and writes nothing. A caller or runtime that retries a request does not multiply files.
+- **Structured errors.** A missing source raises `FILE_NOT_FOUND`, an unreadable one `FILE_READ_ERROR`, a failed write `FILE_WRITE_ERROR`, each with the path in `context`. The message of such an error reads, for example, `[ONEX_CORE_021_FILE_NOT_FOUND] source file does not exist`.
+- **I/O and nothing else.** The handler holds no bus client, publisher or cache, and returns a plain response model.
 
-- **Atomic Operations**: Uses temp file + rename pattern for safety
-- **Transaction Support**: Automatic rollback on failures
-- **Retry Logic**: Inherited from base classes
-- **Circuit Breaker**: Prevents cascading failures
-- **Checksum Verification**: Ensures backup integrity
-- **Comprehensive Logging**: Full operation traceability
-- **Statistics Tracking**: Monitor performance and reliability
+The scaffolded `node_file_backup_effect.py` is a stub class whose `apply_effect()` raises `NotImplementedError`. Leave it as it is: the runtime resolves the handler from the contract.
 
-### When to Use Which Approach
+## Write tests
 
-| Feature | ModelServiceEffect | NodeEffect |
-|---------|-------------------|------------|
-| **Health Checks** | Included | Manual setup |
-| **Metrics** | Included | Manual setup |
-| **Event Bus** | Included | Manual setup |
-| **Circuit Breaker** | Included | Included |
-| **Transaction Support** | Included | Included |
-| **Setup Complexity** | Minimal | Moderate |
-| **Production Ready** | Yes | Requires configuration |
-| **Use Case** | 95% of applications | Custom mixin composition |
+The handler is an ordinary class, so the tests build a request, call `handle()`, and point the handler at pytest's `tmp_path`. No container or runtime is involved.
 
-### ADVANCED: Using NodeEffect Base Class
-
-For **5% of use cases** where you need custom mixin composition:
+**File**: `tests/test_file_backup_handler.py`
 
 ```python
-from omnibase_core.models.container.model_onex_container import ModelONEXContainer
-from omnibase_core.nodes import NodeEffect
+"""Tests for the file-backup handler."""
 
+from __future__ import annotations
 
-class NodeFileBackupEffect(NodeEffect):
-    """
-    EFFECT node with custom mixin composition.
-
-    Use this approach when:
-    - You need specific mixin combinations not in ModelServiceEffect
-    - You want fine-grained control over transaction logic
-    - You're implementing non-standard effect patterns
-    """
-
-    def __init__(self, container: ModelONEXContainer) -> None:
-        super().__init__(container)
-
-        # Manually initialize effect-specific features
-        self.active_transactions: dict = {}
-        self.circuit_breakers: dict = {}
-        self.effect_handlers: dict = {}
-        # ... rest of manual setup
-
-    # ... rest of implementation (same as above)
-```
-
-**When to use NodeEffect**:
-- Custom transaction management beyond ModelEffectTransaction
-- Custom mixin combinations beyond ModelServiceEffect
-- Non-standard retry/circuit breaker strategies
-- Special effect handler registration needs
-
-**When to use ModelServiceEffect** (recommended):
-- Standard EFFECT operations (95% of cases)
-- File I/O, database, API calls
-- Production deployment
-- Need health checks, metrics, event bus out-of-the-box
-- Following ONEX best practices
-
----
-
-## Write Comprehensive Tests
-
-**File**: `tests/unit/nodes/test_node_file_backup_effect.py`
-
-```python
-"""Tests for NodeFileBackupEffect."""
-
-import tempfile
 from pathlib import Path
 
 import pytest
+from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
+from omnibase_core.errors.model_onex_error import ModelOnexError
 
-from omnibase_core.models.container.model_onex_container import ModelONEXContainer
-
-from your_project.nodes.model_file_backup_input import ModelFileBackupInput
-from your_project.nodes.node_file_backup_effect import NodeFileBackupEffect
-
-
-@pytest.fixture
-def container():
-    """Create test container."""
-    return ModelONEXContainer()
+from file_backup.nodes.file_backup.handlers.handler_file_backup import (
+    HandlerFileBackup,
+)
+from file_backup.nodes.file_backup.models.model_file_backup_input import (
+    ModelFileBackupInput,
+)
 
 
-@pytest.fixture
-def backup_node(container):
-    """Create file backup node instance."""
-    return NodeFileBackupEffect(container)
+def test_copies_the_file(tmp_path: Path) -> None:
+    source = tmp_path / "notes.txt"
+    source.write_text("hello\n", encoding="utf-8")
 
-
-@pytest.fixture
-def temp_source_file():
-    """Create temporary source file for testing."""
-    with tempfile.NamedTemporaryFile(mode="w", delete=False, suffix=".txt") as f:
-        f.write("Test file content for backup\n" * 100)
-        source_path = Path(f.name)
-
-    yield source_path
-
-    # Cleanup
-    if source_path.exists():
-        source_path.unlink()
-
-
-@pytest.mark.asyncio
-async def test_successful_backup(backup_node, temp_source_file, tmp_path):
-    """Test successful file backup operation."""
-    backup_path = tmp_path / "backup.txt"
-
-    input_data = ModelFileBackupInput(
-        source_path=temp_source_file,
-        backup_path=backup_path,
-        atomic=True,
-        verify_backup=True,
+    response = HandlerFileBackup(state_root=tmp_path / "state").handle(
+        ModelFileBackupInput(source_path=str(source))
     )
 
-    result = await backup_node.backup_file(input_data)
-
-    # Verify result
-    assert result.success is True
-    assert result.backup_path == backup_path
-    assert result.verified is True
-    assert result.checksum_match is True
-    assert backup_path.exists()
-    assert result.source_size_bytes > 0
-    assert result.backup_size_bytes == result.source_size_bytes
+    assert Path(response.backup_path).read_text(encoding="utf-8") == "hello\n"
+    assert response.bytes_copied == 6
+    assert response.already_present is False
 
 
-@pytest.mark.asyncio
-async def test_backup_with_verification(backup_node, temp_source_file, tmp_path):
-    """Test backup with checksum verification."""
-    backup_path = tmp_path / "verified_backup.txt"
+def test_same_content_is_written_once(tmp_path: Path) -> None:
+    source = tmp_path / "notes.txt"
+    source.write_text("hello\n", encoding="utf-8")
+    handler = HandlerFileBackup(state_root=tmp_path / "state")
+    request = ModelFileBackupInput(source_path=str(source))
 
-    input_data = ModelFileBackupInput(
-        source_path=temp_source_file,
-        backup_path=backup_path,
-        verify_backup=True,
-    )
+    first = handler.handle(request)
+    second = handler.handle(request)
 
-    result = await backup_node.backup_file(input_data)
-
-    assert result.verified is True
-    assert result.checksum_match is True
-
-    # Verify content matches exactly
-    assert temp_source_file.read_bytes() == backup_path.read_bytes()
+    assert first.backup_path == second.backup_path
+    assert second.already_present is True
+    assert len(list((tmp_path / "state" / "backups").iterdir())) == 1
 
 
-@pytest.mark.asyncio
-async def test_backup_nonexistent_source(backup_node, tmp_path):
-    """Test backup fails gracefully for nonexistent source."""
-    source_path = Path("/nonexistent/file.txt")
-    backup_path = tmp_path / "backup.txt"
-
-    input_data = ModelFileBackupInput(
-        source_path=source_path,
-        backup_path=backup_path,
-    )
-
-    result = await backup_node.backup_file(input_data)
-
-    assert result.success is False
-    assert result.error_message is not None
-    assert not backup_path.exists()
-
-
-@pytest.mark.asyncio
-async def test_backup_creates_directory(backup_node, temp_source_file, tmp_path):
-    """Test backup creates parent directories if needed."""
-    backup_path = tmp_path / "nested" / "dir" / "backup.txt"
-
-    input_data = ModelFileBackupInput(
-        source_path=temp_source_file,
-        backup_path=backup_path,
-    )
-
-    result = await backup_node.backup_file(input_data)
-
-    assert result.success is True
-    assert backup_path.exists()
-    assert backup_path.parent.exists()
-
-
-@pytest.mark.asyncio
-async def test_backup_statistics_tracking(backup_node, temp_source_file, tmp_path):
-    """Test that backup statistics are tracked correctly."""
-    backup_path = tmp_path / "backup.txt"
-
-    initial_stats = backup_node.get_backup_stats()
-
-    input_data = ModelFileBackupInput(
-        source_path=temp_source_file,
-        backup_path=backup_path,
-    )
-
-    await backup_node.backup_file(input_data)
-
-    final_stats = backup_node.get_backup_stats()
-
-    assert final_stats["total_backups"] == initial_stats["total_backups"] + 1
-    assert final_stats["successful_backups"] == initial_stats["successful_backups"] + 1
-    assert final_stats["total_bytes_backed_up"] > initial_stats["total_bytes_backed_up"]
-```
-
-**Testing Best Practices**:
-
-- **Fixtures** for reusable test setup
-- **Async tests** using `pytest.mark.asyncio`
-- **Edge cases** covered (missing files, directory creation)
-- **Statistics validation** confirms tracking works
-- **Cleanup** ensures no test pollution
-
----
-
-## Usage Examples
-
-### Basic File Backup
-
-```python
-import asyncio
-from pathlib import Path
-
-from omnibase_core.models.container.model_onex_container import ModelONEXContainer
-
-from your_project.nodes.model_file_backup_input import ModelFileBackupInput
-from your_project.nodes.node_file_backup_effect import NodeFileBackupEffect
-
-
-async def backup_important_file():
-    """Backup an important configuration file."""
-    container = ModelONEXContainer()
-    backup_node = NodeFileBackupEffect(container)
-
-    input_data = ModelFileBackupInput(
-        source_path=Path("/etc/important_config.yaml"),
-        backup_path=Path("/backups/important_config.backup.yaml"),
-        atomic=True,
-        verify_backup=True,
-        max_retries=3,
-    )
-
-    result = await backup_node.backup_file(input_data)
-
-    if result.success:
-        print("Backup successful!")
-        print(f"   Size: {result.backup_size_bytes} bytes")
-        print(f"   Verified: {result.checksum_match}")
-        print(f"   Time: {result.processing_time_ms:.2f}ms")
-    else:
-        print(f"Backup failed: {result.error_message}")
-
-
-asyncio.run(backup_important_file())
-```
-
-### Batch Backup with Error Handling
-
-```python
-from pathlib import Path
-
-from omnibase_core.models.container.model_onex_container import ModelONEXContainer
-
-from your_project.nodes.model_file_backup_input import ModelFileBackupInput
-from your_project.nodes.node_file_backup_effect import NodeFileBackupEffect
-
-
-async def backup_multiple_files(file_list: list[Path], backup_dir: Path):
-    """Backup multiple files with comprehensive error handling."""
-    container = ModelONEXContainer()
-    backup_node = NodeFileBackupEffect(container)
-
-    results = []
-
-    for source_file in file_list:
-        backup_path = backup_dir / f"{source_file.name}.backup"
-
-        input_data = ModelFileBackupInput(
-            source_path=source_file,
-            backup_path=backup_path,
-            max_retries=2,
+def test_missing_source_raises_structured_error(tmp_path: Path) -> None:
+    with pytest.raises(ModelOnexError) as raised:
+        HandlerFileBackup(state_root=tmp_path).handle(
+            ModelFileBackupInput(source_path=str(tmp_path / "absent.txt"))
         )
-
-        result = await backup_node.backup_file(input_data)
-        results.append((source_file, result))
-
-    # Report results
-    successful = sum(1 for _, r in results if r.success)
-    failed = len(results) - successful
-
-    print("\nBackup Summary:")
-    print(f"   Total: {len(results)}")
-    print(f"   Successful: {successful}")
-    print(f"   Failed: {failed}")
-
-    # Get statistics
-    stats = backup_node.get_backup_stats()
-    print("\nNode Statistics:")
-    print(f"   Success Rate: {stats['success_rate']:.1f}%")
-    print(f"   Total Bytes: {stats['total_bytes_backed_up']:,}")
+    assert raised.value.error_code == EnumCoreErrorCode.FILE_NOT_FOUND
 ```
 
----
+```bash
+uv pip install --python ../.venv/bin/python pytest
+../.venv/bin/python -m pytest tests -q
+```
+
+```text
+...                                                                      [100%]
+3 passed
+```
+
+## Validate and run the node
+
+```bash
+../.venv/bin/onex --verbose validate .
+```
+
+```text
+Validating ....
+  [PASS] architecture
+       Files processed: 6
+  [PASS] union-usage
+       Files processed: 12
+  [PASS] contracts
+       Files processed: 1
+  [PASS] patterns
+       Files processed: 12
+All validations passed!
+```
+
+To run the node, install the project so its package is importable (`uv pip install --python ../.venv/bin/python -e .`) and hand the contract and a JSON request to `RuntimeLocal`, using the `run_local.py` helper from the [first-node tutorial](omnibase-core-first-node.md#step-8-validate-and-run-the-node):
+
+```bash
+echo "some notes" > notes.txt
+echo '{"source_path": "notes.txt"}' > input.json
+../.venv/bin/python run_local.py src/file_backup/nodes/file_backup/contract.yaml input.json
+```
+
+```text
+RuntimeLocal DEGRADED BUS: kind=unknown reason=no bus binding was declared for this runtime; it uses the in-memory bus and its events go nowhere recorded=1 not_delivered=1
+RuntimeLocal DEGRADED BUS (unknown): no bus binding was declared for this runtime; it uses the in-memory bus and its events go nowhere; 1 event(s) recorded, 1 not delivered
+result: completed
+```
+
+The `DEGRADED BUS` lines say that the local run has no event bus attached, so the completion event is recorded but not delivered anywhere. The handler's response is in `.onex_state/workflow_result.json`, and the backup was written under the runtime's state root:
+
+```text
+  "handler_result": {
+    "source_path": "notes.txt",
+    "backup_path": ".onex_state/backups/notes.af94040caa54.txt",
+    "sha256": "af94040caa54ae89a0460096007629185ce8d17256b0ba0ed7691ef4500449bf",
+    "bytes_copied": 11,
+    "already_present": false
+  }
+```
+
+Run it again and `already_present` is `true`.
+
+## Retries, timeouts and failures
+
+The handler above does not retry. Keep it that way: a handler that is safe to call twice, as this one is, lets the caller or the runtime decide whether to retry, and a handler that retries internally hides failures and multiplies wall time. If an operation needs its own deadline, such as an HTTP call, set the timeout on the client the handler uses. The contract's `descriptor.timeout_ms` declares the node's time budget.
+
+`omnibase_core.nodes` also exports `NodeEffect`, a separate base class for effect nodes driven entirely by an `effect_subcontract` in YAML: a list of I/O operations plus subcontract-level defaults for retry, circuit breaker and transaction. Its entry point is `async def process(self, input_data: ModelEffectInput) -> ModelEffectOutput`. Know its limits before choosing it:
+
+- With neither a `handler_routing.default_handler` nor an `effect_subcontract` loaded, `process` raises `ModelOnexError` with `CONFIGURATION_ERROR` and the message `Effect subcontract not loaded`.
+- Only the subcontract-level `default_retry_policy` and the input's `circuit_breaker_enabled` flag are applied. Per-operation `retry_policy`, `circuit_breaker` and `response_handling` settings are parsed but not honoured.
+- Timeouts are checked at the start of each retry attempt, not during an operation, so an operation that starts in time can run past the window. See [EFFECT Timeout Behavior](../architecture/onex-effect-timeout-behavior.md).
+
+For a new node, the handler shape in this tutorial is the path `onex new node` scaffolds.
+
+## Output rules for dispatch-engine handlers
+
+Below the node handlers sits a lower-level interface: a message handler registered directly with the dispatch engine (`ProtocolMessageHandler` in `omnibase_core.protocols.runtime`) takes an event envelope and returns a `ModelHandlerOutput` (`omnibase_core.models.dispatch.model_handler_output`). Its validators enforce what each node kind may produce:
+
+| Node kind | May produce | Rejected |
+|-----------|-------------|----------|
+| EFFECT | `events[]` | `intents[]`, `projections[]`, `result` |
+| COMPUTE | `result` | `events[]`, `intents[]`, `projections[]` |
+| REDUCER | `projections[]` | `events[]`, `intents[]`, `result` |
+| ORCHESTRATOR | `events[]`, `intents[]` | `projections[]`, `result` |
+
+The same split holds in spirit for node handlers: an EFFECT node reports what it did, it does not compute results for others. A node handler written as in this tutorial never builds a `ModelHandlerOutput` or touches an envelope.
 
 ## Troubleshooting
 
-### Tests Failing
+- **`ModuleNotFoundError` when running the node**: install the project with `uv pip install --python ../.venv/bin/python -e .`; `RuntimeLocal` imports the handler by the dotted path in the contract.
+- **`patterns` check fails on a method name**: `onex validate` rejects generic names such as `process`, `run` and `execute`. The handler's entry point is `handle`.
+- **Tests cannot import the package**: run pytest from the project root, so `pythonpath = ["src"]` from `pyproject.toml` applies.
 
-**Problem**: Tests fail with "container not configured"
+## Next steps
 
-**Solution**:
-```python
-# Ensure container has required services
-container = ModelONEXContainer()
-# Add any required service registrations
-```
-
-**Problem**: Permission errors during backup
-
-**Solution**:
-```python
-# Use temp directories for tests
-import tempfile
-with tempfile.TemporaryDirectory() as tmpdir:
-    backup_path = Path(tmpdir) / "backup.txt"
-```
-
----
-
-## Quick Reference
-
-### EFFECT Node Capabilities
-
-| Feature | Purpose | Example |
-|---------|---------|---------|
-| **Atomic Operations** | Safe file writes | Temp file + rename |
-| **Transactions** | Rollback on failure | Transaction context manager |
-| **Retry Logic** | Handle transient errors | Max retries + backoff |
-| **Circuit Breaker** | Prevent cascading failures | Auto-open after N failures |
-| **Verification** | Ensure data integrity | Checksum validation |
-
-### Key Methods
-
-```python
-# Core EFFECT methods
-await node.process(effect_input)  # Execute with retry/circuit breaker
-await node.execute_file_operation(...)  # File I/O helper
-await node.emit_state_change_event(...)  # Event emission
-await node.transaction_context(operation_id)  # Transaction mgmt
-```
-
-### v0.4.0 Import Pattern
-
-```python
-# All node classes and I/O models from omnibase_core.nodes
-from omnibase_core.nodes import (
-    NodeEffect,
-    ModelEffectInput,
-    ModelEffectOutput,
-    ModelEffectTransaction,
-)
-
-# Container for dependency injection
-from omnibase_core.models.container.model_onex_container import ModelONEXContainer
-
-# Service wrapper for production use
-from omnibase_core.infrastructure.infra_bases import ModelServiceEffect
-
-# Error handling
-from omnibase_core.errors import ModelOnexError
-from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
-
-# Effect types
-from omnibase_core.enums.enum_effect_types import (
-    EnumEffectType,
-    EnumTransactionState,
-)
-```
-
----
-
-## Next Steps
-
-Congratulations! You've built a production-ready EFFECT node!
-
-**Continue your journey**:
-- REDUCER Node Tutorial - Learn data aggregation
-- ORCHESTRATOR Node Tutorial - Master workflow coordination
-- Patterns Catalog - Common EFFECT patterns
-
-**Challenge**: Extend this node to support S3 backups using external service integration!
-
----
-
-**Framework Version**: omnibase_core 0.4.0+
-**Tutorial Status**: Complete
+- [REDUCER Node Tutorial](onex-node-building-05-reducer-node-tutorial.md): fold events into state without I/O, and describe side effects as intents for an EFFECT node to carry out.
+- [ORCHESTRATOR Node Tutorial](onex-node-building-06-orchestrator-node-tutorial.md): coordinate several nodes.
+- [Handler Authoring Guide](handler-authoring-guide.md): error-code selection, what is safe to put in an error message, and multi-operation routing.
+- [Node Class Hierarchy](../architecture/onex-node-class-hierarchy.md): the base classes in `omnibase_core.nodes`.
