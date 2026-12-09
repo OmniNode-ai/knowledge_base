@@ -62,8 +62,6 @@ envelope = ModelEventEnvelope(
 rekeyed = envelope.with_correlation_id(uuid4())
 ```
 
-### Correlation Utilities
-
 `omnibase_infra.utils.correlation` provides `generate_correlation_id`, `get_correlation_id`, `set_correlation_id`, `clear_correlation_id` and the `CorrelationContext` context manager, which scopes a correlation ID in a `ContextVar` and restores the previous one on exit:
 
 ```python

@@ -254,8 +254,6 @@ provenance digests, content-addressed bytes, and the retained cursor manifest.
 All readback fails closed on missing, duplicate, stale, fabricated, or foreign
 records.
 
-### Context serving
-
 The `omniintelligence.code_projection.context_serving` subpackage serves
 tenant-authorized code search and bounded context packs through its own
 command:
