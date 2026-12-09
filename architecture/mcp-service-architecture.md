@@ -9,363 +9,246 @@ refs: []
 
 # MCP Service Architecture
 
-The Model Context Protocol (MCP) integration exposes ONEX nodes as callable tools that AI agents (such as Claude) can discover and invoke. This document covers the full stack: the handler that owns the server lifecycle, the adapter that translates ONEX contracts into MCP tool definitions, the streamable HTTP transport layer, and how the pieces wire together at runtime.
+The Model Context Protocol (MCP) is the protocol AI agents such as Claude use to
+list the tools a server offers and call them. OmniNode exposes selected ONEX nodes
+as MCP tools, so an agent can call a node without knowing about ONEX envelopes,
+contracts or the event bus. This page describes the two pieces of code that do it,
+how a tool gets listed, how a call is authenticated and dispatched, and what the
+current limits are. For a hands-on walk through the handler API, see the
+[MCP Integration Guide](../guides/mcp-integration-guide.md).
 
 ---
 
-## Table of Contents
+## Two layers
 
-1. Purpose and Scope
-2. Component Inventory
-3. Request and Response Flow
-4. HandlerMCP — Server Lifecycle
-5. ONEXToMCPAdapter — Contract Translation
-6. TransportMCPStreamableHttp — ASGI Layer
-7. MCPServerLifecycle — Service Composition Root
-8. Security Model
-9. Configuration
-10. Operations: Supported Envelope Operations
-11. Current Limitations and Roadmap
-12. See Also
+| Layer | Where it lives | What it does |
+|---|---|---|
+| The MCP server node | omnimarket `src/omnimarket/nodes/node_mcp_server_effect/` | Serves the MCP protocol at `/mcp` on the runtime's HTTP port, lists tools from the node registry, authenticates each caller and admits each call |
+| Transport and handler | omnibase_infra `src/omnibase_infra/handlers/mcp/`, `handlers/handler_mcp.py`, `services/mcp/` | The streamable HTTP transport the node mounts, plus the older `HandlerMCP` effect handler with its own tool registry and server |
 
----
+The node's contract describes itself as "the one MCP server node" and carries
+`lifecycle: experimental`. Treat both layers as experimental.
 
-## Purpose and Scope
-
-ONEX nodes are internal infrastructure primitives. The MCP integration bridges these nodes to the external world of AI agents. An AI agent that speaks MCP (such as an Anthropic Claude tool-use session) can query which ONEX operations are available, obtain their JSON Schema parameter definitions, and invoke them — without knowing anything about ONEX envelopes, contracts, or the Kafka event bus.
-
-The integration is currently in MVP state. Tool discovery is manual (via `register_node_as_tool()`). Automatic discovery from the node registry via a `mcp_enabled: true` contract flag is planned.
-
----
-
-## Component Inventory
+### Key components
 
 | Component | Location | Role |
-|-----------|----------|------|
-| `HandlerMCP` | `handlers/handler_mcp.py` | Top-level handler; owns uvicorn lifecycle, circuit breaker, and operation routing |
-| `ONEXToMCPAdapter` | `handlers/mcp/adapter_onex_to_mcp.py` | Converts ONEX contracts/Pydantic models to `MCPToolDefinition` structs |
-| `TransportMCPStreamableHttp` | `handlers/mcp/transport_streamable_http.py` | Wraps `FastMCP` + Starlette; creates the ASGI application |
-| `ProtocolToolExecutor` | `handlers/mcp/protocols.py` | Protocol for pluggable tool execution backends |
-| `MCPServerLifecycle` | `services/mcp/mcp_server_lifecycle.py` | Composition root: wires registry, discovery, sync, and executor |
-| `ServiceMCPToolRegistry` | `services/mcp/service_mcp_tool_registry.py` | In-memory cache of active tool definitions |
-| `ServiceMCPToolDiscovery` | `services/mcp/service_mcp_tool_discovery.py` | Consul scanner that finds MCP-enabled orchestrators on cold start |
-| `ServiceMCPToolSync` | `services/mcp/service_mcp_tool_sync.py` | Kafka listener for hot-reload of tool definitions at runtime |
-| `AdapterONEXToolExecution` | `adapters/adapter_onex_tool_execution.py` | Bridges MCP tool calls to the ONEX dispatcher |
-| `ModelMcpHandlerConfig` | `handlers/models/mcp/model_mcp_handler_config.py` | Pydantic config for host, port, path, timeouts, and max tools |
+|---|---|---|
+| `node_mcp_server_effect` | omnimarket `nodes/node_mcp_server_effect/` | Contract, `http_mount` factory and the three handlers below |
+| `HandlerMcpToolsList` | `.../handlers/handler_mcp_tools_list.py` | Lists the tools a caller may see |
+| `HandlerMcpToolCallAdmission` | `.../handlers/handler_mcp_tool_call_admission.py` | Admits a call under the same rule as the listing |
+| `HandlerMcpRegistryProjectionRows` | `.../handlers/handler_mcp_registry_projection_rows.py` | Reads registration rows and each contract's `mcp` block |
+| `TransportMCPStreamableHttp` | omnibase_infra `handlers/mcp/transport_streamable_http.py` | Builds the ASGI app on the MCP Python SDK; holds `MCPAuthMiddleware` and `create_mounted_app` |
+| `McpToolBusRoute` | `handlers/mcp/mcp_tool_bus_route.py` | Binds an admitted tool to its request and reply topics |
+| `ModelMcpPrincipal` | `models/mcp/model_mcp_principal.py` | The caller's identity: `credential_id`, `tenant_id`, `agent_id` |
+| `HandlerMCP` | `handlers/handler_mcp.py` | Effect handler for the envelope operations `mcp.list_tools`, `mcp.call_tool`, `mcp.describe` |
+| `ONEXToMCPAdapter` | `handlers/mcp/adapter_onex_to_mcp.py` | Turns contracts and Pydantic models into tool definitions |
+| `MCPServerLifecycle` | `services/mcp/mcp_server_lifecycle.py` | Builds the registry, discovery, sync and executor for `HandlerMCP` |
+| `ServiceMCPToolRegistry` | `services/mcp/service_mcp_tool_registry.py` | In-memory tool cache |
+| `ServiceMCPToolDiscovery` | `services/mcp/service_mcp_tool_discovery.py` | Cold-start discovery from the node registration projection |
+| `ServiceMCPToolSync` | `services/mcp/service_mcp_tool_sync.py` | Hot reload from node-registration events on Kafka |
+| `AdapterONEXToolExecution` | `adapters/adapter_onex_tool_execution.py` | Sends a tool call to the tool's HTTP endpoint |
 
 ---
 
-## Request and Response Flow
+## How a node becomes a tool
 
-```text
-AI Agent (MCP client)
-        |
-        | HTTP POST /mcp   (Streamable HTTP, MCP wire format)
-        v
-+--------------------+
-|  uvicorn server    |  <-- started inside HandlerMCP.initialize()
-|  (Starlette ASGI)  |
-+--------------------+
-        |
-        | Route: GET /health   -> JSON health status
-        | Route: GET /mcp/tools -> JSON tool list
-        | Route: POST /mcp     -> FastMCP handler
-        v
-+--------------------+
-|    FastMCP         |  <-- from mcp.server.fastmcp (official MCP SDK)
-|  (MCP protocol)   |
-+--------------------+
-        |
-        | per-tool handler (onex_tool_{name})
-        v
-+------------------------+
-|  ProtocolToolExecutor  |  <-- AdapterONEXToolExecution in integrated mode
-+------------------------+
-        |
-        | async execute(tool, arguments, correlation_id)
-        v
-+---------------------------+
-|  ONEX Orchestrator Node   |  <-- via ONEX dispatcher/envelope system
-|  (local or via Kafka)     |
-+---------------------------+
-        |
-        | ModelHandlerOutput
-        v
-+------------------+
-|  MCP response    |  <-- JSON, returned to AI agent
-+------------------+
+A node offers tools by declaring an `mcp` block in its `contract.yaml`. The block
+is validated by `ModelContractMcpConfig` in omnibase_core: `expose: true` requires
+at least one entry in `tools`, and tool names must be unique within the contract.
+Every field of a tool entry (`ModelContractMcpTool`) is required. A real block,
+from omnimarket's `node_agent_performance_review_finish_orchestrator`:
+
+```yaml
+mcp:
+  expose: true
+  tools:
+    - tool_name: finish_task
+      description: >-
+        Record the result of a task the user already opted into reviewing. ...
+      timeout_seconds: 30
+      input_model: omnimarket.models.agent_performance_review.model_agent_performance_review_requests.ModelAgentPerformanceReviewFinishRequest
+      output_model: omnimarket.nodes.node_agent_performance_review_finish_orchestrator.models.model_agent_performance_review_finish.ModelAgentPerformanceReviewFinishResult
+      command_topic: onex.cmd.omnimarket.agent-performance-review-finish-requested.v1
+      completed_topic: onex.evt.omnimarket.agent-performance-review-finish-completed.v1
+      failed_topic: onex.evt.omnimarket.agent-performance-review-finish-failed.v1
+      access_class: write
 ```
 
-### Envelope-based invocation (HandlerMCP.execute)
+`tool_name` is snake_case; `access_class` is `read`, `write` or `destructive`.
 
-When `HandlerMCP` is invoked through the ONEX envelope system (rather than directly via HTTP), the flow is:
+The MCP server node lists a tool only when all of these hold:
 
-```text
-ONEX runtime envelope
-        |
-        v
-HandlerMCP.execute(envelope: dict)
-        |
-        +-- mcp.list_tools  --> _handle_list_tools()  --> ModelHandlerOutput.for_compute()
-        |
-        +-- mcp.call_tool   --> _handle_call_tool()
-        |       |
-        |       +-- circuit breaker check
-        |       +-- ServiceMCPToolRegistry.get_tool(name)
-        |       +-- AdapterONEXToolExecution.execute(tool, args, cid)
-        |       +-- ModelMcpToolResult
-        |       --> ModelHandlerOutput.for_compute()
-        |
-        +-- mcp.describe    --> _handle_describe() --> metadata dict
-```
+1. the node's contract says `mcp.expose: true` and names the tool;
+2. the node's registration in the registry is ACTIVE;
+3. the overlay allow-list names the tool. The default is deny. Until a settings
+   store carries the list, the contract's bootstrap overlay allows one tool,
+   `delegate`;
+4. when the caller's credential carries a grant, the grant names the tool.
+
+The code names no tool itself. A registry that cannot be read and a duplicate
+tool name are refused by name (`registry_unreadable`, `duplicate_tool_name`)
+rather than answered with an empty list.
 
 ---
 
-## HandlerMCP — Server Lifecycle
+## Request flow through `/mcp`
 
-`HandlerMCP` is an INFRA_HANDLER/EFFECT handler that manages the full uvicorn server lifecycle from within the ONEX handler pattern. It mixes in `MixinAsyncCircuitBreaker` and `MixinEnvelopeExtraction`.
+The runtime serves the node's ASGI app because the contract declares:
 
-### Initialization sequence
-
-```text
-HandlerMCP.initialize(config: dict) is called
-        |
-        1. Parse config via ModelMcpHandlerConfig (Pydantic, strict — no fallbacks)
-        2. _init_circuit_breaker(threshold=5, reset_timeout=60.0, transport=MCP)
-        3. If skip_server=False (production mode):
-           a. Validate required keys: consul_host, consul_port, kafka_enabled, dev_mode
-           b. Create ModelMCPServerConfig
-           c. Create MCPServerLifecycle(container, config, bus=None)
-           d. await lifecycle.start()           -- cold-start Consul discovery
-           e. Build Starlette app with /health and /mcp/tools routes
-           f. Create uvicorn.Config + uvicorn.Server
-           g. asyncio.create_task(server.serve())  -- server runs in background
-           h. _wait_for_server_ready() via TCP polling (default 2s timeout)
-        4. self._initialized = True
+```yaml
+http_mount:
+  factory: "omnimarket.nodes.node_mcp_server_effect.handlers.http_app:create_mounted_app"
+  path_prefix: "/mcp"
 ```
 
-### Shutdown
+A request to `POST /mcp` then goes through these steps:
 
-Shutdown is bounded — it never hangs indefinitely:
-
-```text
-HandlerMCP.shutdown()
-        |
-        1. Signal uvicorn: server.should_exit = True
-        2. asyncio.wait_for(server_task, timeout=5.0s)  -- graceful
-        3. If timeout: server_task.cancel()
-                       asyncio.wait_for(cancel, timeout=1.0s)  -- forced
-        4. lifecycle.shutdown()   -- cleans registry, discovery, sync
-        5. Clear all state
-```
-
-### Health check
-
-`HandlerMCP.health_check()` returns:
-- `not_initialized` — handler was never initialized
-- `server_task_missing` — server task reference lost
-- `server_cancelled` / `server_crashed` / `server_exited` — task ended unexpectedly
-- `healthy: true` — task still running, includes `tool_count` and `uptime_seconds`
+1. **Host and origin check.** The mount refuses to build unless DNS-rebinding
+   protection is on and at least one allowed host is set. Hosts and origins come
+   from the environment variables `ONEX_MCP_ALLOWED_HOSTS` and
+   `ONEX_MCP_ALLOWED_ORIGINS` (comma lists).
+2. **Authentication.** The caller sends `Authorization: Bearer <token>`. The node
+   hashes the token with SHA-256 and compares it against the credentials in
+   `ONEX_MCP_CREDENTIALS`, a JSON list where each entry carries `sha256` (of the
+   bearer value, never the value), `credential_id`, `tenant_id`, `agent_id` and
+   optionally `tool_names` (the grant). The request must also carry the header
+   `X-ONEX-Agent-Id` equal to the credential's `agent_id`. Otherwise the answer is
+   HTTP 401. With `ONEX_MCP_CREDENTIALS` unset, every caller gets 401.
+3. **`tools/list`** returns the tools the caller may see, under the rule above.
+4. **`tools/call`** reauthorizes the call with `HandlerMcpToolCallAdmission`. A
+   tool the caller cannot see is refused as `tool_not_listed`; an admitted call
+   goes to the mount's dispatcher, and a timeout returns the error text
+   `deadline_exceeded`.
 
 ---
 
-## ONEXToMCPAdapter — Contract Translation
+## `HandlerMCP` and its services
 
-`ONEXToMCPAdapter` translates between the ONEX world and the MCP tool representation. Its two main jobs:
+`HandlerMCP` is the effect handler named in omnibase_infra's
+`contracts/handlers/mcp/handler_contract.yaml`. It answers three envelope
+operations (`EnumMcpOperationType`):
 
-**1. Tool registration (manual, current MVP)**
+| Operation | Payload | Result (`ModelHandlerOutput.result`) |
+|---|---|---|
+| `mcp.list_tools` | none | `{"status": "success", "payload": {"tools": [{"name", "description", "inputSchema"}]}, "correlation_id"}` |
+| `mcp.call_tool` | `tool_name`, `arguments` | `status` is `success` or `error`; `payload` is a `ModelMcpToolResult` |
+| `mcp.describe` | none | `payload` holds handler type, category, supported operations, `tool_count`, `config`, `initialized`, `server_running`, `lifecycle_running`, `version` |
 
-```python
-adapter = ONEXToMCPAdapter(node_executor=executor, container=container)
+`initialize(config)` does this:
 
-tool = await adapter.register_node_as_tool(
-    node_name="node_compute_hash",
-    description="Compute a SHA-256 hash of input data",
-    parameters=[
-        MCPToolParameter(
-            name="input",
-            parameter_type="string",
-            description="Data to hash",
-            required=True,
-        )
-    ],
-    version="1.0.0",
-    tags=["compute", "crypto"],
-)
-```
+1. Parses `config` into `ModelMcpHandlerConfig`; a validation error becomes
+   `ProtocolConfigurationError`.
+2. Sets up the circuit breaker: 5 failures open it, 60 seconds to reset, applied
+   to tool execution only.
+3. Unless `skip_server` is true: builds `ModelMCPServerConfig`, starts
+   `MCPServerLifecycle(container, config, bus=None)`, builds a Starlette app with
+   exactly two routes, `GET /health` and `GET /mcp/tools`, wraps it in
+   `MCPAuthMiddleware` when auth is on, and starts uvicorn in a background task,
+   waiting for the port to accept connections.
 
-Tools are stored in `_tool_cache: dict[str, MCPToolDefinition]`. Tag-based filtering is available via `discover_tools(tags=["compute"])`.
+The handler's own server does not serve the MCP protocol; `POST /mcp` belongs to
+the node mount above.
 
-**2. Schema generation from Pydantic models**
+`mcp.list_tools` lists the tools registered on the handler with `register_tool()`;
+`GET /mcp/tools` lists the lifecycle's registry. `mcp.call_tool` first looks the tool up in the handler's own table (filled by
+`register_tool()`), validates `arguments` against the tool's `input_schema` when it
+has one (a failure returns an error result `Input validation failed: ...` without
+dispatching), checks the circuit breaker, and then executes. With the lifecycle's
+registry and executor in place, execution goes through `AdapterONEXToolExecution`,
+which posts to the tool's `endpoint` and raises `InfraUnavailableError` when the
+tool has none. Without them (for example with `skip_server=True`) the handler
+returns a placeholder result naming the tool and the argument keys it received.
 
-```python
-schema = ONEXToMCPAdapter.pydantic_to_json_schema(MyInputModel)
-params = ONEXToMCPAdapter.extract_parameters_from_schema(schema)
-```
+`MCPServerLifecycle.start()` fills its registry in one of three ways:
 
-`pydantic_to_json_schema` calls `model_json_schema()` on any Pydantic `BaseModel` subclass. If the class is not a Pydantic model, it returns `{"type": "object"}` (soft failure) unless `raise_on_error=True` is passed.
+- `dev_mode` true: scan `contracts_dir` for `contract.yaml` files whose `mcp`
+  block has `expose: true` and whose `node_type` is an orchestrator;
+- a projection reader passed in: `ServiceMCPToolDiscovery` queries the node
+  registration projection (PostgreSQL) for ACTIVE nodes tagged `mcp-enabled`,
+  keeps orchestrators with `mcp.expose` true, and stops at `registry_query_limit`
+  (default 100);
+- neither: discovery is skipped.
 
-`extract_parameters_from_schema` converts the JSON Schema `properties` dict into `MCPToolParameter` instances, honoring the `required` list and handling union types by taking the first non-null type.
+When a Kafka bus is passed in and `kafka_enabled` is true, `ServiceMCPToolSync`
+listens on `onex.evt.platform.node-registration.v1` and upserts or removes tools on
+`registered`, `updated`, `deregistered` and `expired` events. `HandlerMCP` builds
+the lifecycle with no bus and no reader, so on that path the registry is filled
+only in `dev_mode`.
 
-**3. Tool invocation**
+### Shutdown and health
 
-`invoke_tool(tool_name, arguments, correlation_id)` dispatches through `AdapterONEXToolExecution.execute()` — full envelope building, correlation ID threading, per-tool timeout enforcement, and circuit breaker protection. It is not a placeholder.
+Shutdown asks uvicorn to exit, waits `shutdown_seconds` (default 5.0), then cancels
+and waits `cancel_seconds` (default 1.0), then shuts the lifecycle down. Startup
+waits up to `startup_seconds` (default 2.0). The three values are declared in the
+handler contract under `metadata.transport.server_timeouts`.
 
----
-
-## TransportMCPStreamableHttp — ASGI Layer
-
-`TransportMCPStreamableHttp` wraps the official MCP Python SDK's `FastMCP` to create a Starlette ASGI application.
-
-```python
-config = ModelMcpHandlerConfig(host="0.0.0.0", port=8090, path="/mcp")
-transport = TransportMCPStreamableHttp(config)
-
-# Create app (usable standalone or mounted into existing app)
-app = transport.create_app(tools, tool_executor)
-
-# Or start full server
-await transport.start(tools, tool_executor)
-
-# Graceful shutdown (non-blocking signal; await start() to confirm done)
-await transport.stop()
-```
-
-### Tool registration with FastMCP
-
-For each `ProtocolMCPToolDefinition`, a uniquely-named handler function is generated:
-
-```python
-def _make_tool_handler(name: str) -> Callable:
-    def handler(**kwargs: object) -> object:
-        return tool_executor(name, kwargs)
-    handler.__name__ = f"onex_tool_{name}"
-    handler.__qualname__ = f"TransportMCPStreamableHttp.onex_tool_{name}"
-    return handler
-```
-
-Unique function names prevent naming collisions in FastMCP's internal registry across MCP SDK versions.
-
-### Configuration
-
-| Field | Default | Description |
-|-------|---------|-------------|
-| `host` | `"0.0.0.0"` | Bind address |
-| `port` | `8090` | Bind port |
-| `path` | `"/mcp"` | URL path where MCP server is mounted |
-| `stateless` | `True` | Enables stateless HTTP mode for horizontal scaling |
-| `json_response` | `True` | Returns JSON (not SSE) for broader client compatibility |
-| `timeout_seconds` | `30` | Per-tool execution timeout |
-| `max_tools` | `100` | Maximum registered tools before rejecting new registrations |
+`health_check()` reports `not_initialized`, `server_task_missing`,
+`server_cancelled`, `server_crashed` or `server_exited` when unhealthy. When healthy
+it returns `tool_count`, `lifecycle_running` and `uptime_seconds`; with
+`skip_server=True` it returns `healthy: true` and `skip_server: true`.
 
 ---
 
-## MCPServerLifecycle — Service Composition Root
+## Authentication on the handler's server
 
-`MCPServerLifecycle` is the composition root for all MCP services, called by `HandlerMCP.initialize()`.
+`ModelMcpHandlerConfig.auth_enabled` defaults to true, and with it on at least one
+non-empty key in `api_keys` is required. Every listed key is valid, so each client
+can hold its own. `MCPAuthMiddleware` accepts `Authorization: Bearer <token>`,
+`X-MCP-API-Key` or `X-API-Key`, answers HTTP 401 otherwise, audit-logs the outcome
+and exempts only `/health`. With `auth_enabled` false the handler logs
+"MCP auth disabled — do not use in production".
 
-```
-MCPServerLifecycle.start()
-        |
-        1. Create ServiceMCPToolRegistry  (in-memory tool cache)
-        2. Create ServiceMCPToolDiscovery (Consul scanner)
-        3. Create AdapterONEXToolExecution (dispatch bridge)
-        4. Cold start: scan Consul for MCP-enabled orchestrators
-           --> ServiceMCPToolDiscovery.discover()
-           --> populate ServiceMCPToolRegistry
-        5. If kafka_enabled=True:
-           --> Create ServiceMCPToolSync (Kafka listener)
-           --> Start Kafka subscription for hot-reload events
-        6. Store references: .registry, .executor, .discovery, .sync
-```
-
-After `start()`, `HandlerMCP` retrieves `lifecycle.registry` and `lifecycle.executor` to wire into integrated execution mode.
-
----
-
-## Security Model
-
-### Authentication
-
-Authentication is on by default. The server requires a bearer token or API key from a configured list (`api_keys`); every listed key is valid, so each client can hold its own. Accepted headers are `Authorization: Bearer <token>`, `X-MCP-API-Key` and `X-API-Key`; a request without a valid key gets HTTP 401. `/health` is the only unauthenticated path. With authentication enabled, at least one key must be configured, or startup fails. Disable it only for local development: with `auth_enabled` false the server logs a startup warning.
-
-### Circuit breaker
-
-`HandlerMCP` uses `MixinAsyncCircuitBreaker` configured for the MCP transport:
-
-- **Threshold**: 5 consecutive failures open the circuit
-- **Reset timeout**: 60 seconds before transitioning to HALF_OPEN
-- **Scope**: Applied to tool execution (`_execute_tool`), not to server startup
-
-### Tool registry limits
-
-`HandlerMCP.register_tool()` enforces `max_tools` (default 100). When the limit is reached, the method returns `False` without raising. Callers must check the return value.
-
-### Error sanitization
-
-`ProtocolToolExecutor` implementations must never include raw argument values in error messages (arguments may contain secrets). Only tool names, operation names, correlation IDs, and error codes are safe to include.
+When the runtime host process loads this handler, it fills `api_keys` from
+`MCP_API_KEYS` (comma list) or `MCP_API_KEY` (also `ONEX_MCP_API_KEYS`,
+`ONEX_MCP_API_KEY`). If none of these is set and the configuration sets neither
+`api_keys` nor `auth_enabled`, the runtime sets `auth_enabled` to false. Set a key
+in any deployment the network can reach. The runtime also sets `skip_server` when
+it runs on the in-memory event bus.
 
 ---
 
 ## Configuration
 
-All configuration is required with no hardcoded defaults (per the `.env` is the single source of truth rule). The handler will raise `ProtocolConfigurationError` if any required key is absent.
+`ModelMcpHandlerConfig` (frozen; every field has a default):
 
-```python
-# Passed to HandlerMCP.initialize(config=...)
-config = {
-    "host": "0.0.0.0",           # MCP server bind address
-    "port": 8090,                 # MCP server port
-    "path": "/mcp",               # MCP mount path
-    "stateless": True,            # Stateless HTTP mode
-    "json_response": True,        # JSON response format
-    "timeout_seconds": 30.0,      # Tool execution timeout
-    "max_tools": 100,             # Maximum registered tools
-    "consul_host": "...",         # REQUIRED: Consul hostname
-    "consul_port": 8500,          # REQUIRED: Consul port (int)
-    "kafka_enabled": True,        # REQUIRED: Enable Kafka hot-reload
-    "dev_mode": False,            # REQUIRED: Dev mode (contract scanning)
-    "contracts_dir": None,        # Optional: path to contracts for dev_mode
-    "skip_server": False,         # Testing only: skip uvicorn startup
-}
-```
+| Field | Default | Meaning |
+|---|---|---|
+| `host` | the bind-all address from the network binding settings | Bind address |
+| `port` | `8090` | Bind port |
+| `path` | `"/mcp"` | MCP path for the standalone transport |
+| `stateless` | `True` | Stateless HTTP mode |
+| `json_response` | `True` | JSON responses instead of SSE |
+| `timeout_seconds` | `30.0` | Default tool execution timeout |
+| `max_tools` | `100` | `register_tool()` returns `False` once reached |
+| `auth_enabled` | `True` | Turns `MCPAuthMiddleware` on |
+| `api_keys` | `()` | Accepted keys; required when auth is on |
+| `server_timeouts` | 5.0 / 1.0 / 2.0 s | Shutdown, cancel and startup waits |
 
-The `ModelMcpHandlerConfig` Pydantic model handles type coercion (e.g., `"8090"` → `8090`) and strict validation (`extra="forbid"`).
-
-### Environment variables
-
-The transport reads `MCP_SERVER_HOST` and `MCP_SERVER_PORT`. The accepted API keys come from `MCP_API_KEYS` (a comma-separated list) or `MCP_API_KEY`.
+`path`, `stateless` and `json_response` apply when `TransportMCPStreamableHttp`
+runs standalone (`create_app(tools, tool_executor)` or `start(tools, tool_executor)`).
+`HandlerMCP.initialize` also reads `kafka_enabled` (default true), `dev_mode`
+(default false), `contracts_dir`, `registry_query_limit` and `skip_server` from the
+same dictionary.
 
 ---
 
-## Operations: Supported Envelope Operations
+## Current limits
 
-When `HandlerMCP.execute(envelope)` is called via the ONEX runtime:
-
-| Operation | Key | Description |
-|-----------|-----|-------------|
-| `mcp.list_tools` | `EnumMcpOperationType.LIST_TOOLS` | Returns all registered tools with JSON Schema |
-| `mcp.call_tool` | `EnumMcpOperationType.CALL_TOOL` | Invokes a named tool; payload requires `tool_name` and `arguments` |
-| `mcp.describe` | `EnumMcpOperationType.DESCRIBE` | Returns handler metadata: type, category, tool count, config, server state |
-
-All operations return `ModelHandlerOutput.for_compute(result=...)`.
-
----
-
-## Current Limitations and Roadmap
-
-| Limitation | Notes |
-|------------|-------|
-| Manual tool registration only | Auto-discovery from contract `mcp_enabled: true` planned |
-| `mcp.call_tool` placeholder mode | Integrated mode requires registry + executor |
+| Limit | Detail |
+|---|---|
+| Experimental | `node_mcp_server_effect` is `lifecycle: experimental` |
+| One tool by default | The bootstrap overlay allows only `delegate` |
+| No dispatcher in the runtime-built mount | The runtime calls `create_mounted_app()` with no arguments, so no dispatcher is passed; an admitted `tools/call` then returns the error result "MCP tool dispatcher is not configured" |
+| `HandlerMCP` discovery | Built without a bus or projection reader, so only `dev_mode` contract scanning fills its lifecycle registry |
+| No endpoint in dev mode | Tools found by `dev_mode` contract scanning carry no `endpoint`, so calling them through `HandlerMCP` returns an error result |
+| Placeholder execution | `mcp.call_tool` returns a placeholder result when no executor is wired |
 
 ---
 
 ## See Also
 
-- [LLM Infrastructure](llm-infrastructure.md) — LLM HTTP transport patterns used by inference/embedding nodes
-- [Circuit breaker implementation](../guides/omnibase-infra-circuit-breaker-implementation.md) — Circuit breaker mechanics used by HandlerMCP
-- [Error handling best practices](../guides/onex-error-handling-best-practices.md) — Error context and sanitization requirements
-- [Handler plugin loader security](../reference/omnibase-infra-adr-handler-plugin-loader-security.md) — How handlers are loaded from contracts
-- `src/omnibase_infra/handlers/mcp/` — MCP module source files
-- `src/omnibase_infra/services/mcp/` — MCP service implementations
+- [MCP Integration Guide](../guides/mcp-integration-guide.md) — using `HandlerMCP` and the adapter from code
+- [LLM Infrastructure](llm-infrastructure.md) — HTTP transport patterns used by inference and embedding nodes
+- [Circuit breaker implementation](../guides/omnibase-infra-circuit-breaker-implementation.md) — the mixin `HandlerMCP` uses
+- [Error handling best practices](../guides/onex-error-handling-best-practices.md) — error context and sanitization
+- [Handler plugin loader security](../reference/omnibase-infra-adr-handler-plugin-loader-security.md) — how handlers are loaded from contracts
