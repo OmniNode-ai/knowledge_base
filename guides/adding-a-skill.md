@@ -19,13 +19,6 @@ invokes it with the plugin's namespace: `/onex:hostile_reviewer`.
 
 This guide is for contributors to that full plugin.
 
-Every skill declares one of two kinds in its front matter:
-
-| `skill_kind` | What the skill is |
-|---|---|
-| `dispatch` | One `onex skill <name>` command that runs a backing node and prints one typed result |
-| `methodology` | A written procedure that Claude follows step by step |
-
 **Before creating a skill**, decide where the logic belongs. See
 [Skill Lifecycle](../architecture/omniclaude-skill-lifecycle.md) for the full
 decision rule and examples.
@@ -36,11 +29,7 @@ decision rule and examples.
 
 Use this path when the work is done by a node. The skill itself carries no logic.
 
-1. **The node exists.** The backing node lives in omnimarket
-   (`src/omnimarket/nodes/<node_name>/`) and is registered as an `onex.nodes`
-   entry point.
-
-2. **Map the skill to the node.** Add an entry to
+1. **Map the skill to the node.** Add an entry to
    `src/omnibase_infra/cli/skill_mapping.yaml` in omnibase_infra. The `onex skill`
    command reads this file; its header says adding a skill "is a YAML edit + a
    fixture, never a CLI code change". The entry for `hostile_reviewer`:
@@ -58,7 +47,7 @@ Use this path when the work is done by a node. The skill itself carries no logic
 
    Each arg becomes a field of the node's input payload.
 
-3. **Write the skill directory** in omniclaude:
+2. **Write the skill directory** in omniclaude:
 
    ```
    plugins/onex/skills/my_skill/
@@ -120,30 +109,6 @@ What the skill does, when to use it, and the steps Claude follows.
 
 Write the body so Claude can follow it during execution: short sections, numbered
 steps, and explicit exit criteria.
-
----
-
-## Deploy
-
-From the root of an omniclaude checkout:
-
-```bash
-claude plugin marketplace add plugins/onex-dev-marketplace   # first time only
-claude plugin marketplace update omninode-tools-dev
-claude plugin uninstall onex@omninode-tools-dev && claude plugin install onex@omninode-tools-dev
-```
-
-Start a new Claude Code session and invoke the skill:
-
-```
-/onex:my_skill
-```
-
-If the skill does not appear:
-
-1. Check that `plugins/onex/skills/my_skill/SKILL.md` exists and starts with a
-   `---` front matter block.
-2. Start a new session so Claude Code reloads the plugin.
 
 ---
 

@@ -9,8 +9,7 @@ refs: ["guides/adding-a-skill.md"]
 
 # Authoring an ONEX Skill
 
-This page is the reference behind [Adding a Skill](adding-a-skill.md), which walks
-through creating, mapping and deploying a skill. Here are the rules a skill in
+This page is the reference behind [Adding a Skill](adding-a-skill.md). Here are the rules a skill in
 omniclaude's `plugins/onex/skills/` must meet, the check that enforces them, and
 the conventions for skills whose prompts run shell commands.
 

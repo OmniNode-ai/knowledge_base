@@ -20,18 +20,6 @@ read [MCP Service Architecture](../architecture/mcp-service-architecture.md) fir
 
 ---
 
-## Two ways a tool reaches an agent
-
-| Path | Where | How a tool gets there |
-|---|---|---|
-| The MCP server node, served at `POST /mcp` by the runtime | omnimarket `node_mcp_server_effect` | Declared in the owning node's `contract.yaml` (`mcp:` block), ACTIVE in the registry, and allowed by the overlay |
-| The `HandlerMCP` effect handler | omnibase_infra `handlers/handler_mcp.py` | Registered in code with `register_tool()`; in `dev_mode`, its lifecycle also scans a contracts directory |
-
-Most of this guide is about the second path, because it is the one you call from
-Python. Step 1 covers the first.
-
----
-
 ## Step 1 — Declare a tool in a node contract
 
 A node offers tools through a top-level `mcp:` block in its `contract.yaml`,
@@ -49,9 +37,7 @@ field of an entry is required:
 | `completed_topic`, `failed_topic` | reply topics; they must differ |
 | `access_class` | `read`, `write` or `destructive` |
 
-See the architecture page for a full block copied from a real contract. The MCP
-server node then lists the tool when the node's registration is ACTIVE and the
-overlay allow-list names it.
+See the architecture page for a full block copied from a real contract.
 
 ---
 
@@ -71,7 +57,7 @@ params = ONEXToMCPAdapter.extract_parameters_from_schema(schema)
 `pydantic_to_json_schema` returns `{"type": "object"}` for a class that is not a
 Pydantic model, unless you pass `raise_on_error=True`, which raises
 `ProtocolConfigurationError`. `extract_parameters_from_schema` honours the schema's
-`required` list and takes the first non-null type of a union.
+`required` list.
 
 ---
 
@@ -122,6 +108,5 @@ limits, read [MCP Service Architecture](../architecture/mcp-service-architecture
 ## See Also
 
 - [MCP Service Architecture](../architecture/mcp-service-architecture.md) — components, discovery, authentication and limits
-- [Circuit breaker pattern](../architecture/onex-circuit-breaker-pattern.md) — the breaker `HandlerMCP` applies to tool execution
 - `src/omnibase_infra/handlers/handler_mcp.py`, `handlers/mcp/`, `services/mcp/` in omnibase_infra
 - `src/omnimarket/nodes/node_mcp_server_effect/` in omnimarket

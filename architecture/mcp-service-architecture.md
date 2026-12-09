@@ -11,8 +11,7 @@ refs: []
 
 The Model Context Protocol (MCP) is the protocol AI agents such as Claude use to
 list the tools a server offers and call them. OmniNode exposes selected ONEX nodes
-as MCP tools, so an agent can call a node without knowing about ONEX envelopes,
-contracts or the event bus. For a hands-on walk through the handler API, see the
+as MCP tools. For a hands-on walk through the handler API, see the
 [MCP Integration Guide](../guides/mcp-integration-guide.md).
 
 ---
@@ -129,8 +128,7 @@ in any deployment the network can reach.
   "MCP tool dispatcher is not configured".
 - In omnibase_infra, `HandlerMCP` builds its lifecycle without a bus or projection
   reader, so only `dev_mode` contract scanning fills its registry, and tools found
-  that way carry no `endpoint`, so calling one through `HandlerMCP` returns an
-  error result.
+  that way carry no `endpoint`.
 
 ---
 
@@ -138,6 +136,4 @@ in any deployment the network can reach.
 
 - [MCP Integration Guide](../guides/mcp-integration-guide.md) — using `HandlerMCP` and the adapter from code
 - [LLM Infrastructure](llm-infrastructure.md) — HTTP transport patterns used by inference and embedding nodes
-- [Circuit breaker implementation](../guides/omnibase-infra-circuit-breaker-implementation.md) — how the circuit breaker mixin works
-- [Error handling best practices](../guides/onex-error-handling-best-practices.md) — error context and sanitization
 - [Handler plugin loader security](../reference/omnibase-infra-adr-handler-plugin-loader-security.md) — how handlers are loaded from contracts
