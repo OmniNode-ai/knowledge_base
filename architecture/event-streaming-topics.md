@@ -14,10 +14,6 @@ created, and how code refers to it. The naming rules are on the
 [topic naming standard](../reference/onex-topic-taxonomy.md) page, and the platform topics are
 listed in the [omnibase_infra topic taxonomy](../reference/omnibase-infra-topic-taxonomy.md).
 
-Every topic is named `onex.<kind>.<producer>.<event-name>.v<n>`, for example
-`onex.evt.platform.node-registration.v1`. `kind` is `evt`, `cmd`, `intent`, `snapshot` or `dlq`,
-and names carry no environment prefix.
-
 ## How it works
 
 1. **Declared in the node contract.** A node lists the topics it consumes and produces in the
@@ -61,10 +57,7 @@ and names carry no environment prefix.
    `ONEX_RUNTIME_NODE_SELECTION` is set, only topics declared by the selected contracts are kept.
    An undeclared replication factor is resolved by the environment's replication policy when the
    topic is created. The provisioner lists the broker's existing topics and creates only the
-   missing ones. Creation is best effort: a failure to create one topic, or a broker that cannot be
-   reached, is logged as a warning and does not stop startup. A topic spec that breaks the
-   environment's replication policy is the exception: the pass raises
-   `TopicReplicationPolicyError` and creates nothing.
+   missing ones.
 
 3. **Referred to from code.** `omnibase_infra` keeps generated topic enums, one per producer, in
    `src/omnibase_infra/enums/generated/`, for example `EnumPlatformTopic` in
@@ -84,8 +77,7 @@ orchestrator's is the example above) and the generated enums in
 
 ## Current limits
 
-- In `omnibase_infra`, topic creation at startup is best effort, so a runtime can start while
-  some topics are missing; `TopicProvisioner.confirm_topics_ready` polls broker metadata until the
+- In `omnibase_infra`, `TopicProvisioner.confirm_topics_ready` polls broker metadata until the
   named topics have the expected partitions, leaders and replication, and gives a reason for each
   topic that is not ready.
 - In `omnibase_infra`, partition or replication differences on topics that already exist are

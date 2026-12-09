@@ -53,16 +53,13 @@ directly: runtime and adapter authors, and anyone writing a test or a tool again
 
 2. **Configure it.** The Kafka configuration reads `KAFKA_*` environment variables; the full list
    is in `apply_environment_overrides` in
-   `event_bus/models/config/model_kafka_event_bus_config.py`. There is no bus-wide consumer group
-   setting for Kafka; group ids are set per subscription.
+   `event_bus/models/config/model_kafka_event_bus_config.py`.
 
 3. **Publish.** `await bus.publish(topic, key, value, headers=None)` returns a
    `ModelPublishReceipt` holding the partition and offset the broker assigned. The key decides the
    partition, so messages with the same key keep their order. When `headers` is omitted, the bus
    builds a `ModelEventHeaders` itself. `publish` raises `InfraUnavailableError` if `start()` has
-   not been called, and `InfraConnectionError` if every retry fails. Topic names have the form
-   `onex.<kind>.<producer>.<event-name>.v<n>` and carry no environment prefix; environments are
-   kept apart by running separate brokers. The rules are in
+   not been called, and `InfraConnectionError` if every retry fails. The rules are in
    [Topic naming standard](../reference/onex-topic-taxonomy.md) and the
    [omnibase_infra topic taxonomy](../reference/omnibase-infra-topic-taxonomy.md).
 

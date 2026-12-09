@@ -9,9 +9,6 @@ refs: []
 
 # ONEX Kafka Topic Naming Standard
 
-Every topic on the ONEX event bus has a name of the same shape. This page states that shape, the
-code that checks it, and where topic names are declared.
-
 ## The format
 
 ```text
@@ -33,8 +30,7 @@ The rules, as enforced by `validate_topic_suffix` in `omnibase_core.validation.v
 7. It contains no control characters.
 
 The producer segment names the repository or domain that owns the topic, such as `platform`,
-`omnibase-infra`, `omniclaude` or `omnimarket`. Topic names are the same in every environment.
-Environments are separated by running separate brokers, not by prefixing names. How the kind maps
+`omnibase-infra`, `omniclaude` or `omnimarket`. How the kind maps
 to a message category is on [Message category to topic mapping](../architecture/onex-message-topic-mapping.md).
 
 ## How it works
@@ -62,9 +58,7 @@ to a message category is on [Message category to topic mapping](../architecture/
    ```
 
    `parse_topic_suffix` returns the parts directly, and `is_valid_topic_suffix` returns a plain
-   boolean. These two and `validate_topic_suffix` are stateless and safe to call from any thread. `omnibase_infra` has its own
-   linter, `scripts/validation/lint_topic_names.py`, which checks topic strings in `contract.yaml`
-   files and Python sources against the same format.
+   boolean. These two and `validate_topic_suffix` are stateless and safe to call from any thread.
 
 3. **Find the platform's topics.** The platform's own topics are listed in the
    [omnibase_infra topic taxonomy](omnibase-infra-topic-taxonomy.md), and how they are provisioned
@@ -85,10 +79,6 @@ linter in `scripts/validation/lint_topic_names.py`.
   three-part names of the form `onex.<domain>.<type>` (for example
   `topic_name("registration", "events")` gives `'onex.registration.events'`); these names do not
   pass `validate_topic_suffix` and are not the names node contracts declare.
-- In `omnibase_core`, three platform baseline topics, `onex.evt.platform.contract-registered.v1`,
-  `onex.evt.platform.contract-deregistered.v1` and `onex.evt.platform.node-heartbeat.v1`
-  (`PLATFORM_BASELINE_TOPIC_SUFFIXES` in that module), are wired at runtime start rather than
-  through contracts.
 
 ## Related
 

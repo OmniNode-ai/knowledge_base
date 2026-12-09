@@ -22,8 +22,7 @@ reports what has been declared.
 ## How it works
 
 1. A client publishes a `ModelTopicCatalogQuery` on `onex.cmd.platform.topic-catalog-query.v1`.
-2. The registration orchestrator subscribes to that topic. `DispatcherTopicCatalogQuery` receives
-   the message and passes it to `HandlerTopicCatalogQuery`.
+2. The registration orchestrator subscribes to that topic.
 3. The handler calls `build_catalog()` on a catalog service, through the protocol
    `ProtocolTopicCatalogService`. Two classes implement it: `HandlerTopicCatalogPostgres` reads the
    `subscribe_topics` and `publish_topics` columns of the `node_registrations` table, which holds
@@ -40,8 +39,7 @@ The handler never raises to its caller. Problems come back in the response's `wa
 
 ## Where it lives
 
-All the code is in `omnibase_infra`, mostly under the registration orchestrator node
-(`src/omnibase_infra/nodes/node_registration_orchestrator/`). The protocol is in
+The protocol is in
 `omnibase_infra.services.protocol_topic_catalog_service`, the database service in
 `omnibase_infra.handlers.handler_topic_catalog_postgres` and the contract-file service in
 `omnibase_infra.services.service_topic_catalog`.
@@ -56,10 +54,6 @@ All the code is in `omnibase_infra`, mostly under the registration orchestrator 
   `onex.evt.platform.topic-catalog-changed.v1` is declared in the orchestrator's contract, but no
   code outside the model package constructs its event, so a client that needs a fresh view sends
   a new query.
-- In `omnibase_infra`, `DispatcherTopicCatalogQuery` wraps the handler in a circuit breaker for the
-  Kafka transport: three consecutive failures open it, it tries again after 20 seconds, and while
-  it is open the dispatcher raises `InfraUnavailableError` instead of calling the handler (see
-  [the ONEX circuit breaker pattern](onex-circuit-breaker-pattern.md)).
 
 ## Related
 
