@@ -23,17 +23,11 @@ ONEX has four node types, called archetypes: **EFFECT**, **COMPUTE**, **REDUCER*
 
 ## The same shape for all four
 
-Whatever its type, a node is three things in one directory:
-
-- a **contract** (`contract.yaml`) that declares the node: its type, its request and response models, its handler and its topics;
-- a **handler** class that holds all the logic, with one entry point, `handle(self, request: ModelX) -> ModelY`;
-- the **models**: the typed request and response, one Pydantic model per file.
-
 The runtime receives a message from the bus, validates it into the request model and calls `handle`. So a handler is tested by constructing a request and calling `handle`; no broker is involved.
 
 ## Create a node of a given type
 
-The [handler authoring guide](handler-authoring-guide.md) shows how to install the `onex` command and fill in the files it writes. The scaffold creates this shape for any of the four types:
+The [handler authoring guide](handler-authoring-guide.md) shows how to install the `onex` command and fill in the files it writes.
 
 ```bash
 onex new node my-thing --type effect        # or compute, reducer, orchestrator
@@ -118,7 +112,6 @@ It transforms input into output ────────────────
 
 | Question | EFFECT | COMPUTE | REDUCER | ORCHESTRATOR |
 |---|---|---|---|---|
-| Talks to external systems? | Yes | No | No | Through other nodes |
 | Deterministic? | Not necessarily | Yes | Yes | Not necessarily |
 | Produces projections? | No | No | Yes | No |
 | Scaffold `purity` | `impure` | `pure` | `pure` | `impure` |

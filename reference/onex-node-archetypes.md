@@ -87,7 +87,7 @@ golden_path: []
 dod_evidence: []
 ```
 
-- `handler_routing.routing_strategy` may be `operation_match`, `payload_type_match` or `topic_pattern`, with a list of `handlers` entries, instead of a single `default_handler`.
+- `handler_routing.routing_strategy` may be `operation_match`, `payload_type_match` or `topic_pattern`, with a list of `handlers` entries.
 - A REDUCER contract declares its state machine under `state_machine` (the older name `state_transitions` is accepted). An ORCHESTRATOR contract declares a workflow under `workflow_coordination.workflow_definition`.
 
 ## Topic names

@@ -14,7 +14,7 @@ summary: "Explains the three tiers of node base classes in omnibase_core: ModelS
 
 # Node Class Hierarchy
 
-`omnibase_core` ships a set of Python base classes for nodes: an abstract root, one class per archetype, and four "service" wrappers that add mixins. The classes below are still in the source and still run existing nodes, so you need to recognise them when you read code. For new work, put the logic in a handler class with `handle(self, request: ModelX) -> ModelY`, and declare the node in `contract.yaml`; the [handler authoring guide](../guides/handler-authoring-guide.md) walks through it.
+`omnibase_core` ships a set of Python base classes for nodes: an abstract root, one class per archetype, and four "service" wrappers that add mixins. The classes below are still in the source, so you need to recognise them when you read code. For new work, put the logic in a handler class with `handle(self, request: ModelX) -> ModelY`, and declare the node in `contract.yaml`; the [handler authoring guide](../guides/handler-authoring-guide.md) walks through it.
 
 ## The classes
 
