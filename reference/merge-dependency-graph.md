@@ -50,9 +50,7 @@ boundary between core and infra in
 
 In `omnibase_core` a dependency-direction check runs as the `check-dependency-direction`
 pre-commit hook and as a step of the repository's CI. It reads `repo_layers.yaml` and
-nothing else to decide direction, and it looks at every channel through which one
-repository can reach another, from Python imports and `pyproject.toml` dependencies to
-Dockerfile installs and workflow checkouts. A new dependency on a same-layer or
+nothing else to decide direction. A new dependency on a same-layer or
 higher-layer repository fails the check.
 
 ## Merge rules that follow from the order
@@ -62,9 +60,6 @@ higher-layer repository fails the check.
    `omnibase_core` also merges in core first: spi imports core, not the other way round.
 2. **Say so in the pull request.** When a pull request needs an upstream release, name the
    upstream change and the release in its description so a reviewer can check the order.
-
-For an example of a downstream repository moving its version floors, the `pyproject.toml`
-comments in `omnimarket` record each floor raise with the release that made it necessary.
 
 ## Common cases
 

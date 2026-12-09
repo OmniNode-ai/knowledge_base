@@ -54,8 +54,7 @@ class MyNode(MixinNodeIntrospection):
 ```
 
 `publish_introspection()` sends a `ModelNodeIntrospectionEvent` to
-`onex.evt.platform.node-introspection.v1`. If the event bus is unavailable it logs a warning
-and returns `False` instead of raising. `start_introspection_tasks()` starts the heartbeat
+`onex.evt.platform.node-introspection.v1`. `start_introspection_tasks()` starts the heartbeat
 loop; its default interval is 30 seconds.
 
 ### 2. The orchestrator decides
@@ -93,10 +92,7 @@ The upserted row has `current_state` `active` and a liveness deadline of `now` p
 
 Heartbeats arrive on `onex.evt.platform.node-heartbeat.v1` and go to
 `HandlerNodeHeartbeat`, which calls `decide_heartbeat()`. A heartbeat for a node in a
-terminal state (`LIVENESS_EXPIRED` or `REJECTED`) is ignored. Otherwise it produces one
-`postgres.update_registration` intent that sets `last_heartbeat_at` and moves the liveness
-deadline to the heartbeat timestamp plus 90 seconds (`liveness_window_seconds`). No event
-is published.
+terminal state (`LIVENESS_EXPIRED` or `REJECTED`) is ignored. No event is published.
 
 ### 5. Expiry is evaluated on runtime ticks
 
@@ -126,8 +122,7 @@ The end-to-end tests are in `tests/integration/registration/e2e/`.
 
 - In `omnibase_infra`, the orchestrator contract's `state_decision_matrix` still lists
   `AWAITING_ACK` as a no-op and some of its descriptions still mention Consul, while
-  `RegistrationReducerService` re-registers a node in `AWAITING_ACK` and writes to
-  PostgreSQL only.
+  `RegistrationReducerService` re-registers a node in `AWAITING_ACK`.
 - In `omnibase_infra`, the orchestrator handlers do not call the `RegistrationReducer` class
   of the separate `nodes/node_registration_reducer/` node; their decisions come from
   `RegistrationReducerService`.

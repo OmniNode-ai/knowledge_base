@@ -42,12 +42,10 @@ which defaults to `false`. The routing pipeline itself is described in
 
 ### omniintelligence
 
-omniintelligence runs its capabilities as ONEX nodes on the event bus. omniclaude uses it
-in these ways:
+omniclaude uses omniintelligence in these ways:
 
 1. **Code analysis**, request and reply over the bus, with topics defined in
-   `src/omniclaude/lib/config/intelligence_config.py` and consumed by omniintelligence's
-   `node_intelligence_orchestrator`: the request goes on
+   `src/omniclaude/lib/config/intelligence_config.py`: the request goes on
    `onex.cmd.omniintelligence.code-analysis.v1`, the result comes back on
    `onex.evt.omniintelligence.code-analysis-completed.v1` and a failure on
    `onex.evt.omniintelligence.code-analysis-failed.v1`.
@@ -79,8 +77,7 @@ vector database through the `QDRANT_HOST`, `QDRANT_PORT` and `QDRANT_URL` variab
 In the `omniclaude` repository: the settings that read these variables are in
 `src/omniclaude/config/settings.py`, and the topic names are in
 `src/omniclaude/hooks/topics.py`. The repository's `.env.example` and
-`plugins/onex/.env.example` list the variables. `INTELLIGENCE_SERVICE_URL` (no default) is
-the omniintelligence HTTP address, on port 8053.
+`plugins/onex/.env.example` list the variables.
 
 ## Current limits
 
@@ -88,7 +85,7 @@ the omniintelligence HTTP address, on port 8053.
   and local testing that starts `postgres`, `redis` and `phoenix` (a tracing UI), not an
   omniclaude service.
 - In `omniclaude`, `ManifestInjector` returns a minimal manifest instead of failing when
-  intelligence is disabled or a query times out.
+  intelligence is disabled.
 
 ## Related Documentation
 

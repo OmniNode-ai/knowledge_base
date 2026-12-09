@@ -147,28 +147,12 @@ the row with state `active` and a liveness deadline `ONEX_LIVENESS_INTERVAL_SECO
 
 ## Step 6: heartbeats and expiry
 
-Read `handlers/handler_node_heartbeat.py` and `handlers/handler_runtime_tick.py`. Each
-heartbeat produces one `postgres.update_registration` intent that moves the node's liveness
-deadline to the heartbeat time plus 90 seconds (`liveness_window_seconds`). Heartbeats for a
-node in a terminal state are ignored.
+Read `handlers/handler_node_heartbeat.py` and `handlers/handler_runtime_tick.py`. Heartbeats
+for a node in a terminal state are ignored.
 
 Expiry is evaluated on runtime ticks, as the flow at the top of this guide shows:
 `HandlerRuntimeTick` takes each tick from `onex.intent.platform.runtime-tick.v1`, finds the
 overdue nodes, and their expiry is published on `onex.evt.platform.node-liveness-expired.v1`.
-
-## Running the flow yourself
-
-The end-to-end tests in `tests/integration/registration/e2e/` run this flow against a real
-broker and database: `test_two_way_registration_e2e.py` (introspection, registration,
-re-introspection requests, heartbeats, recovery, several nodes, graceful degradation,
-the registry registering itself), `test_full_orchestrator_flow.py`, `test_runtime_e2e.py`
-and `test_topic_catalog_e2e.py`. They need `KAFKA_BOOTSTRAP_SERVERS` and
-`KAFKA_INTEGRATION_TESTS=1` for the broker, and `OMNIBASE_INFRA_DB_URL` (or the
-`POSTGRES_*` variables) for PostgreSQL. From an `omnibase_infra` checkout with those set:
-
-```bash
-uv run pytest tests/integration/registration/e2e/ -v
-```
 
 ## Related Documentation
 
