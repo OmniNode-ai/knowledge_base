@@ -150,7 +150,7 @@ The tour, step by step:
 9. A per-location address card, kept on the record
 10. Refresh from the master copy on every restart
 11. A clear order of who overrides whom
-12. A reusable, sealed form for a settings file
+12. A sealed form for a settings file
 13. Who is allowed to own what
 
 ### Projections & the dashboard
