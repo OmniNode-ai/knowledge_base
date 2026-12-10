@@ -78,12 +78,12 @@ Above the substrate sit the repositories carrying product behaviour. They sit on
 | `omnimemory` | Document ingestion and semantic retrieval. | Nodes on the bus; provider integrations sit behind protocol-shaped adapters. |
 | `omnidash` | The dashboard — a composable widget surface. | Renders **projections**. User interface only. |
 | `omniweb` *(private)* | The public web property. | Independent of the runtime data path. |
-| `onex_change_control` | Governance and drift detection — the evidence authority. | Nothing depends on it. Shapes it needs are relocated to their proper home rather than imported back out of it. |
+| `onex_change_control` | Governance and drift detection. The repository is being retired; its checks are moving into `omnibase_core` and `omnimarket`. | Nothing depends on it, and new work adds no dependency on it. |
 
 Two rules about this tier are worth stating explicitly, because both are frequently violated by newcomers:
 
 - **`omniclaude` is shims and contracts only.** A shim that grows a decision tree has taken ownership of logic belonging in a node. Reusable capability moves out.
-- **Nothing depends on `onex_change_control`.** It observes and records; it is not a library.
+- **Nothing depends on `onex_change_control`.** It is being retired, so new work does not add a dependency on it.
 
 ### Where a new artifact belongs
 

@@ -29,7 +29,7 @@ This page lists repositories; the one-line product install is `uv tool install -
 ## Platform Components
 
 The repositories `make install` clones when you run the `omnibase`
-installer. This is the content of `repos.yaml`, except that the `omnimarket` description reflects the repository's current role.
+installer. This is the content of `repos.yaml`, except that the `omnimarket` and `onex_change_control` descriptions reflect each repository's current role.
 
 | Repository | Type | Description |
 |---|---|---|
@@ -41,7 +41,7 @@ installer. This is the content of `repos.yaml`, except that the `omnimarket` des
 | `omniintelligence` | python | Intelligence nodes — intent, drift, review |
 | `omnimemory` | python | Document ingestion and semantic retrieval |
 | `omnimarket` | python | Product and marketplace nodes: routing, delegation, classification, evaluation and the capability catalogue (portable ONEX workflow packages). Depends on `omnibase_infra`. |
-| `onex_change_control` | python | Drift detection and governance |
+| `onex_change_control` | python | Drift detection and governance (being retired; its checks are moving into `omnibase_core` and `omnimarket`) |
 
 ## Other Public Repositories
 
