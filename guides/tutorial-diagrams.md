@@ -146,7 +146,7 @@ The tour, step by step:
 5. Read both, then check the combined result
 6. The note wins, and lists merge by name
 7. Make sure everything still points somewhere real
-8. Build the lookup once, then reuse it
+8. Cached routing table
 9. A per-location address card, kept on the record
 10. Refresh from the master copy on every restart
 11. A clear order of who overrides whom
