@@ -204,7 +204,7 @@ The tour, step by step:
 5. A record-keeper hears the order is ready
 6. They read the label on the package
 7. The order is written into the order book
-8. A note is posted that the order is filed
+8. Applied event
 9. The back room learns which book holds what
 10. It says plainly which books it can open
 11. The screen checks the book on a steady rhythm
