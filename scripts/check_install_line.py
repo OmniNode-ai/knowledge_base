@@ -29,7 +29,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 CANONICAL_LINE = "uv tool install --python 3.12 --no-build omninode-onex"
-SOURCE_BUILD_LINE = "uv tool install --python 3.12 omninode-onex"
+# Derived, so this file never carries the source-build line as a literal the checker would flag.
+SOURCE_BUILD_LINE = CANONICAL_LINE.replace(" --no-build", "")
 SOURCE_BUILD_GUIDE = "guides/supported-platforms.md"
 
 # Packages a reader might install as the tool in the hope of getting `onex`. A tool install of
