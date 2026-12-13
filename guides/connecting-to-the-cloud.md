@@ -117,13 +117,25 @@ onex cloud --help
 
 If that says `No such command 'cloud'`, the `onex` that ran did not come from `omninode-onex`. Run `uv tool list` and check that it shows `omninode-onex` with the `onex` executable, then re-run the install line exactly as written.
 
-Now store the credential. It is read from stdin; there is no option that takes the key as a value, because a flag value lands in the process table, the shell history, and every exec log:
+### Sign in with the key: no browser needed
+
+An API key is a complete sign-in. Nothing in setup or sign-in opens a browser or needs one, so this works the same over ssh, in a container and in CI. The key is read from stdin; there is no option that takes the key as a value, because a flag value lands in the process table, the shell history, and every exec log:
+
+```bash
+read -rs ONXK && printf '%s' "$ONXK" | onex login --api-key-stdin
+```
+
+`onex login --api-key-stdin` signs in to the environment chosen in `onex settings`, asks that environment's gateway which tenant the key belongs to, and stores the key by reference only after the gateway answers. A key the gateway refuses is never stored. It prints the tenant and never the key. To name the gateway and the tenant yourself, or to store a key without contacting the gateway, use `onex cloud login`:
 
 ```bash
 read -rs ONXK && printf '%s' "$ONXK" | \
   onex cloud login --base-url https://api.omninode.ai \
     --tenant-slug <your tenant slug> --api-key-stdin
 ```
+
+On a server or in CI, set `ONEX_API_KEY` (and `ONEX_API_BASE_URL`) instead of storing anything; `onex login` with no other input then signs in with that key too. Whether a sign-in needs a browser is one setting, `require_browser_login`, declared in the sign-in node's contract and false by default. Only an install that sets it true asks for a browser sign-in and refuses a key alone.
+
+This applies to releases of `omninode-onex` after 0.0.4. With 0.0.4, `onex cloud login --api-key-stdin` stops with `Sign in first: run onex login.`; run `onex update` to get a release that signs in with the key alone.
 
 `--tenant-slug` is required: it is the short name of the tenant your key belongs to, which the OmniNode team gives you with your account. `onex cloud login` stores it as you give it and does not contact the gateway. Without it the command stops with `Missing option '--tenant-slug'`. For a Dev gateway, use its address (for example `https://dev.api.omninode.ai`) in place of the production one.
 

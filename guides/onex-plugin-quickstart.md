@@ -302,7 +302,8 @@ this start. After each new start, run it again. (`onex dashboard open` without `
 form the printed line names, opens the hosted dashboard instead.) With `omninode-onex` 0.0.3,
 the release this was checked on, `onex dashboard open --local` first asks you to be signed in and
 otherwise stops with ``You are not signed in. Run `onex login` first.``, so on a machine with no
-OmniNode account the page cannot be opened from the command in this release. The dashboard
+OmniNode account the page cannot be opened from the command in this release. In a later release an
+API key stored by `onex login --api-key-stdin` (see step 8) counts as that sign-in, with no browser. The dashboard
 server itself runs without an account. Press Ctrl+C in the first terminal to stop the dashboard.
 To run it in the background instead, `onex dashboard start` prints `Dashboard running.` and
 returns, and `onex dashboard stop` prints `Dashboard stopped.`.
@@ -388,8 +389,22 @@ You need three things from the OmniNode team, and `onex cloud login` needs all t
 | Your tenant slug | The short name of your tenant (for example `acme`). The OmniNode team gives it to you with your account, and it is the tenant your key belongs to. `onex cloud login` stores it with the key as you give it and contacts nothing. |
 | An API key | A long string starting `onxk_`, issued for that tenant by the dashboard or by the OmniNode team. |
 
-Store them once. The key is read from standard input, never from an argument, so it does not
-land in your shell history; nothing shows while you paste it:
+Sign in with the key alone. No browser is opened or needed: an API key is a complete sign-in, over
+ssh, in a container and in CI. The key is read from standard input, never from an argument, so it
+does not land in your shell history; nothing shows while you paste it:
+
+```bash
+read -rs ONXK && printf '%s' "$ONXK" | onex login --api-key-stdin
+onex cloud status
+```
+
+`onex login --api-key-stdin` signs in to the environment `onex settings` shows (Dev by default),
+asks its gateway which tenant the key belongs to, and stores the key by reference only once the
+gateway has answered. On a server you can set `ONEX_API_KEY` instead and run `onex login`. This
+needs a release of `omninode-onex` after 0.0.4; with 0.0.4 `onex cloud login --api-key-stdin`
+stops with `Sign in first: run onex login.`, so run `onex update` first.
+
+To name the gateway and the tenant yourself, store them once with `onex cloud login`:
 
 ```bash
 read -rs ONXK && printf '%s' "$ONXK" | \
