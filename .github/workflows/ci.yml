@@ -52,6 +52,11 @@ jobs:
         # below its `<!-- primary-path-ends -->` appendix marker.
         run: uv run python scripts/check_customer_guide_primary_path.py
 
+      - name: Assert every published install line is the one that puts onex on PATH
+        # Only the omninode-onex package declares the `onex` launcher; a tool install of
+        # omnibase-core or omnimarket leaves no `onex`.
+        run: uv run python scripts/check_install_line.py
+
       - name: Verify JSON schema is up to date
         run: |
           uv run python scripts/validate.py --export-schema

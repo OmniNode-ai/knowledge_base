@@ -29,7 +29,7 @@ MARKER = checker.APPENDIX_MARKER
 CLIENT_FIRST_PRIMARY = f"""# Connecting to the Cloud
 
 ```bash
-uv tool install --python 3.12 --upgrade --with omnimarket omnibase-core
+uv tool install --python 3.12 --no-build omninode-onex
 onex cloud login --base-url https://api.omninode.ai --api-key-stdin
 onex cloud delegate "summarize this" --task-type summarization
 ```
