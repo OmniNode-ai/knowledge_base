@@ -1,0 +1,82 @@
+# The first-run path for an agent: run each step in order, compare the output with
+# expected_output, and on a mismatch look the output up in failure_text. Each entry is
+# taken from guides/onex-plugin-quickstart.md, which a person reads as prose.
+format: agent-quickstart/1
+status: >-
+  Beta. These steps run on your own computer with a model you run or your own provider key and
+  need no OmniNode account. The hosted service is not yet open to outside users.
+who_may_connect: >-
+  Anyone may install onex and delegate to a local model or their own provider key today. The
+  hosted gateway (onex cloud) is by invitation: only a person the OmniNode team has invited may
+  connect, and its sign-up is a waitlist, so an agent must not try to create an account.
+links:
+  - {title: Delegation quickstart (prose version), path: guides/onex-plugin-quickstart.md}
+  - {title: What OmniNode is, and where it stands, path: guides/what-is-omninode.md}
+  - {title: Connecting to the OmniNode Cloud (invitation only), path: guides/connecting-to-the-cloud.md}
+  - {title: Supported platforms, path: guides/supported-platforms.md}
+steps:
+  - id: install-onex
+    title: Install the onex tool
+    command: uv tool install --python 3.12 --no-build omninode-onex
+    expected_output:
+      - "Installed 1 executable: onex"
+    failure_text:
+      - text: "command not found: uv"
+        fix: "curl -LsSf https://astral.sh/uv/install.sh | sh, then uv tool update-shell and open a new terminal"
+      - text: "warning that ~/.local/bin is not on your PATH"
+        fix: "uv tool update-shell, then open a new terminal window"
+  - id: check-version
+    title: Check onex is on PATH
+    command: onex --version
+    expected_output:
+      - "onex version"
+    failure_text:
+      - text: "command not found: onex"
+        fix: "uv tool update-shell, open a new terminal; if it persists re-run the install-onex command"
+  - id: local-init
+    title: Give this machine its identity (safe to repeat)
+    command: onex local init
+    expected_output:
+      - "local deployment tenant identity"
+      - "tenant_id"
+    failure_text:
+      - text: "this install has never minted a tenant identity"
+        fix: "run onex local init once"
+  - id: register-key
+    title: Register your own provider key (OpenRouter), naming the model; the key is piped, never an argument
+    command: printf '%s' "$KEY" | onex secret set llm.openrouter.api_key --model "$MODEL"
+    expected_output:
+      - "Stored llm.openrouter.api_key in"
+      - "Registered it as your openrouter route key"
+    failure_text:
+      - text: "credential_rejected"
+        fix: "the key was not a whole current key (OpenRouter keys start sk-or-v1-); copy it again and re-run with --force"
+      - text: "429"
+        fix: "the provider is rate limiting; wait a minute or add credit"
+  - id: first-delegation
+    title: Run the first delegation
+    command: onex delegate "say hello in one word"
+    expected_output:
+      - "Hello"
+    failure_text:
+      - text: "No model answered: no model is set up"
+        fix: "register a provider key (register-key) or declare a model server in ~/.omninode/delegation/bifrost_overrides.yaml"
+      - text: "No such command 'delegate'"
+        fix: "re-run the install-onex command exactly as written"
+  - id: read-receipt
+    title: Read the answer and the receipt of the newest run
+    command: cat "$(ls -td ~/.onex_state/runs/*/ | head -1)result.txt" "$(ls -td ~/.onex_state/runs/*/ | head -1)receipt.json"
+    expected_output:
+      - "Hello"
+      - "\"status\": \"success\""
+    failure_text:
+      - text: "No such file or directory"
+        fix: "no run exists yet; run first-delegation and read its exit status"
+  - id: metering
+    title: See what the delegations cost
+    command: onex metering
+    expected_output:
+      - "runs"
+    failure_text:
+      - text: "command not found: onex"
+        fix: "see check-version"
