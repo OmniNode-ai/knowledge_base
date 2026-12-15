@@ -1,0 +1,12 @@
+Dataset license
+
+Qwen evaluation datasets · v1, © 2026 OmniNode.ai Inc.
+
+The dataset files identified by each study’s files array in index.json are
+licensed under the Creative Commons Attribution 4.0 International license
+(CC BY 4.0): https://creativecommons.org/licenses/by/4.0/
+Legal code: https://creativecommons.org/licenses/by/4.0/legalcode
+
+For attribution, credit OmniNode.ai Inc. and cite the dataset title, study ID, version, and the complete Git commit identifier or its permalink. Identify modifications.
+
+The checker code is separately covered by the MIT License (LICENSE-MIT.txt).

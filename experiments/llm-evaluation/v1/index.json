@@ -1,0 +1,39 @@
+{
+  "version": "v1",
+  "source": "Sanitized first-party exports",
+  "studies": [
+    {
+      "id": "EV-01",
+      "title": "Test proposals and oracle regrade",
+      "guide": "oracle/README.md",
+      "checker": "oracle/regrade.py",
+      "files": [
+        "oracle/tests.csv",
+        "oracle/reference.csv",
+        "oracle/scores.csv"
+      ]
+    },
+    {
+      "id": "EV-02",
+      "title": "Paired code evaluations",
+      "guide": "coding/README.md",
+      "checker": "coding/check_coding.py",
+      "files": [
+        "coding/assignments.csv"
+      ]
+    }
+  ],
+  "licenses": {
+    "data": {
+      "spdx": "CC-BY-4.0",
+      "notice": "LICENSE-DATA.txt",
+      "scope": "files listed under studies[].files"
+    },
+    "checkers": {
+      "spdx": "MIT",
+      "notice": "LICENSE-MIT.txt",
+      "scope": "verify.py and checkers listed under studies[].checker"
+    },
+    "attribution": "OmniNode.ai Inc."
+  }
+}

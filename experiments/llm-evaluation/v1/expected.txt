@@ -1,0 +1,30 @@
+All 432 proposal rows match reference.csv. {'correct': 284, 'wrong': 103, 'out_of_bounds': 12, 'short': 24, 'duplicate': 9}
+Regraded 72 replies and matched all saved per-reply scores.
+Rows by outcome: {'correct': 284, 'wrong': 103, 'invalid': 36, 'duplicate': 9}
+Guidance   detections  relabelled  complete  strict detections
+spec              68/120       96/120      8/24           35/120
+checklist         69/120       84/120     10/24           37/120
+example           74/120       92/120      4/24           17/120
+Reference scoring rejected 18 incomplete suites under the strict rule, removing 50 detections. 5 of those suites had caught all five faults.
+Proposed answers: usable 211/72 = 2.931, strict 89/72 = 1.236, complete suites catching all five 7/72
+Recomputed answers: usable 272/72 = 3.778, strict 222/72 = 3.083, complete suites catching all five 24/72
+Uniform six with correct labels. Counts by faults detected (0 through 5).
+budget     3.330872  [112210437653160, 357419569785470529, 996728619842017572, 2815384865830732585, 2847330034552256690, 710726806795528368]
+join       3.459134  [219348639510, 10378748245615, 189124974762815, 525204906608650, 447775496259910, 195469824475000]
+lease      2.306802  [2427121526883900, 47590225505326525, 153502558752093600, 112134269735252850, 20481102882421875, 919024443281250]
+retry      3.565926  [40235965407524250, 363306788612166672, 733018867960531875, 2113667592756613996, 3001299025131501920, 1476173867375320191]
+vote       2.545157  [11556077803045860, 42763279988458134, 87802454330658418, 92375861509985590, 55877041785714423, 8165658233852875]
+watermark  4.465131  [8145060, 1481274227924, 18818923317581756, 67116983766605397, 263668115169577886, 499882383238477065]
+Equally weighted across rules: 3.278837 detections out of 5, 17.4066% caught all five.
+12 matched cases across 2 methods
+  F Full records              11/12 passed  20,830 input  2,226 output
+  G Selected review           11/12 passed  12,468 input  2,370 output
+  Selected review saved 8,362 input tokens (40.1%) and used +144 output.
+  Both methods missed R2/B with 17 of 45 checks passed.
+11 matched cases across 4 methods
+  F Full records              10/11 passed  19,352 input  2,103 output
+  G Selected review           10/11 passed  11,695 input  2,247 output
+  C Fixed review + example    11/11 passed  11,618 input  2,340 output
+  D Ordered events            11/11 passed  12,071 input  2,128 output
+  Selected review saved 7,657 input tokens (39.6%) and used +144 output.
+  Four-way comparison omits C1/A because the fixed review timed out.
