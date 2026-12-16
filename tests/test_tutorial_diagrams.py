@@ -24,7 +24,7 @@ import validate  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 PAGE = ROOT / "guides" / "tutorial-diagrams.md"
 TUTORIALS = ROOT / "docs" / "tutorials"
-INDEX_PAGES = ("index.html", "gallery-index.html")
+INDEX_PAGES = ("index.html",)
 
 _HTML_HREF = re.compile(r'href="([A-Za-z0-9_.-]+\.html)"')
 _FILE_LINK = re.compile(r"^(?:Tutorial|Tour) file: \[`([^`]+)`\]\(([^)]+)\)", re.MULTILINE)
@@ -89,12 +89,12 @@ class TestPageLinksAreChecked:
         # Control: the copied tree has no broken tutorial link in the page. The
         # page's links to sibling guides are outside the copy and are not counted.
         assert [e for e in validate.check_broken_links(tmp_path) if ".html" in e] == []
-        (tmp_path / "docs" / "tutorials" / "node-effect.exhibit.html").rename(
-            tmp_path / "docs" / "tutorials" / "node-effect-renamed.exhibit.html"
+        (tmp_path / "docs" / "tutorials" / "node-effect.html").rename(
+            tmp_path / "docs" / "tutorials" / "node-effect-renamed.html"
         )
         errors = [e for e in validate.check_broken_links(tmp_path) if ".html" in e]
         assert errors
-        assert all("node-effect.exhibit.html" in e for e in errors)
+        assert all("node-effect.html" in e for e in errors)
 
 
 class TestPageIsSanitized:

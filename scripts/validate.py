@@ -99,13 +99,15 @@ _NAMING_PATTERNS: dict[str, re.Pattern[str]] = {
 #                  registered here to be sanitization-scanned; it carries no
 #                  frontmatter and is not indexed. It also holds the
 #                  tutorials section (docs/tutorials): self-contained HTML
-#                  pages and one stylesheet, public prose a reader opens in a
+#                  pages, one stylesheet and one script, public prose a reader opens in a
 #                  browser, so they are sanitization-scanned like Markdown.
 GENERATED_CONTENT_DIRS = ["indexes", "docs"]
 
 # File suffixes scanned for sanitization inside GENERATED_CONTENT_DIRS. The
-# brand set's SVG and PNG files are image assets, not prose, and stay out.
-GENERATED_CONTENT_SUFFIXES = (".md", ".html", ".css")
+# brand set's SVG and PNG files are image assets, not prose, and stay out. The
+# tutorials engine (docs/tutorials/tutorial.js) is shipped to readers beside the
+# pages, so it is scanned like them.
+GENERATED_CONTENT_SUFFIXES = (".md", ".html", ".css", ".js")
 
 # Repository-root files that are content (public prose or checked-in data),
 # scanned for sanitization but exempt from frontmatter validation. Charter

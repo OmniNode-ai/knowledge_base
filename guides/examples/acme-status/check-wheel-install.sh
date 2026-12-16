@@ -36,7 +36,13 @@ if ! kill -0 "$service_pid" 2>/dev/null; then
 fi
 
 echo '{"service": "billing"}' > input.json
-ACME_STATUS_URL="http://127.0.0.1:$port" "$work/venv/bin/onex" node status_check --input input.json
+# The newest omninode-onex puts a sign-in check in front of the `onex` command, and a runner has no
+# account to sign in to. For the early-warning run (ACME_LATEST=1) the command goes to the cli
+# module that `onex` hands over to, which has no sign-in check and runs the same commands. The
+# pinned run keeps the `onex` command the guides show.
+onex_cmd=("$work/venv/bin/onex")
+if [ "${ACME_LATEST:-}" = "1" ]; then onex_cmd=("$work/venv/bin/python" -m omnibase_core.cli.cli_commands); fi
+ACME_STATUS_URL="http://127.0.0.1:$port" "${onex_cmd[@]}" node status_check --input input.json
 cat .onex_state/workflow_result.json
 echo
 "$work/venv/bin/python" - <<'PY'

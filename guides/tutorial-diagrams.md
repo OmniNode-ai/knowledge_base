@@ -39,7 +39,7 @@ Each section gives the diagram, then the steps of the tour in plain words.
 
 The only part allowed to touch the outside world.
 
-Tutorial file: [`docs/tutorials/node-effect.exhibit.html`](../docs/tutorials/node-effect.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/node-effect.html`](../docs/tutorials/node-effect.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
@@ -99,7 +99,7 @@ The tour, step by step:
 
 Tuning behavior by layering settings, with no code change.
 
-Tutorial file: [`docs/tutorials/overlays.exhibit.html`](../docs/tutorials/overlays.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/overlays.html`](../docs/tutorials/overlays.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
@@ -157,7 +157,7 @@ The tour, step by step:
 
 How results become something you can see.
 
-Tutorial file: [`docs/tutorials/projections-dashboard.exhibit.html`](../docs/tutorials/projections-dashboard.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/projections-dashboard.html`](../docs/tutorials/projections-dashboard.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
@@ -216,7 +216,7 @@ The tour, step by step:
 
 Cheapest-first: try local, escalate only when needed.
 
-Tutorial file: [`docs/tutorials/model-routing-delegation.exhibit.html`](../docs/tutorials/model-routing-delegation.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/model-routing-delegation.html`](../docs/tutorials/model-routing-delegation.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
@@ -284,7 +284,7 @@ The tour, step by step:
 
 Rules enforced automatically, not by good intentions.
 
-Tutorial file: [`docs/tutorials/validators-gates.exhibit.html`](../docs/tutorials/validators-gates.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/validators-gates.html`](../docs/tutorials/validators-gates.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
@@ -346,7 +346,7 @@ The tour, step by step:
 
 How a definition on disk becomes a live, listening service.
 
-Tutorial file: [`docs/tutorials/runtime-wiring-onex-run-node.exhibit.html`](../docs/tutorials/runtime-wiring-onex-run-node.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/runtime-wiring-onex-run-node.html`](../docs/tutorials/runtime-wiring-onex-run-node.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
@@ -410,7 +410,7 @@ The tour, step by step:
 
 How a model name turns into a real address and key.
 
-Tutorial file: [`docs/tutorials/endpoint-resolution-bifrost.exhibit.html`](../docs/tutorials/endpoint-resolution-bifrost.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/endpoint-resolution-bifrost.html`](../docs/tutorials/endpoint-resolution-bifrost.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
@@ -472,7 +472,7 @@ The tour, step by step:
 
 The wrapper that lets any run be traced and replayed.
 
-Tutorial file: [`docs/tutorials/event-envelope-correlation.exhibit.html`](../docs/tutorials/event-envelope-correlation.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/event-envelope-correlation.html`](../docs/tutorials/event-envelope-correlation.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
@@ -537,7 +537,7 @@ The tour, step by step:
 
 How the platform writes new pieces of itself — held to the same rules.
 
-Tutorial file: [`docs/tutorials/node-generation-sea.exhibit.html`](../docs/tutorials/node-generation-sea.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/node-generation-sea.html`](../docs/tutorials/node-generation-sea.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
@@ -597,7 +597,7 @@ The tour, step by step:
 
 The boundary where a command becomes real work.
 
-Tutorial file: [`docs/tutorials/skills-and-hooks.exhibit.html`](../docs/tutorials/skills-and-hooks.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/skills-and-hooks.html`](../docs/tutorials/skills-and-hooks.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
@@ -654,7 +654,7 @@ The tour, step by step:
 
 How the system proves, end to end, that it still works.
 
-Tutorial file: [`docs/tutorials/sweeps-and-golden-chains.exhibit.html`](../docs/tutorials/sweeps-and-golden-chains.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/sweeps-and-golden-chains.html`](../docs/tutorials/sweeps-and-golden-chains.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
@@ -725,7 +725,7 @@ The tour, step by step:
 
 How a customer's own runtime turns a stored credential into a cloud session — and refuses when it can't prove it should.
 
-Tutorial file: [`docs/tutorials/gateway.exhibit.html`](../docs/tutorials/gateway.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/gateway.html`](../docs/tutorials/gateway.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
@@ -803,7 +803,7 @@ The tour, step by step:
 
 Who a request is for, and what stops one tenant's rows reaching another.
 
-Tutorial file: [`docs/tutorials/tenants-and-identity.exhibit.html`](../docs/tutorials/tenants-and-identity.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/tenants-and-identity.html`](../docs/tutorials/tenants-and-identity.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
@@ -875,7 +875,7 @@ The tour, step by step:
 
 Two ways to hand off one task: onex delegate on your own machine, and onex cloud delegate through an invited gateway. What each one records, and the receipt it leaves.
 
-Tutorial file: [`docs/tutorials/delegation-as-a-product.exhibit.html`](../docs/tutorials/delegation-as-a-product.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/delegation-as-a-product.html`](../docs/tutorials/delegation-as-a-product.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
@@ -947,7 +947,7 @@ The tour, step by step:
 
 A customer's API key becomes an opaque reference the moment it enters the platform.
 
-Tutorial file: [`docs/tutorials/provider-keys-by-reference.exhibit.html`](../docs/tutorials/provider-keys-by-reference.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/provider-keys-by-reference.html`](../docs/tutorials/provider-keys-by-reference.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
@@ -1022,7 +1022,7 @@ How the HTTP boundary reads a projection and writes a command — never a row.
 
 As of 2026-11-22 onex-api is retired and the runtime is one runtime. This diagram was drawn for the pre-retirement runtime and is kept as a record of that design, not as the current path.
 
-Tutorial file: [`docs/tutorials/onex-api-projection-reader.exhibit.html`](../docs/tutorials/onex-api-projection-reader.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/onex-api-projection-reader.html`](../docs/tutorials/onex-api-projection-reader.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
@@ -1100,7 +1100,7 @@ The tour, step by step:
 
 How a merged commit becomes running software, gated by a sha-keyed lab-pass receipt.
 
-Tutorial file: [`docs/tutorials/delivery-chain-lab-to-prod.exhibit.html`](../docs/tutorials/delivery-chain-lab-to-prod.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/delivery-chain-lab-to-prod.html`](../docs/tutorials/delivery-chain-lab-to-prod.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
@@ -1172,7 +1172,7 @@ What the tutorial says is not built:
 
 How a ticket is proven complete by machine, not by a checked box.
 
-Tutorial file: [`docs/tutorials/change-control-end-to-end.exhibit.html`](../docs/tutorials/change-control-end-to-end.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/change-control-end-to-end.html`](../docs/tutorials/change-control-end-to-end.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
@@ -1240,7 +1240,7 @@ The tour, step by step:
 
 How a node gets its URLs, config and keys when none of them live in the environment.
 
-Tutorial file: [`docs/tutorials/secrets-and-configuration.exhibit.html`](../docs/tutorials/secrets-and-configuration.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/secrets-and-configuration.html`](../docs/tutorials/secrets-and-configuration.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
@@ -1310,7 +1310,7 @@ The tour, step by step:
 
 How a pushed branch's checks land on a machine, and which contexts can actually block a merge.
 
-Tutorial file: [`docs/tutorials/ci-on-the-fleet.exhibit.html`](../docs/tutorials/ci-on-the-fleet.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/ci-on-the-fleet.html`](../docs/tutorials/ci-on-the-fleet.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
@@ -1377,7 +1377,7 @@ The tour, step by step:
 
 How the platform judges a cheaper model's work, and where the context layer stands.
 
-Tutorial file: [`docs/tutorials/evals-and-context-service.exhibit.html`](../docs/tutorials/evals-and-context-service.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/evals-and-context-service.html`](../docs/tutorials/evals-and-context-service.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
