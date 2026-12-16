@@ -40,6 +40,16 @@ cp "$source_dir/stand-in-model-overrides.txt" "$demo_home/.omninode/delegation/b
 # Run one command with nothing from the caller's shell except PATH, plus the demo's home and status
 # address. Settings exported there, such as model routes or a broker address, must not reach
 # delegation. Step 8 of the guide defines the same function.
+# The newest omninode-onex release refuses every `onex` command except a short list until someone is
+# signed in, and this check signs in nowhere. In the early-warning run (ACME_LATEST=1) put an `onex`
+# in front on PATH that runs the same command line through the CLI the launcher hands over to, so the
+# check still exercises the newest release's delegation and node commands.
+if [ "${ACME_LATEST:-}" = "1" ]; then
+    mkdir "$work/shim"
+    printf '#!/usr/bin/env bash\nexec "%s/venv/bin/python" -m omnibase_core.cli.cli_commands "$@"\n' "$work" > "$work/shim/onex"
+    chmod +x "$work/shim/onex"
+    export PATH="$work/shim:$PATH"
+fi
 demo() { env -i PATH="$PATH" HOME="$demo_home" ACME_STATUS_URL=http://127.0.0.1:8765 "$@"; }
 
 # Anything already listening on a port would answer in place of the wheel's own stand-in.
