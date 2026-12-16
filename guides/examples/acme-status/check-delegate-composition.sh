@@ -40,6 +40,13 @@ cp "$source_dir/stand-in-model-overrides.txt" "$demo_home/.omninode/delegation/b
 # Run one command with nothing from the caller's shell except PATH, plus the demo's home and status
 # address. Settings exported there, such as model routes or a broker address, must not reach
 # delegation. Step 8 of the guide defines the same function.
+#
+# The newest omninode-onex puts a sign-in check in front of the `onex` command, and a runner has no
+# account to sign in to. For the early-warning run (ACME_LATEST=1) the commands go to the cli
+# module that `onex` hands over to, which has no sign-in check and runs the same commands. The
+# pinned run keeps the `onex` command the guides show.
+onex_cmd=(onex)
+if [ "${ACME_LATEST:-}" = "1" ]; then onex_cmd=(python -m omnibase_core.cli.cli_commands); fi
 demo() { env -i PATH="$PATH" HOME="$demo_home" ACME_STATUS_URL=http://127.0.0.1:8765 "$@"; }
 
 # Anything already listening on a port would answer in place of the wheel's own stand-in.
@@ -67,15 +74,15 @@ for pid in "$status_pid" "$model_pid"; do
 done
 
 # The existing workflow, alone.
-demo onex delegate "say hello in one word" 2>delegate.err | tee delegate.out
+demo "${onex_cmd[@]}" delegate "say hello in one word" 2>delegate.err | tee delegate.out
 grep -qx "Hello" delegate.out
 
 # The same workflow behind the status check.
 echo '{"service": "billing", "prompt": "say hello in one word"}' > healthy.json
-demo onex node gated_delegate --input healthy.json 2>healthy.err
+demo "${onex_cmd[@]}" node gated_delegate --input healthy.json 2>healthy.err
 cp .onex_state/workflow_result.json healthy-result.json
 echo '{"service": "checkout", "prompt": "say hello in one word"}' > down.json
-demo onex node gated_delegate --input down.json 2>down.err
+demo "${onex_cmd[@]}" node gated_delegate --input down.json 2>down.err
 cp .onex_state/workflow_result.json down-result.json
 
 # A failed check: nothing answers at the status address.
@@ -84,7 +91,7 @@ wait "$status_pid" 2>/dev/null || true
 status_pid=""
 # This run is meant to fail, so its exit code is kept and the failure does not stop the script.
 unreachable_exit=0
-demo onex node gated_delegate --input healthy.json >unreachable.out 2>unreachable.err || unreachable_exit=$?
+demo "${onex_cmd[@]}" node gated_delegate --input healthy.json >unreachable.out 2>unreachable.err || unreachable_exit=$?
 
 python - "$unreachable_exit" <<'PY'
 import json
