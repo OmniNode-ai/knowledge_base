@@ -1016,11 +1016,11 @@ The tour, step by step:
 15. Removing a key stops your work, rather than silently switching it (topic: `onex.evt.omnimarket.credential-revoked.v1`)
 16. Someone actually runs all of this, end to end, and grades it
 
-### onex-api: Reader & Writer
+### History: the retired HTTP boundary, Reader & Writer
 
 How the HTTP boundary reads a projection and writes a command — never a row.
 
-As of 2026-11-22 onex-api is retired and the runtime is one runtime. This diagram was drawn for the pre-retirement runtime and is kept as a record of that design, not as the current path.
+As of 2026-11-22 the HTTP boundary this diagram shows is retired and the runtime is one runtime. This diagram was drawn for the pre-retirement runtime and is kept as a record of that design, not as the current path.
 
 Tutorial file: [`docs/tutorials/onex-api-projection-reader.html`](../docs/tutorials/onex-api-projection-reader.html) (GitHub shows its source; open it in a browser from a clone to run it)
 

@@ -312,7 +312,7 @@ curl -sS https://api.omninode.ai/health
 ```
 
 ```json
-{"ok": true, "service": "onex-api", "version": "0.1.0", "time": "<timestamp>"}
+{"ok": true, "service": "<service-name>", "version": "0.1.0", "time": "<timestamp>"}
 ```
 
 ```bash
