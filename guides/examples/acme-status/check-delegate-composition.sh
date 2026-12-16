@@ -66,16 +66,19 @@ for pid in "$status_pid" "$model_pid"; do
     fi
 done
 
+# The newest omninode-onex puts a sign-in launcher in front of the `onex` command, and it refuses every
+# command with "Sign in first" when nobody is signed in. This check is about composing the workflows,
+# not about sign-in, so it runs the core command line the launcher hands over to.
 # The existing workflow, alone.
-demo onex delegate "say hello in one word" 2>delegate.err | tee delegate.out
+demo python -m omnibase_core.cli.cli_commands delegate "say hello in one word" 2>delegate.err | tee delegate.out
 grep -qx "Hello" delegate.out
 
 # The same workflow behind the status check.
 echo '{"service": "billing", "prompt": "say hello in one word"}' > healthy.json
-demo onex node gated_delegate --input healthy.json 2>healthy.err
+demo python -m omnibase_core.cli.cli_commands node gated_delegate --input healthy.json 2>healthy.err
 cp .onex_state/workflow_result.json healthy-result.json
 echo '{"service": "checkout", "prompt": "say hello in one word"}' > down.json
-demo onex node gated_delegate --input down.json 2>down.err
+demo python -m omnibase_core.cli.cli_commands node gated_delegate --input down.json 2>down.err
 cp .onex_state/workflow_result.json down-result.json
 
 # A failed check: nothing answers at the status address.
@@ -84,7 +87,7 @@ wait "$status_pid" 2>/dev/null || true
 status_pid=""
 # This run is meant to fail, so its exit code is kept and the failure does not stop the script.
 unreachable_exit=0
-demo onex node gated_delegate --input healthy.json >unreachable.out 2>unreachable.err || unreachable_exit=$?
+demo python -m omnibase_core.cli.cli_commands node gated_delegate --input healthy.json >unreachable.out 2>unreachable.err || unreachable_exit=$?
 
 python - "$unreachable_exit" <<'PY'
 import json

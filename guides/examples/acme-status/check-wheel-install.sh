@@ -35,8 +35,10 @@ if ! kill -0 "$service_pid" 2>/dev/null; then
     exit 1
 fi
 
+# The newest omninode-onex refuses `onex` commands until someone is signed in; this check is not about
+# sign-in, so it runs the core command line the `onex` launcher hands over to.
 echo '{"service": "billing"}' > input.json
-ACME_STATUS_URL="http://127.0.0.1:$port" "$work/venv/bin/onex" node status_check --input input.json
+ACME_STATUS_URL="http://127.0.0.1:$port" "$work/venv/bin/python" -m omnibase_core.cli.cli_commands node status_check --input input.json
 cat .onex_state/workflow_result.json
 echo
 "$work/venv/bin/python" - <<'PY'
