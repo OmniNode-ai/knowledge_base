@@ -20,6 +20,11 @@ superseded_by: []
 > [public proof index](../reference/public-proof-index.md).
 
 
+> **Status note (2026-12-22):** a graded benchmark harness now exists in the omnimarket
+> repository under `benchmarks/delegation_ladder`. The rungs named below are the 2026-07 ladder
+> and do not match the current routing tiers. The status stays `proposed`: whether the harness
+> counts as adopting this decision has not been ruled.
+
 ## Context
 
 The delegation ladder needed an acceptance test proving that the tier ladder actually

@@ -16,6 +16,11 @@ superseded_by: []
 
 # ADR-0004: Registry-Owned Consumer Surface
 
+> **Status note (2026-12-22):** the observations under Context are dated 2026-04. The
+> `node_service_registry` table now exists with its own migrations and projection node in the
+> source, and the dashboard source reads it directly. No later decision record replaces this one.
+> Which table a deployed dashboard reads was not checked.
+
 ## Context
 
 Following the registration/runtime/registry boundary definition in ADR-0003, the supported consumer surface remained too implicit.

@@ -365,7 +365,7 @@ Knowledge base artifacts grouped by type.
 - **[ONEX Service Wrappers - Pre-Composed Production-Ready Node Classes](../reference/omnibase-core-service-wrappers.md)** — stale
 - **[Omnibase Core Validation Tools](../reference/omnibase-core-validation-framework.md)** — stale
 - **[Validation Ownership](../reference/omnibase-core-validation-ownership.md)** — current
-- **[ADR: Use of Any Type as Pydantic 2.x JsonType Workaround](../reference/omnibase-infra-adr-any-type-pydantic-workaround.md)** — current
+- **[ADR: Use of Any Type as Pydantic 2.x JsonType Workaround](../reference/omnibase-infra-adr-any-type-pydantic-workaround.md)** — deprecated
 - **[ADR-010: OmniBase Infra Owns Authoritative Environment Topology](../reference/omnibase-infra-adr-authoritative-environment-topology-owner.md)** — current
 - **[ADR: Canonical Publish Interface Policy](../reference/omnibase-infra-adr-canonical-publish-interface-policy.md)** — current
 - **[ADR: Kafka Consumer Group Naming Convention](../reference/omnibase-infra-adr-consumer-group-naming.md)** — current
@@ -381,7 +381,7 @@ Knowledge base artifacts grouped by type.
 - **[ADR: Handler Plugin Loader Security Model](../reference/omnibase-infra-adr-handler-plugin-loader-security.md)** — current
 - **[ADR: EnumHandlerType vs EnumHandlerTypeCategory Distinction](../reference/omnibase-infra-adr-handler-type-vs-handler-category.md)** — current
 - **[ADR: Kafka is Required Infrastructure (Rule #8)](../reference/omnibase-infra-adr-kafka-required-infrastructure.md)** — current
-- **[ADR-009: LLM Cost Tracking at the Infrastructure Layer](../reference/omnibase-infra-adr-llm-cost-tracking-spi.md)** — current
+- **[ADR-009: LLM Cost Tracking at the Infrastructure Layer](../reference/omnibase-infra-adr-llm-cost-tracking-spi.md)** — stale
 - **[ADR-006: MessageDispatchEngine as Canonical Consumer Routing Pattern](../reference/omnibase-infra-adr-message-dispatch-engine-canonical-routing.md)** — current
 - **[ADR-004: Performance Baseline Thresholds for E2E Tests](../reference/omnibase-infra-adr-performance-baseline-thresholds.md)** — current
 - **[ADR: Projector Composite Key Upsert Workaround](../reference/omnibase-infra-adr-projector-composite-key-upsert-workaround.md)** — current
