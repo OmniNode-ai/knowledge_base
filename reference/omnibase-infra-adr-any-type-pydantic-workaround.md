@@ -1,6 +1,6 @@
 ---
 type: reference
-status: current
+status: deprecated
 date: "2026-09-02"
 title: "ADR: Use of Any Type as Pydantic 2.x JsonType Workaround"
 topics: [omnibase-infra, adr, any, type]
@@ -10,6 +10,10 @@ refs: []
 <!-- Migrated from omnibase_infra:docs/decisions/adr-any-type-pydantic-workaround.md on 2026-09-02. -->
 
 # ADR: Use of Any Type as Pydantic 2.x JsonType Workaround
+
+> **Deprecated: this workaround was superseded on 2026-01-08 and is kept for reference.** Use
+> `JsonType` from `omnibase_core.types`. The file lists below name modules as they were then;
+> several have since been renamed or removed.
 
 **Status**: Superseded
 **Date**: 2026-01-06

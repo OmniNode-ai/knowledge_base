@@ -1,6 +1,6 @@
 ---
 type: reference
-status: current
+status: stale
 date: "2026-09-02"
 title: "ADR-009: LLM Cost Tracking at the Infrastructure Layer"
 topics: [omnibase-infra, adr, llm, cost]
@@ -10,6 +10,12 @@ refs: []
 <!-- Migrated from omnibase_infra:docs/decisions/adr-009-llm-cost-tracking-spi.md on 2026-09-02. -->
 
 # ADR-009: LLM Cost Tracking at the Infrastructure Layer
+
+> **Stale: the decision to track LLM cost in the infrastructure layer is kept, but the details
+> below describe the code as it was.** `omnibase_spi` has no `ProtocolLlmCostTracker` or
+> `ProtocolLlmPricingTable`; it ships data contracts such as `ContractLlmCallMetrics` under
+> `omnibase_spi.contracts.measurement`. `HandlerLlmOllama` has been removed. For current prices
+> read `configs/pricing_manifest.yaml` in `omnibase_infra`, not the example below.
 
 ## Status
 
