@@ -119,7 +119,9 @@ If that says `No such command 'cloud'`, the `onex` that ran did not come from `o
 
 ### Sign in with the key: no browser needed
 
-An API key is a complete sign-in. Nothing in setup or sign-in opens a browser or needs one, so this works the same over ssh, in a container and in CI. The key is read from stdin; there is no option that takes the key as a value, because a flag value lands in the process table, the shell history, and every exec log:
+An API key is a complete sign-in for setup and local use. It is not enough on its own for cloud work: with the saved key, `onex cloud delegate` also needs your account sign-in, so run `onex login` as well (`onex --dev login` or `onex --staging login` for those environments). Run it at a terminal; it prints a link and a code that you can open on any device. This applies from `omninode-onex` 0.0.5.
+
+Nothing in key sign-in opens a browser or needs one, so it works the same over ssh, in a container and in CI. The key is read from stdin; there is no option that takes the key as a value, because a flag value lands in the process table, the shell history, and every exec log:
 
 ```bash
 read -rs ONXK && printf '%s' "$ONXK" | onex login --api-key-stdin
@@ -170,6 +172,14 @@ Fetch it and read the `paths` object. Note that a `401` is **not** evidence a ro
 ---
 
 ## 4. Delegate a task and read the result
+
+Sign in to your account first, at a terminal, with the key from step 3 already saved:
+
+```bash
+onex login
+```
+
+Without it, `onex cloud delegate` stops with `Cloud work needs you to sign in to OmniNode first: run onex login.`
 
 > **Availability.** This is the step the availability table marks *proven, not yet advertised*. The full loop has been run end to end from outside the cluster against a pre-production build of this same gateway, with a real model executing the job. The production API's OpenAPI document does not currently list the workflow routes. Run the check above before you depend on it.
 
