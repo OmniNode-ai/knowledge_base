@@ -6,7 +6,7 @@ on:
     # `edited` is included so a change to the PR title or body re-runs the
     # sanitize-text gate — otherwise a leak edited into the body after open
     # would never be re-scanned.
-    types: [opened, synchronize, reopened, edited]
+    types: [opened, synchronize, reopened, edited, ready_for_review, converted_to_draft]
   push:
     branches: [main]
 
@@ -22,6 +22,13 @@ jobs:
     name: Validate Knowledge Base
     runs-on: ubuntu-latest
     steps:
+      - name: Refuse a draft
+        id: draft-refusal
+        if: github.event.pull_request.draft
+        run: |
+          echo "::error::This pull request is a draft. Mark it ready for review to run the tests."
+          exit 1
+
       - uses: actions/checkout@v4
 
       - name: Install uv
@@ -66,6 +73,7 @@ jobs:
         run: uv run python scripts/docs_drift_guard.py --manifest-path migration-manifest.yaml --repo-root . --repo-name knowledge-base
 
   extension-example:
+    if: ${{ !github.event.pull_request.draft }}
     name: Extension example (guides/examples/acme-status)
     runs-on: ubuntu-latest
     # The finished example, with the tested versions pinned. The commands are the ones the
@@ -105,6 +113,7 @@ jobs:
         run: ./check-delegate-composition.sh
 
   extension-guide-walk:
+    if: ${{ !github.event.pull_request.draft }}
     name: Extension guides, built from the page in an empty directory
     runs-on: ubuntu-latest
     # CI above starts from the finished example, so it cannot see a missing file or a wrong
@@ -127,6 +136,7 @@ jobs:
         run: python3 scripts/guide_walk.py "$RUNNER_TEMP/guide-walk"
 
   extension-latest-versions:
+    if: ${{ !github.event.pull_request.draft }}
     name: Extension example against the newest versions (early warning)
     runs-on: ubuntu-latest
     # The wrapper imports a class that omnimarket does not document. This job installs the newest
@@ -162,10 +172,10 @@ jobs:
           ./check-delegate-composition.sh
 
   sanitize-text:
-    name: Sanitize Commit Messages and PR Text
+    name: ${{ github.event.pull_request.draft && 'Sanitize Commit Messages and PR Text (draft, not run)' || 'Sanitize Commit Messages and PR Text' }}
     runs-on: ubuntu-latest
     # PR title/body are only available on pull_request events.
-    if: github.event_name == 'pull_request'
+    if: ${{ !github.event.pull_request.draft && github.event_name == 'pull_request' }}
     steps:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
         with:

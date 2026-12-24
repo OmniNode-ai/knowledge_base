@@ -36,6 +36,7 @@ name: Public Repo Hygiene
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     branches: [main]
 
 concurrency:
@@ -44,6 +45,7 @@ concurrency:
 
 jobs:
   public-repo-hygiene:
+    if: ${{ !github.event.pull_request.draft }}
     uses: OmniNode-ai/omniclaude/.github/workflows/public-repo-hygiene-reusable.yml@0c9f9146d8dd0446fc5c10952aa57247b3a880ae
     with:
       mode: report
