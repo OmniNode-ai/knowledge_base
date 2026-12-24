@@ -204,6 +204,11 @@ def check(root: Path, required: frozenset[str] = REQUIRED_CHECK_NAMES) -> list[s
         triggers = _pull_request_triggers(document)
         if not triggers:
             continue
+        # A merge group has no pull request, so there a pull-request-only job is
+        # skipped and its required name is never reported.
+        allowed = [[], [""], ["always()"]]
+        if "merge_group" not in _pairs(_pairs(document).get("on", (None, None))[1]):
+            allowed.append([ALWAYS_TRUE_ON_A_PR])
         for event, _, _, types in triggers:
             findings += [f"{path.name}: {event} types lack {needed}" for needed in NEEDED_TYPES if needed not in types]
         for job_id, job in jobs.items():
@@ -222,9 +227,7 @@ def check(root: Path, required: frozenset[str] = REQUIRED_CHECK_NAMES) -> list[s
                     f"'{job.name}', which GitHub counts as passed"
                 )
             others = [t for t in _conjuncts(job.condition) if t != DRAFT_CONDITION]
-            if others not in ([], [""], ["always()"], [ALWAYS_TRUE_ON_A_PR]) or (
-                job.needs and "always()" not in others
-            ):
+            if others not in allowed or (job.needs and "always()" not in others):
                 findings.append(f"{where}: required job '{job.name}' can be skipped for a reason other than a draft")
     if refusing != 1:
         findings.append(f"exactly one job must hold the {REFUSAL_STEP_ID} step; found {refusing}")
@@ -338,3 +341,21 @@ def test_a_repository_without_a_refusing_job_is_refused(tmp_path: Path) -> None:
     directory = tmp_path / ".github" / "workflows"
     directory.mkdir(parents=True)
     assert check(tmp_path) == ["exactly one job must hold the draft-refusal step; found 0"]
+
+
+def test_a_queued_required_job_may_not_be_limited_to_pull_requests(
+    tmp_path: Path,
+) -> None:
+    body = (
+        "on:\n  pull_request:\n"
+        "    types: [opened, ready_for_review, converted_to_draft]\n"
+        f"jobs:\n  lint-gate:\n    name: {draft_name('Lint Gate')}\n"
+        f"    if: ${{{{ {DRAFT_CONDITION} && {ALWAYS_TRUE_ON_A_PR} }}}}\n"
+        "    runs-on: fleet\n"
+    )
+    required = frozenset({"Lint Gate"})
+    root = _repo(tmp_path, new=body)
+    assert check(root, required) == []
+    queued = body.replace("on:\n", "on:\n  merge_group:\n")
+    (root / ".github/workflows/new.yml").write_text(queued, encoding="utf-8")
+    assert "can be skipped for a reason other than a draft" in "\n".join(check(root, required))
