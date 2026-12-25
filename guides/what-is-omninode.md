@@ -74,7 +74,7 @@ to sign in first. The dashboard server itself runs without an account.
 
 | Capability | How you reach it |
 |---|---|
-| Local install | One line, `uv tool install --python 3.12 --no-build omninode-onex`, gives you the `onex` command. Apple Silicon Mac and Linux install from prebuilt wheels; Intel Mac builds from source and leaves out `--no-build`. See [Supported platforms](supported-platforms.md). |
+| Local install | One line, `uv tool install --python 3.12 --no-build omninode-onex`, gives you the `onex` command. Apple Silicon Mac and Linux install from prebuilt wheels; Intel Mac is not supported yet (use a Linux container). See [Supported platforms](supported-platforms.md). |
 | Machine identity | `onex local init`, once per machine. |
 | Delegation to your own model or your own key | `onex delegate`. A model server that speaks the OpenAI chat-completions API, or an OpenRouter or GLM key registered with `onex secret set`. |
 | Receipts | `receipt.json` in every run folder, naming who answered. |

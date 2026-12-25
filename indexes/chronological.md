@@ -6,6 +6,7 @@ All knowledge base artifacts sorted by date.
 
 ## 2026-12
 
+- **[Supported Platforms](../guides/supported-platforms.md)** (guide) — 2026-12-25
 - **[Connect your first service to OmniNode](../guides/build-an-extension-effect-node.md)** (guide) — 2026-12-07
 - **[Getting Started: Self-Hosting the Full Stack](../guides/getting-started-self-hosted.md)** (guide) — 2026-12-07
 - **[Run a status check before delegating a task](../guides/run-a-status-check-before-delegating.md)** (guide) — 2026-12-07
@@ -28,7 +29,6 @@ All knowledge base artifacts sorted by date.
 - **[Delegation quickstart](../guides/onex-plugin-quickstart.md)** (guide) — 2026-10-06
 ## 2026-09
 
-- **[Supported Platforms](../guides/supported-platforms.md)** (guide) — 2026-09-30
 - **[Shared delegation dispatch port: one protocol, one model, validators that read only their own repo](../plans/2026-09-27-shared-delegation-dispatch-port.md)** (plan) — 2026-09-27
 - **[Connecting to the OmniNode Cloud](../guides/connecting-to-the-cloud.md)** (guide) — 2026-09-23
 - **[Drift Control System — Design](../architecture/drift-control-system.md)** (architecture) — 2026-09-02

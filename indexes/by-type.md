@@ -299,7 +299,6 @@ Knowledge base artifacts grouped by type.
 - **[Request Tracing in ONEX](../guides/onex-request-tracing.md)** — current
 - **[Thread Safety in Omnibase Core](../guides/onex-threading.md)** — current
 - **[Connecting to the OmniNode Cloud](../guides/connecting-to-the-cloud.md)** — current. How to reach the hosted OmniNode service with the onex cloud client, and which of its steps work today. The hosted service is waitlist-gated and not part of the beta; beta users follow the quickstart instead.
-- **[Supported Platforms](../guides/supported-platforms.md)** — current
 - **[Delegation quickstart](../guides/onex-plugin-quickstart.md)** — current. The beta path. Install the onex tool, point it at a model you run or a provider on your own key, and delegate a task from your own computer; each run writes the answer and a receipt naming the model, and onex metering shows tokens and cost. No OmniNode account or service is needed.
 - **[How OmniNode works](../guides/how-omninode-works.md)** — current. A plain-words tour with diagrams for a technical reader who will not read a README: the problem OmniNode is built around, the event bus and the record it leaves, the four node types with one real example each, how buses connect from one machine to a server to a hosted service, how a failing check stops the line, what learning from earlier runs means today, and the delegation plugin as the way in, traced event by event with charts from measured runs. Each part says what is built and what is not.
 - **[Diagrams for every tutorial](../guides/tutorial-diagrams.md)** — current. One Mermaid diagram per interactive tutorial and repository tour, drawn from the tutorial's own node and edge data so that a reader on GitHub sees the picture without opening the animated page. Anything the tutorial marks as not built is drawn dashed and labelled.
@@ -313,6 +312,7 @@ Knowledge base artifacts grouped by type.
 - **[Getting Started: Self-Hosting the Full Stack](../guides/getting-started-self-hosted.md)** — current
 - **[Run a status check before delegating a task](../guides/run-a-status-check-before-delegating.md)** — current. For a developer who finished Connect your first service to OmniNode. Add a second node, gated_delegate, that asks your status service about a named service and starts a delegated task only when the answer is healthy. It runs as onex node gated_delegate and leaves ordinary onex delegate calls alone. Today delegation has no extension slot, so the node wraps it.
 - **[What OmniNode is, and where it stands](../guides/what-is-omninode.md)** — current
+- **[Supported Platforms](../guides/supported-platforms.md)** — current
 
 ## Reference
 
