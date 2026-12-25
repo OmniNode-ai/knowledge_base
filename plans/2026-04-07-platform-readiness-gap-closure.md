@@ -288,7 +288,7 @@ for golden_chain_sweep, data_flow_sweep, and platform_readiness.
 
 ## Task 12: SOW verification evidence collection
 
-**Repo**: omni_home
+**Repo**: workspace registry
 **SOW criteria**: All 8
 **Effort**: Small
 **Depends on**: All previous tasks

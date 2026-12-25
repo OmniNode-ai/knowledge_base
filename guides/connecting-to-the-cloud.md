@@ -10,7 +10,7 @@ summary: "How to reach the hosted OmniNode service with the onex cloud client, a
 
 # Connecting to the OmniNode Cloud
 
-> **Not part of the beta.** The beta is the local install in the [quickstart](onex-plugin-quickstart.md), which needs no account and no OmniNode service ([ADR-0053](../adrs/ADR-0053-beta-scope-local-install-own-keys.md)). The hosted service described here is waitlist-gated: you cannot open an account yourself, and its production API does not yet list the delegation routes. Read the [status table](#availability-of-each-step-stated-honestly) before relying on any step below.
+> **Not part of the beta.** The beta is the local install in the [quickstart](onex-plugin-quickstart.md), which needs no account and no OmniNode service ([ADR-0053](../adrs/ADR-0053-beta-scope-local-install-own-keys.md)). The hosted service described here is waitlist-gated: you cannot open an account yourself, and its production API does not yet list the delegation routes. The short path for someone who already holds access is [step 8 of the quickstart](onex-plugin-quickstart.md#step-8--delegate-through-the-omninode-gateway-optional-by-invitation). Read the [status table](#availability-of-each-step-stated-honestly) before relying on any step below.
 >
 > In every mode, OmniNode does not sell inference. Model calls go to a model you run or to a provider on your own key, and you pay that provider directly.
 
@@ -24,10 +24,10 @@ The hosted service exists for people who want orchestration hosted rather than r
 
 ## Start local: delegate from your own machine
 
-The same client delegates with no account, no key of ours and no service of ours: to a model on your own machine or network, or to a provider on your own key. Install all three packages in one tool environment (the same line section 3 uses), mint this install's identity once, declare your model in `~/.omninode/delegation/bifrost_overrides.yaml` as the [quickstart](onex-plugin-quickstart.md#declare-your-model) shows, then delegate:
+The same client delegates with no account, no key of ours and no service of ours: to a model on your own machine or network, or to a provider on your own key. Install onex (the same line section 3 uses), mint this install's identity once, declare your model in `~/.omninode/delegation/bifrost_overrides.yaml` as the [quickstart](onex-plugin-quickstart.md#declare-your-model) shows, then delegate:
 
 ```bash
-uv tool install --python 3.12 --with 'omnibase-infra>=0.38.67' --with 'omnimarket>=0.4.205' 'omnibase-core>=0.46.8'
+uv tool install --python 3.12 --no-build omninode-onex
 onex local init
 onex delegate "Write a one-sentence description of what delegation is."
 ```
@@ -53,8 +53,8 @@ The table preserves the guide authors' reported checks as of 2026-09-23; those r
 | Create an account | **Live, waitlist-gated.** Signing up joins a list; accounts are granted by the OmniNode team, not self-served. |
 | Sign in to the dashboard | **Live.** |
 | Create an API key in the dashboard | **Intended flow described; browser click-through not yet confirmed.** The creation path was recently repaired and the repaired build deployed, but no end-to-end click-through by a signed-in user has been recorded. See the section for what to do if it fails. |
-| Create an API key over the API | As of 2026-11-22 onex-api is retired. Tenant and key creation move to runtime nodes (plan in review). |
-| Install the client and log in | **Live.** The published `omnimarket` package contributes `onex cloud` to the `onex` CLI. Logging in stores a credential locally and contacts nothing. |
+| Create an API key over the API | **Retired** as of 2026-11-22. Tenant and key creation move to runtime nodes (plan in review). |
+| Install the client and log in | **Live.** `omninode-onex` installs the `omnimarket` package, which contributes `onex cloud` to the `onex` CLI. Logging in stores a credential locally and contacts nothing. |
 | Reach the API base URL, unauthenticated health check | **Live, verified.** |
 | Authenticate with an API key or a bearer token | **Live, verified** — both header shapes are accepted by the gateway, and unauthenticated calls are refused. |
 | Delegate a task and read its receipt | **Proven working, not yet advertised on the production API.** The full submit, poll, receipt loop — which is exactly what `onex cloud delegate` performs — has been run end to end against a pre-production build of the same gateway. The production API's OpenAPI document does **not** currently list the workflow routes. Treat this as the intended and proven flow, and confirm availability against the live OpenAPI document before you build on it — see [Check what the API actually offers today](#check-what-the-api-actually-offers-today). |
@@ -93,7 +93,7 @@ Key names are validated: 1–128 characters, and only letters, digits, spaces, h
 > **Availability — read before relying on this.** This is the intended flow, and the page is enabled in the shipped feature contract, but its click-through has not been confirmed end to end by a signed-in user since the creation path was last repaired. The repair is deployed and structurally verified; the missing evidence is a person actually pressing the button. Two consequences worth knowing:
 >
 > - If creation fails with an authorization error, sign out fully (or use a private window) and sign in again before retrying. A stale browser session can forward an expired token, which the API refuses in a way that looks identical to the bug that was fixed.
-> - If it still fails after a clean sign-in, use [the API route in the appendix](#c-manage-api-keys-over-the-api), or ask for a key to be issued to you directly.
+> - If it still fails after a clean sign-in, ask for a key to be issued to you directly.
 
 ### Handling the key
 
@@ -104,25 +104,42 @@ Treat it like a password. Never type it into a command-line argument, never comm
 ## 3. Install the client and log in
 
 ```bash
-uv tool install --python 3.12 --with 'omnibase-infra>=0.38.67' --with 'omnimarket>=0.4.205' 'omnibase-core>=0.46.8'
+uv tool install --python 3.12 --no-build omninode-onex
 ```
 
-Use the [quickstart prerequisites and supported platforms](onex-plugin-quickstart.md#before-you-start), including the Intel Mac source-build steps. Keep `--python 3.12`: package metadata declaring `>=3.12` does not guarantee wheels for every newer interpreter. `uv` can fetch 3.12 for you. The version floors and package roles match the quickstart; see the [public proof index](../reference/public-proof-index.md#published-install-and-plugin) for the checked releases. To update an existing installation, use `uv tool upgrade omnibase-core`.
+Use the [quickstart prerequisites and supported platforms](onex-plugin-quickstart.md#before-you-start). On an Intel Mac this line stops, because Intel Macs are [not supported yet](supported-platforms.md#intel-macos-not-supported-yet); run it inside a Linux container instead. Keep `--python 3.12`: package metadata declaring `>=3.12` does not guarantee wheels for every newer interpreter. `uv` can fetch 3.12 for you. To update an existing installation, run `onex update`.
 
-The `omnimarket` package is what contributes the `cloud` command to the `onex` CLI — it is advertised through an entry-point group and discovered over the installed distributions, not hand-wired. Confirm it registered:
+The `omnimarket` package, which `omninode-onex` installs with it, is what contributes the `cloud` command to the `onex` CLI — it is advertised through an entry-point group and discovered over the installed distributions, not hand-wired. Confirm it registered:
 
 ```bash
 onex cloud --help
 ```
 
-If that says `No such command 'cloud'`, `omnimarket` is not installed in the same tool environment as `onex`. Re-run the install line exactly as written, including `--with omnimarket`.
+If that says `No such command 'cloud'`, the `onex` that ran did not come from `omninode-onex`. Run `uv tool list` and check that it shows `omninode-onex` with the `onex` executable, then re-run the install line exactly as written.
 
-Now store the credential. It is read from stdin; there is no option that takes the key as a value, because a flag value lands in the process table, the shell history, and every exec log:
+### Sign in with the key: no browser needed
+
+An API key is a complete sign-in for setup and local use. It is not enough on its own for cloud work: with the saved key, `onex cloud delegate` also needs your account sign-in, so run `onex login` as well (`onex --dev login` or `onex --staging login` for those environments). Run it at a terminal; it prints a link and a code that you can open on any device. This applies from `omninode-onex` 0.0.5.
+
+Nothing in key sign-in opens a browser or needs one, so it works the same over ssh, in a container and in CI. The key is read from stdin; there is no option that takes the key as a value, because a flag value lands in the process table, the shell history, and every exec log:
+
+```bash
+read -rs ONXK && printf '%s' "$ONXK" | onex login --api-key-stdin
+```
+
+`onex login --api-key-stdin` signs in to the environment chosen in `onex settings`, asks that environment's gateway which tenant the key belongs to, and stores the key by reference only after the gateway answers. A key the gateway refuses is never stored. It prints the tenant and never the key. To name the gateway and the tenant yourself, or to store a key without contacting the gateway, use `onex cloud login`:
 
 ```bash
 read -rs ONXK && printf '%s' "$ONXK" | \
-  onex cloud login --base-url https://api.omninode.ai --api-key-stdin
+  onex cloud login --base-url https://api.omninode.ai \
+    --tenant-slug <your tenant slug> --api-key-stdin
 ```
+
+On a server or in CI, set `ONEX_API_KEY` (and `ONEX_API_BASE_URL`) instead of storing anything; `onex login` with no other input then signs in with that key too. Whether a sign-in needs a browser is one setting, `require_browser_login`, declared in the sign-in node's contract and false by default. Only an install that sets it true asks for a browser sign-in and refuses a key alone.
+
+This applies to releases of `omninode-onex` after 0.0.4. With 0.0.4, `onex cloud login --api-key-stdin` stops with `Sign in first: run onex login.`; run `onex update` to get a release that signs in with the key alone.
+
+`--tenant-slug` is required: it is the short name of the tenant your key belongs to, which the OmniNode team gives you with your account. `onex cloud login` stores it as you give it and does not contact the gateway. Without it the command stops with `Missing option '--tenant-slug'`. For a Dev gateway, use its address (for example `https://dev.api.omninode.ai`) in place of the production one.
 
 `https://api.omninode.ai` is the public production address of the ONEX control-plane API. The client has **no built-in default origin** — a default would mean sending a live customer key to whatever host the release happened to ship with — so `--base-url` is how it learns where to go, and it remembers it.
 
@@ -134,7 +151,7 @@ onex cloud status
 
 ```
 gateway base_url: https://api.omninode.ai
-profile:          default
+tenant_slug:      <your tenant slug>
 api_key:          stored by reference (not shown)
 ```
 
@@ -156,6 +173,14 @@ Fetch it and read the `paths` object. Note that a `401` is **not** evidence a ro
 
 ## 4. Delegate a task and read the result
 
+Sign in to your account first, at a terminal, with the key from step 3 already saved:
+
+```bash
+onex login
+```
+
+Without it, `onex cloud delegate` stops with `Cloud work needs you to sign in to OmniNode first: run onex login.`
+
 > **Availability.** This is the step the availability table marks *proven, not yet advertised*. The full loop has been run end to end from outside the cluster against a pre-production build of this same gateway, with a real model executing the job. The production API's OpenAPI document does not currently list the workflow routes. Run the check above before you depend on it.
 
 ```bash
@@ -175,7 +200,7 @@ The command prints those paths and a summary line naming the model, the token co
 
 **A run that produced no content still writes its receipt**, and the command exits non-zero rather than reporting an empty success. A terminal failure with no content is a real outcome — the submit was accepted and the runtime could not answer — so it is named, saved, and never silently retried.
 
-`--task-type` is one of: `test`, `document`, `research`, `code_generation`, `code_review`, `refactor`, `reasoning`, `complex_reasoning`, `planning`, `review`, `summarization`. Add `--max-tokens` to cap the response; omit it and the platform resolves the budget from its own routing contract rather than a client-side default.
+`--task-type` is required and is one of: `test`, `document`, `research`, `code_generation`, `refactor`, `reasoning`, `complex_reasoning`, `planning`, `review`, `summarization`. Add `--max-tokens` to cap the response; omit it and the platform resolves the budget from its own routing contract rather than a client-side default.
 
 ### Collecting a run later
 
@@ -244,10 +269,10 @@ full workflow replay, or can reproduce a nondeterministic model answer. The arch
 
 | Symptom | Likely cause | What to do |
 |---|---|---|
-| `onex cloud --help` says `No such command 'cloud'` | `omnimarket` is not in the same tool environment as `onex` | Re-run the step 3 install line, including `--with omnimarket`. |
-| The install fails resolving `omnimarket` | The interpreter is older than 3.12 | Pass `--python 3.12` as shown; `omnimarket` declares `>=3.12`. |
+| `onex cloud --help` says `No such command 'cloud'` | The `onex` that ran did not come from `omninode-onex` | Check that `uv tool list` shows `omninode-onex`, then re-run the step 3 install line. |
+| The install fails resolving `omninode-onex` or one of its packages | The interpreter is older than 3.12 | Pass `--python 3.12` as shown; `omninode-onex` declares `>=3.12`. |
 | A refusal naming `onex cloud login` | No credential is configured for this shell | Run `onex cloud login`, or point `--api-key-file` at a `0600` file holding the key. |
-| `onex cloud login` refuses the key | The key must arrive on stdin and start with `onxk_` | Create a fresh key if the old one was lost or revoked. |
+| `onex cloud login` stops with `no API key on stdin` | The key must arrive on stdin | Pipe the key in as step 3 shows. Create a fresh key if the old one was lost or revoked. |
 | `401` on every call | Key revoked, or the wrong plane | Confirm the key is listed and active, and that `onex cloud status` names the host that issued it. If the key was handed to you, ask for it to be reissued. |
 | `401` from a bearer token that worked earlier | Token expired, or the browser session behind it went stale | Mint a fresh token. In the dashboard, sign out completely or use a private window. |
 | `400` naming an extra or forbidden field | You sent a routing field such as `topic` or `tenant_id`, or a payload key outside the declared schema | Remove it. The refusal is deliberate: callers submit workflows, not routing instructions. |
@@ -297,7 +322,7 @@ curl -sS https://api.omninode.ai/health
 ```
 
 ```json
-{"ok": true, "service": "onex-api", "version": "0.1.0", "time": "<timestamp>"}
+{"ok": true, "service": "<service-name>", "version": "0.1.0", "time": "<timestamp>"}
 ```
 
 ```bash
@@ -344,7 +369,7 @@ curl -sS -H "x-api-key: $ONEX_API_KEY" "$ONEX_API_BASE/v1/whoami"
 
 ## C. Manage API keys over the API
 
-As of 2026-11-22 onex-api is retired. Tenant and key creation move to runtime nodes (plan in review).
+As of 2026-11-22 the API route for managing keys is retired. Tenant and key creation move to runtime nodes (plan in review).
 
 ## D. Submit, poll, and fetch a receipt by hand
 

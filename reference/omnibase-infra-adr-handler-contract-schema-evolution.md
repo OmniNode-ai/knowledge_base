@@ -1,6 +1,6 @@
 ---
 type: reference
-status: current
+status: stale
 date: "2026-09-02"
 title: "ADR: Handler Contract Schema Evolution Strategy"
 topics: [omnibase-infra, adr, handler, contract]
@@ -10,6 +10,8 @@ refs: []
 <!-- Migrated from omnibase_infra:docs/decisions/adr-handler-contract-schema-evolution.md on 2026-09-02. -->
 
 # ADR: Handler Contract Schema Evolution Strategy
+
+> **Stale: this page records a handler contract schema that has since changed, and is kept for reference.** Its required fields, the `schema_version` field and the contract location no longer match the code; the current schema is `ModelHandlerContract` in `omnibase_infra.models.runtime` and the shipped contracts are under `src/omnibase_infra/contracts/handlers/` in the `omnibase_infra` repository.
 
 **Status**: Accepted
 **Date**: 2026-01-13

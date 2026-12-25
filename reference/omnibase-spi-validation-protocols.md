@@ -10,8 +10,6 @@ topics:
 refs: []
 ---
 
-<!-- Migrated from omnibase_spi:src/omnibase_spi/protocols/validation/README.md on 2026-09-01 -->
-
 # Validation Protocols
 
 Protocol interface definitions for ONEX validation nodes.
@@ -24,24 +22,16 @@ public name is a `typing.Protocol` decorated with `@runtime_checkable`, with
 validation engine, and no concrete decorators** — consistent with the rest of
 `omnibase_spi` and the repo's protocol-only rule (see the root
 ``CLAUDE.md`` (in the omnibase_spi repository) and
-[`docs/architecture/DEPENDENCY-DIRECTION.md`](../architecture/omnibase-spi-dependency-direction.md)):
-SPI defines the contracts, concrete implementations live in `omnibase_core`
-(the ONEX validation nodes) or `omnibase_infra`.
-
-> An earlier revision of this file described a concrete
-> `validate_protocol_implementation()` function, a `ProtocolValidator` class
-> with runtime introspection logic, `ArtifactContainerValidator`,
-> `enable_protocol_validation()`, and decorator-based auto-validation. The
-> similarly named `ProtocolValidationDecorator.validate_protocol_implementation()`
-> and `.validation_decorator()` members are protocol method requirements only;
-> `omnibase_spi` does not implement them. This rewrite describes
-> the real, protocol-only surface; every import below resolves against the live
-> package.
+[Dependency Direction](../architecture/omnibase-spi-dependency-direction.md)):
+SPI defines the contracts. No concrete implementation of these
+validation-node protocols ships in the platform repositories today; the node
+names in the table below are the intended implementers. `omnibase_core`
+carries its own validation utilities and a separate `ProtocolValidator`.
 
 ## What's In This Module
 
-Four ONEX validation node protocol families, plus a generic
-protocol-conformance validator:
+Seven validation protocols: five tied to a named ONEX node archetype, and two
+generic ones (a protocol-conformance validator and a validation-rule provider):
 
 | Protocol | Node archetype | Purpose |
 |---|---|---|
@@ -72,9 +62,8 @@ async def check(implementation: object, protocol: type) -> bool:
     return result.is_valid
 ```
 
-`get_validator()` above is a placeholder for whatever concrete
-implementation your repository (typically `omnibase_core` or
-`omnibase_infra`) provides — this module never instantiates anything itself.
+`get_validator()` above is a placeholder for your own implementation of
+`ProtocolValidator` — this module never instantiates anything itself.
 
 ## Import Path
 
@@ -83,6 +72,7 @@ Import from the domain package, not individual submodules:
 ```python
 from omnibase_spi.protocols.validation import (
     ProtocolComplianceValidator,
+    ProtocolConstraintValidator,
     ProtocolImportValidator,
     ProtocolQualityValidator,
     ProtocolValidationOrchestrator,
@@ -94,5 +84,5 @@ from omnibase_spi.protocols.validation import (
 ## See Also
 
 - `API Reference: Validation` (in the omnibase_spi repository) — full protocol reference
-- [Dependency Direction](../architecture/omnibase-spi-dependency-direction.md) — compat → core → spi → infra layering
+- [Dependency Direction](../architecture/omnibase-spi-dependency-direction.md) — what SPI may import and what may import SPI
 - `Exceptions` (in the omnibase_spi repository) — SPI exception hierarchy

@@ -1,6 +1,6 @@
 ---
 type: guide
-status: current
+status: stale
 date: "2026-09-02"
 title: "Integration Testing"
 topics: [omnibase-infra, integration, testing]
@@ -10,6 +10,8 @@ refs: []
 <!-- Migrated from omnibase_infra:docs/testing/INTEGRATION_TESTING.md on 2026-09-02. -->
 
 # Integration Testing
+
+> **Stale: this page describes the `omnibase_infra` end-to-end test suite as it was, and is kept for reference.** Its environment-file layer, availability flags and Consul requirement no longer exist; the current suite and its fixtures are in `tests/integration/registration/e2e/` in the `omnibase_infra` repository.
 
 E2E test infrastructure for `omnibase_infra`: two-layer environment loading, the 53-test E2E suite, runtime container alignment, and infrastructure requirements.
 

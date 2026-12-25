@@ -14,11 +14,9 @@ refs: []
 
 # Utils API Reference - omnibase_core
 
-**Status**: ✅ Complete
-
 ## Overview
 
-This document provides comprehensive API reference for utility functions and helpers in omnibase_core. These utilities provide common functionality for error handling, UUID generation, YAML loading, field conversion, and logging.
+This document documents the most commonly used utility functions and helpers in omnibase_core. These utilities provide common functionality for error handling, UUID generation, YAML loading, field conversion, and logging.
 
 ---
 
@@ -74,6 +72,8 @@ def validate_user_input(self, user_data):
     # Validation logic
     return validated_data
 ```
+
+The same module also provides `io_error_handling(operation_name="I/O operation")` for file and network operations.
 
 ---
 
@@ -177,11 +177,7 @@ This replaces hardcoded if/elif chains with a declarative, extensible converter 
 from omnibase_core.utils.util_field_converter import FieldConverter
 
 # Define a field converter
-converter = FieldConverter(
-    field_name="user_id",
-    converter_func=lambda x: str(x),
-    target_type=str
-)
+converter = FieldConverter(field_name="user_id", converter=str)
 
 # Use in field conversion registry
 # (See model_field_converter_registry for usage)
@@ -189,12 +185,16 @@ converter = FieldConverter(
 
 **Attributes**:
 - `field_name: str` - Name of the field to convert
-- `converter_func: Callable` - Function to perform conversion
-- `target_type: type` - Target type after conversion
+- `converter: Callable[[str], T]` - Function that converts the string value to the target type
+- `default_value: T | None` - Value returned when conversion fails (default `None`)
+- `validator: Callable[[T], bool] | None` - Optional check applied to the converted value (default `None`)
+
+**Methods**:
+- `convert(value: str) -> T` - Convert a string value to the target type
 
 ### ModelFieldConverterRegistry
 
-**Location**: `omnibase_core.utils.util_field_converter`
+**Location**: `omnibase_core.models.utils.model_field_converter_registry` (re-exported from `omnibase_core.models.utils`)
 
 **Purpose**: Registry for field converters.
 
@@ -230,7 +230,7 @@ emit_log_event_sync(level=LogLevel.ERROR, message="Operation failed", context={"
 
 **Purpose**: Logging tool for code blocks.
 
-Specialized logging utility for tracking code block execution.
+A minimal pass-through context manager (`with ToolLoggerCodeBlock(...)`) kept for compatibility; it records nothing by itself.
 
 ---
 
@@ -242,7 +242,15 @@ Specialized logging utility for tracking code block execution.
 
 **Purpose**: Bootstrap utilities for initialization.
 
-Provides utilities for bootstrapping ONEX services and components during initialization.
+Provides minimal bootstrap logic for discovering ONEX services through the registry node during initialization.
+
+**Functions**:
+- `get_service(protocol_type)` - Resolve a service for a protocol type, or `None` if unavailable
+- `get_logging_service()` - Get the logging service, with a minimal fallback
+- `emit_log_event(level, event_type, message, **kwargs)` - Emit a log event through the bootstrap logging service
+- `emit_log_event_sync(...)` - Synchronous variant of `emit_log_event`
+- `is_service_available(protocol_type)` - Check whether a service is available for a protocol type
+- `get_available_services()` - List the available service types
 
 ---
 
@@ -254,31 +262,22 @@ Provides utilities for bootstrapping ONEX services and components during initial
 
 **Purpose**: Utility for loading and managing ONEX contracts.
 
-Provides functions for loading contract definitions from YAML files and validating them against contract schemas.
-
----
-
-## Singleton Pattern Utilities
-
-### singleton_holders
-
-**Location**: `omnibase_core.utils.util_singleton_holders`
-
-**Purpose**: Singleton pattern helpers.
-
-Provides utilities for implementing singleton pattern in ONEX services.
+Provides the `UtilContractLoader(base_path: Path, cache_enabled: bool = True)` class:
+- `load_contract(contract_path: Path) -> ModelContractContent` - Load a contract definition
+- `clear_cache() -> None` - Clear the loader's contract cache
+- `validate_contract_compatibility(contract_path: Path) -> bool` - Check whether a contract is compatible
 
 ---
 
 ## Decorator Utilities
 
-### decorators.py
+### util_decorators
 
 **Location**: `omnibase_core.utils.util_decorators`
 
-**Purpose**: Various utility decorators.
+**Purpose**: Marker decorators for classes.
 
-Provides additional decorators for common patterns in ONEX development.
+Provides `allow_any_type(reason)`, `allow_string_id(reason)` and `allow_dict_str_any(reason)`. Each is applied to a class together with a stated reason, to mark that the class intentionally uses `Any` types, string IDs instead of UUIDs, or `dict[str, Any]` fields.
 
 ---
 
@@ -288,7 +287,7 @@ Provides additional decorators for common patterns in ONEX development.
 
 ```
 from omnibase_core.decorators.decorator_error_handling import standard_error_handling
-from omnibase_core.models.errors.model_onex_error import ModelOnexError
+from omnibase_core.errors.model_onex_error import ModelOnexError
 from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
 
 class MyNode(NodeCoreBase):
@@ -358,7 +357,3 @@ class MyNode(NodeCoreBase):
    from omnibase_core.decorators.decorator_error_handling import standard_error_handling
    ```
    NOT `from omnibase_core.utils.standard_error_handling`
-
----
-
-**Framework Version**: omnibase_core 0.17.0

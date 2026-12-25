@@ -15,8 +15,6 @@ refs: []
 
 # Architecture Overview - omnibase_core
 
-**Status**: ✅ Complete
-
 > **Provenance**: Import paths and node archetypes in this document were verified against `src/omnibase_core/` on a recent refresh. The four node base classes (`NodeCompute`, `NodeEffect`, `NodeReducer`, `NodeOrchestrator`) are exported from `omnibase_core.nodes`; service wrappers such as `ModelServiceCompute` live in `omnibase_core.infrastructure.infra_bases`.
 
 ## Overview
@@ -183,35 +181,44 @@ Nodes communicate through:
 ### Dependency Injection Container
 
 ```python
+from omnibase_core.enums import EnumInjectionScope, EnumServiceLifecycle
 from omnibase_core.models.container.model_onex_container import ModelONEXContainer
 
 container = ModelONEXContainer()
-container.register_service("DatabaseService", db_service)
-container.register_service("CacheService", cache_service)
 
-# Resolve services
-db_service = container.get_service("DatabaseService")
+# Register by protocol type (the service registry is async)
+await container.service_registry.register_service(
+    interface=ProtocolDatabaseService,
+    implementation=DatabaseService,
+    lifecycle=EnumServiceLifecycle.SINGLETON,
+    scope=EnumInjectionScope.GLOBAL,
+)
+
+# Resolve by protocol type
+db_service = await container.get_service_async(ProtocolDatabaseService)
 ```
 
 ### Event System
 
 ```python
+from uuid import uuid4
+
 from omnibase_core.models.events.model_event_envelope import ModelEventEnvelope
 
-# Emit event
+# Wrap a payload in an envelope
 event = ModelEventEnvelope(
-    event_type="data_processed",
     payload={"result": "success"},
-    source_node="compute_node",
-    target_node="effect_node"
+    correlation_id=uuid4(),
+    event_type="data_processed",
 )
-await node.emit_event(event)
 ```
+
+Nodes do not publish envelopes themselves: publishing goes through the event-bus protocol or the runtime, not through a node method.
 
 ### Error Handling
 
 ```python
-from omnibase_core.models.errors.model_onex_error import ModelOnexError
+from omnibase_core.errors.model_onex_error import ModelOnexError
 from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
 
 try:
@@ -319,57 +326,38 @@ class MyComputeNode(NodeCompute):
 
 Handlers contain the business logic, separated from the node for testability:
 ```python
-from typing import Any
-from uuid import UUID
+from pydantic import BaseModel
 
-from omnibase_core.models.dispatch.model_handler_output import ModelHandlerOutput
+
+class ModelMyComputeInput(BaseModel):
+    value: str
+
+
+class ModelMyComputeOutput(BaseModel):
+    result: str
 
 
 class HandlerMyCompute:
-    """COMPUTE handler -- must return result."""
+    """COMPUTE handler -- takes a typed request, returns a typed response."""
 
-    async def handle(
-        self,
-        input_data: dict[str, Any],
-        *,
-        input_envelope_id: UUID,
-        correlation_id: UUID,
-    ) -> ModelHandlerOutput[dict[str, Any]]:
-        result = self._process(input_data)
-        return ModelHandlerOutput.for_compute(
-            input_envelope_id=input_envelope_id,
-            correlation_id=correlation_id,
-            result=result,
-        )
+    def handle(self, request: ModelMyComputeInput) -> ModelMyComputeOutput:
+        return ModelMyComputeOutput(result=self._process(request.value))
 
-    def _process(self, input_data: dict[str, Any]) -> dict[str, Any]:
+    def _process(self, value: str) -> str:
         # Your business logic here
-        return {"result": "processed"}
+        return "processed"
 ```
 
 ### 4. Add Error Handling
 ```python
-from uuid import UUID
-
-from omnibase_core.models.errors.model_onex_error import ModelOnexError
+from omnibase_core.errors.model_onex_error import ModelOnexError
 from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
 
 
 class HandlerMyCompute:
-    async def handle(
-        self,
-        input_data: dict[str, Any],
-        *,
-        input_envelope_id: UUID,
-        correlation_id: UUID,
-    ) -> ModelHandlerOutput[dict[str, Any]]:
+    def handle(self, request: ModelMyComputeInput) -> ModelMyComputeOutput:
         try:
-            result = self._process(input_data)
-            return ModelHandlerOutput.for_compute(
-                input_envelope_id=input_envelope_id,
-                correlation_id=correlation_id,
-                result=result,
-            )
+            return ModelMyComputeOutput(result=self._process(request.value))
         except Exception as e:
             raise ModelOnexError(
                 error_code=EnumCoreErrorCode.PROCESSING_ERROR,
@@ -381,11 +369,9 @@ class HandlerMyCompute:
 
 Test handlers directly for unit tests (no container required):
 ```python
-from uuid import uuid4
-
 import pytest
 
-from your_project.handlers import HandlerMyCompute
+from your_project.handlers import HandlerMyCompute, ModelMyComputeInput
 
 
 @pytest.fixture
@@ -393,24 +379,19 @@ def handler():
     return HandlerMyCompute()
 
 
-@pytest.mark.asyncio
-async def test_handle(handler):
-    output = await handler.handle(
-        {"input": "test"},
-        input_envelope_id=uuid4(),
-        correlation_id=uuid4(),
-    )
-    assert output.result["result"] == "processed"
+def test_handle(handler):
+    output = handler.handle(ModelMyComputeInput(value="test"))
+    assert output.result == "processed"
 ```
 
 ## Related Documentation
 
-- Four-Node Architecture - Detailed node architecture
-- Dependency Injection - Container patterns
-- Contract System - Model contracts
-- Type System - Typing patterns
-- Node Building Guide - Implementation tutorials
-- API Reference - Complete API documentation
+- [Four-Node Architecture](onex-four-node-architecture.md) - Detailed node architecture
+- [Dependency Injection](onex-dependency-injection.md) - Container patterns
+- [Contract System](onex-contract-system.md) - Model contracts
+- [Type System](onex-type-system.md) - Typing patterns
+- [Node Building Guide](../guides/omnibase-core-first-node.md) - Implementation tutorials
+- [API Reference](../reference/omnibase-core-api-documentation.md) - Complete API documentation
 
 ## Epic 3 Handler Classification Results
 

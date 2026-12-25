@@ -23,30 +23,33 @@ Every exposed projection topic needs a separate materialization authority:
 - or `db_io.db_tables`/`metadata.yaml` ownership that declares the DDL owner
   and migration path, backed by node-local cold DDL proof.
 
+The accepted authority sources are `metadata.yaml` `ownership.<table>` with
+`ddl_owner` and `create_migration`; a `db_io.db_tables` entry with a `migration`
+and an `access` of `write`, `read_write` or `owner`; or a node-local
+`migrations/*.sql` file that creates the relation.
+
 The projection validation ratchet lives in `omnimarket.projection.validation` and checks
 the contract name, topic, table/view, declared materialization authority, and
 cold migration proof. Missing authority is a contract error; missing table/view
 DDL is a cold-runtime readiness error before a dashboard can treat the surface
 as projection-backed.
 
-## DB target split
+## DB target
 
-Projection nodes write to one of two databases depending on their consumer:
+Each table a projection node writes is declared in the node's `contract.yaml`
+under `db_io.db_tables`, with a `database_ref` (a logical database resolved by
+the deployment topology; `application` for the dashboard-facing projection
+tables), a `schema`, the node-local `migration` that creates the table, an
+`access` mode and a `role`. Choose the `database_ref` by which service reads the
+table: the projection API reader and the writer must resolve the same database.
+Do not assume a single materialization target.
 
-| Target DB | Purpose | Example nodes |
-| --- | --- | --- |
-| `omnibase_infra` | Runtime and operational projections consumed by the ONEX runtime or the projection API | `node_projection_session_outcome`, `node_projection_baselines`, `node_log_projection` |
-| `omnidash_analytics` | Dashboard analytics projections consumed by OmniDash | `node_projection_routing_decision`, `node_projection_pattern_learning`, `node_projection_cost_by_repo` |
+`node_projection_session_outcome`, `node_projection_baselines`,
+`node_projection_routing_decision`, `node_projection_pattern_learning` and
+`node_projection_cost_by_repo` all declare `database_ref: application`.
+`node_log_projection` declares no `db_io`: it is a reducer that publishes a
+snapshot topic.
 
-`node_projection_routing_decision` was previously targeting `omnibase_infra`.
-It was repointed to `omnidash_analytics` (the correct consumer), which
-was verified by a runtime proof at deploy time.
-
-When adding a new projection node, declare the target DB in `metadata.yaml`
-(`db_io.target_db`) and in the node's cold DDL migration. Do not assume a
-single materialization target — check which service will consume the table and
-target accordingly.
-
-The node was originally pointed to `omnibase_infra` and later repointed to
-`omnidash_analytics` with an added runtime proof. This is the canonical example
-of an incorrect DB target being caught and corrected post-merge.
+A past attempt to repoint `node_projection_routing_decision` to a different
+database was retracted, because it split the writer from the reader. The table
+now lives in the same projection database as its sibling projection tables.

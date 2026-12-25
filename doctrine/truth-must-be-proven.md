@@ -25,3 +25,22 @@ Truth is established only when:
 - durable evidence exists outside the originating workstation
 
 Local artifacts, scratch files, and ephemeral logs are not completion evidence.
+
+## What this means in practice
+
+Work is not done because a command exited 0 on the author's machine, a log line said "success" or a status field changed.
+
+## Where it is enforced
+
+- `omnibase_core` `.github/workflows/receipt-gate.yml` is a reusable workflow whose `dod-verify` job carries the verdict.
+- `omnibase_core` `.github/workflows/receipt-honesty.yml` runs the `node_receipt_honesty_check_compute` node over receipt files, looking for no-op echo probes marked PASS, deferral language in PASS receipts, self-attestation and fake human verifiers.
+
+## Current limits
+
+- In `omnibase_core`, the receipt gate has a `shadow` input: with `shadow: "true"` the gate records its verdict as a `Shadow verdict:` line and then passes, so a repository in shadow mode counts the gate without enforcing it.
+
+## Related
+
+- [ADR-0019](../adrs/ADR-0019-no-self-authored-evidence.md) states the rule: the implementing agent does not author its own evidence.
+- [PIVOT-0003](../pivots/PIVOT-0003-completion-requires-durable-evidence.md) records the case: a test that a projection's row count was greater than zero passed in CI, but the rows came from a stub.
+- See also [Runtime Complexity Must Be Isolated](runtime-complexity-isolated.md), [Evidence Is a First-Class Output](evidence-is-first-class-output.md), [Authoritative Projections Own Truth](authoritative-projections-own-truth.md) and [ADR-0005](../adrs/ADR-0005-dispatch-lifecycle-canonical.md).

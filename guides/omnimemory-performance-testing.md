@@ -21,6 +21,8 @@ refs:
 
 This document describes how to run and interpret performance benchmarks for OmniMemory.
 
+These benchmarks are self-contained: `tests/test_performance.py` carries its own minimal copies of the PII detector, memory item model and concurrency primitives, so they check the arithmetic and data-model cost of the design targets, not the shipped classes or any storage backend.
+
 ## Table of Contents
 
 - [SLA Targets](#sla-targets)
@@ -38,10 +40,10 @@ OmniMemory has the following documented performance targets:
 |--------|--------|------------|
 | Memory Operations | <100ms (P95) | `TestSLAVerification` |
 | Throughput | 1M+ ops/hour | `TestSLAVerification` |
-| Vector Search | <50ms | `TestVectorSearchPerformance` |
+| Vector Search | <`PERF_THRESHOLD_MS` (default 50ms; CI sets 100ms) | `TestVectorSearchPerformance` |
 | Bulk Operations | >10K records/sec | `TestSLAVerification` |
 | PII Detection Overhead | <10ms | `TestPIIDetectionOverhead` |
-| Storage Efficiency | <10MB per 100K records | `TestStorageEfficiency` |
+| Storage Efficiency | metadata overhead <1000 bytes per item; JSON size <3x content for items of 500 bytes or more | `TestStorageEfficiency` |
 
 ## Running Benchmarks
 
@@ -70,6 +72,14 @@ uv run pytest tests/test_performance.py -v -s -m "benchmark"
 
 # Only slow tests
 uv run pytest tests/test_performance.py -v -s -m "slow"
+```
+
+### Threshold Override
+
+The two vector tests compare against the `PERF_THRESHOLD_MS` environment variable (default 50). CI sets it to 100 to tolerate shared-runner variance:
+
+```bash
+PERF_THRESHOLD_MS=100 uv run pytest tests/test_performance.py -m "benchmark and not slow" -v -s
 ```
 
 ### Specific Test Categories
@@ -101,7 +111,8 @@ uv run pytest tests/test_performance.py::TestEndToEndPerformance -v -s
 ### Running with Coverage
 
 ```bash
-# Run benchmarks with coverage (note: coverage may slightly affect timing)
+# Run benchmarks with coverage (note: coverage may slightly affect timing;
+# the test file does not import omnimemory, so it adds little coverage of src/omnimemory)
 uv run pytest tests/test_performance.py -v -s --cov=src/omnimemory --cov-report=term-missing
 ```
 
@@ -147,16 +158,16 @@ Validates documented SLA targets:
 
 Tests memory footprint and storage overhead:
 
-- **100K records footprint**: <10MB serialized
-- **Content overhead**: <3x JSON formatting overhead
+- **Metadata overhead**: <1000 bytes per item
+- **Content overhead**: JSON size <3x content for items of 500 bytes or more
 
 ### 6. Vector Search Simulation (`TestVectorSearchPerformance`)
 
 Simulates vector database operations:
 
-- **Cosine similarity computation**: <50ms for 1000 vectors
-- **Vector preprocessing**: <50ms per 100 vectors
-- **Dimensions tested**: 384, 768, 1536 (common embedding sizes)
+- **Cosine similarity computation**: over 100 candidate vectors in pure Python, below `PERF_THRESHOLD_MS` (default 50ms; CI sets 100ms)
+- **Vector preprocessing**: <`PERF_THRESHOLD_MS` per 100 vectors (768 dimensions)
+- **Dimensions tested**: 384, 768 (1536 is skipped for pure Python)
 
 ### 7. End-to-End Workflows (`TestEndToEndPerformance`)
 
@@ -226,7 +237,7 @@ These are typical baseline performance numbers on reference hardware:
 - CPU: Modern multi-core processor (2020+)
 - Memory: 16GB+ RAM
 - Storage: SSD
-- Python: 3.12+
+- Python: 3.12 or 3.13
 - No significant background load
 
 ### Typical Results
@@ -237,7 +248,7 @@ These are typical baseline performance numbers on reference hardware:
 | PII detection (5KB) | 0.5-2ms | <10ms | +/- 30% |
 | Serialization | 0.01-0.05ms | <1ms | +/- 50% |
 | Bulk ops/sec | 30K-60K | >10K | +/- 40% |
-| Vector similarity (768d, 1000 vectors) | 10-30ms | <50ms | +/- 30% |
+| Vector similarity (768d, 100 vectors) | 10-30ms | <50ms | +/- 30% |
 
 ### Acceptable Variance
 
@@ -252,7 +263,7 @@ These are typical baseline performance numbers on reference hardware:
 1. **Check system load**: Close other applications, check for background processes
 2. **Run warmup first**: Some tests include warmup iterations, but cold caches can affect first runs
 3. **Check available memory**: Memory pressure can cause significant slowdowns
-4. **Verify Python version**: the project requires Python 3.12+
+4. **Verify Python version**: the project requires Python 3.12 or 3.13
 
 ### Inconsistent Results
 
@@ -292,7 +303,7 @@ Solution: These tests use pure Python math. Consider numpy for production vector
 performance-tests:
   runs-on: ubuntu-latest
   steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - name: Set up Python
       uses: actions/setup-python@v5
       with:

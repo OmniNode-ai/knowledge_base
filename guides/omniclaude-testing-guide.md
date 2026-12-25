@@ -76,7 +76,9 @@ bypasses the mock entirely.
 ### Testing a Handler Module
 
 Handler modules in `plugins/onex/hooks/lib/` are added to `sys.path` by
-`conftest.py`, so they can be imported directly by module name:
+`conftest.py`, so they can be imported directly by module name. In the samples
+below, `handler_my_feature` and `handle` are placeholders for your own module
+and entry point:
 
 ```python
 import pytest
@@ -98,9 +100,9 @@ def test_handle_missing_keys_does_not_raise():
 
 ### Testing without the Emit Daemon
 
-The emit daemon (Unix socket at `/tmp/omniclaude-emit.sock`) is not available
-in unit tests. Handler modules that call `emit_client_wrapper` should be
-tested with the emitter patched:
+The emit daemon (Unix socket at `~/.claude/emit.sock` by default) is not
+available in unit tests. Handler modules that call `emit_client_wrapper` should
+be tested with the emitter patched:
 
 ```python
 import pytest
@@ -110,8 +112,8 @@ from handler_my_feature import handle
 
 @pytest.mark.unit
 def test_handle_with_patched_emit():
-    with patch("emit_client_wrapper.emit_via_daemon") as mock_emit:
-        mock_emit.return_value = None
+    with patch("emit_client_wrapper.emit_event") as mock_emit:
+        mock_emit.return_value = True
         result = handle({"sessionId": "test-123"})
 
     assert isinstance(result, dict)
@@ -142,29 +144,43 @@ def test_routing_returns_expected_agent():
 
 ### Testing Pydantic Event Schemas
 
-Event schemas use `frozen=True`. Test that they validate correctly and
-reject unexpected fields:
+Event schemas use `frozen=True` and `extra="forbid"`. Test that they validate
+correctly and reject unexpected fields:
 
 ```python
+from datetime import UTC, datetime
+from uuid import uuid4
+
 import pytest
+from pydantic import ValidationError
+
 from omniclaude.hooks.schemas import ModelHookPromptSubmittedPayload
+
+
+def _valid_fields() -> dict:
+    session_id = uuid4()
+    return {
+        "entity_id": session_id,
+        "session_id": str(session_id),
+        "correlation_id": session_id,
+        "causation_id": uuid4(),
+        "emitted_at": datetime(2025, 1, 15, 12, 5, 0, tzinfo=UTC),
+        "prompt_id": uuid4(),
+        "prompt_preview": "hello",
+        "prompt_length": 5,
+    }
 
 
 @pytest.mark.unit
 def test_schema_rejects_missing_required_field():
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         ModelHookPromptSubmittedPayload()  # missing required fields
 
 
 @pytest.mark.unit
-def test_schema_ignores_extra_fields():
-    payload = ModelHookPromptSubmittedPayload(
-        session_id="abc",
-        prompt_preview="hello",
-        prompt_length=5,
-        extra_field="ignored",  # extra="ignore" in schema
-    )
-    assert payload.session_id == "abc"
+def test_schema_rejects_extra_fields():
+    with pytest.raises(ValidationError):
+        ModelHookPromptSubmittedPayload(**_valid_fields(), extra_field="nope")
 ```
 
 ---
@@ -176,14 +192,17 @@ def test_schema_ignores_extra_fields():
 | `@pytest.mark.unit` | Fast, isolated, no external services | None |
 | `@pytest.mark.integration` | Kafka protocol / consumer group tests | `KAFKA_INTEGRATION_TESTS=1` (mocked) or `=real` (live) |
 | `@pytest.mark.postgres_integration` | PostgreSQL read/write tests | `POSTGRES_INTEGRATION_TESTS=1` |
-| `@pytest.mark.slow` | Long-running (excluded from default runs) | Depends on test |
+| `@pytest.mark.slow` | Long-running; deselect with `-m 'not slow'` (not excluded by default) | Depends on test |
+| `@pytest.mark.e2e` | End-to-end tests that simulate real dispatch sequences | Depends on test |
+| `@pytest.mark.requires_postgres` | Tests requiring a PostgreSQL connection | PostgreSQL |
 | `@pytest.mark.benchmark` | Performance benchmarks | None |
 
 Auto-skip rules from `conftest.py`:
 
 - `@pytest.mark.integration` tests skip unless `KAFKA_INTEGRATION_TESTS` is
   set.
-- `@pytest.mark.postgres_integration` tests skip unless
+- PostgreSQL tests carry both `@pytest.mark.integration` and
+  `@pytest.mark.postgres_integration`; they skip unless
   `POSTGRES_INTEGRATION_TESTS=1` is set.
 
 ---
@@ -221,13 +240,14 @@ CI jobs that run tests:
 | Job | What it tests |
 |-----|---------------|
 | `test` | Main pytest suite, 5-way parallel split |
-| `hooks-tests` | Hook scripts and handler modules |
+| `hooks-tests` | Hook scripts and handler modules (3-way shard) |
+| `hook-system-tests` | Hook system suite (`tests/hooks_system`) |
 | `agent-framework-tests` | Agent YAML loading and framework validation |
 | `database-validation` | DB schema consistency checks |
 
-All test jobs contribute to the **Tests Gate** required for merge.
-
-See `docs/standards/CI_CD_STANDARDS.md` for the full CI pipeline setup.
+`test`, `hooks-tests`, `agent-framework-tests` and `database-validation`
+feed the **Tests Gate** required for merge. The full pipeline is defined in
+`.github/workflows/ci.yml`.
 
 ---
 

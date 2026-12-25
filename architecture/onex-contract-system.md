@@ -43,7 +43,7 @@ The ONEX contract system is **YAML-driven and declarative**. Contracts are the s
 Key principles:
 
 - **Contracts define behavior, not code.** Business logic lives in handlers; contracts declare the shape of that logic.
-- **YAML is the authoring surface.** Contracts are authored as `.onex.yaml` files and loaded into Pydantic models at runtime.
+- **YAML is the authoring surface.** Contracts are authored as `contract.yaml` files and loaded into Pydantic models at runtime.
 - **Handlers own all business logic.** Nodes are thin coordination shells; contracts bind handlers to nodes.
 - **Validation is layered.** Pydantic validates contract structure at load time; node-specific validators enforce domain rules.
 
@@ -54,7 +54,7 @@ Key principles:
 The contract system sits at the center of the 4-node architecture:
 
 ```
-                  .onex.yaml
+                 contract.yaml
                       |
                       v
              ModelContractBase (Pydantic)
@@ -82,7 +82,7 @@ Every node loads its contract from a YAML file. The contract determines:
 
 ## YAML Contract Format
 
-Contracts are stored as `.onex.yaml` files. The YAML structure maps directly to `ModelContractBase` and its specialized subclasses.
+Contracts are stored as `contract.yaml` files, one beside each node module. The YAML structure maps directly to `ModelContractBase` and its specialized subclasses.
 
 ### Minimal Contract
 
@@ -132,8 +132,8 @@ performance:
 
 # Lifecycle configuration
 lifecycle:
-  health_check_enabled: true
-  graceful_shutdown_timeout_ms: 30000
+  cleanup_timeout_s: 30
+  health_check_interval_s: 60
 
 # Dependencies
 dependencies:
@@ -177,10 +177,13 @@ handler_routing:
     patch: 0
   routing_strategy: payload_type_match
   handlers:
-    - routing_key: ModelEventOrderCreated
-      handler_key: handle_order_created
-      priority: 0
-  default_handler: handle_unknown
+    - handler:
+        name: HandlerOrderCreated
+        module: myapp.handlers.handler_order_created
+      event_model:
+        name: ModelEventOrderCreated
+        module: myapp.models.model_event_order_created
+  default_handler: HandlerUnknown
 
 # Event subscriptions
 yaml_consumed_events:
@@ -197,7 +200,7 @@ tags:
   - workflow
 
 validation_rules:
-  max_input_size_bytes: 1048576
+  input_validation_enabled: true
 ```
 
 ### Dependency classification (`dependency_type` / `type`)
@@ -229,7 +232,7 @@ dependencies:
 
 ### ModelContractBase
 
-The abstract base class for all contract models. Defined in `src/omnibase_core/models/contracts/model_contract_base.py`.
+The abstract base class for all contract models. Defined in `src/omnibase_core/models/contracts/model_contract_base.py`. The listing below is abridged: the class has further optional fields (for example `placement`, `leases`, `event_bus` and `annotations`) and forbids unknown fields.
 
 ```python
 class ModelContractBase(BaseModel, ABC):
@@ -389,7 +392,7 @@ import yaml
 from omnibase_core.models.contracts.model_contract_compute import ModelContractCompute
 
 # Load and parse
-with open("node_calculator.onex.yaml") as f:
+with open("contract.yaml") as f:
     raw_data = yaml.safe_load(f)
 
 # Validate through Pydantic
@@ -399,7 +402,7 @@ contract = ModelContractCompute.model_validate(raw_data)
 The `from_yaml` class method provides a convenience wrapper:
 
 ```python
-yaml_content = Path("node_calculator.onex.yaml").read_text()
+yaml_content = Path("contract.yaml").read_text()
 contract = ModelContractCompute.from_yaml(yaml_content)
 ```
 
@@ -437,7 +440,7 @@ EnumCoreErrorCode.ORCHESTRATOR_EXEC_STEP_TIMEOUT
 The contract-to-handler pipeline connects YAML contracts to executable handler functions:
 
 ```
-.onex.yaml  -->  ModelContractBase  -->  NodeCoreBase.__init__
+contract.yaml  -->  ModelContractBase  -->  NodeCoreBase (initialization)
                                               |
                                    resolve_handler()
                                               |
@@ -448,13 +451,13 @@ The contract-to-handler pipeline connects YAML contracts to executable handler f
 
 ### Resolution in NodeCoreBase
 
-When a node initializes, `NodeCoreBase.__init__` receives a `ModelONEXContainer` and loads its contract. The handler is resolved using `resolve_handler()` from `omnibase_core.resolution.resolver_handler`:
+`NodeCoreBase.__init__` receives a `ModelONEXContainer` and stores it. The contract is loaded and the handler resolved later, in the async initialization path (`initialize()`). The handler is resolved using `resolve_handler()` from `omnibase_core.resolution.resolver_handler`, which takes an import path of the form `"module.path:callable_name"`:
 
 ```python
 from omnibase_core.resolution.resolver_handler import resolve_handler, HandlerCallable
 
-# resolve_handler returns a callable or LazyLoader bound to the contract
-handler: HandlerCallable = resolve_handler(contract_data, container)
+# resolve_handler returns a callable (eager=True) or a LazyLoader (eager=False)
+handler: HandlerCallable = resolve_handler("myapp.handlers.handler_order:handle")
 ```
 
 ### Handler Routing
@@ -469,14 +472,22 @@ handler_routing:
     patch: 0
   routing_strategy: payload_type_match
   handlers:
-    - routing_key: ModelEventOrderCreated
-      handler_key: handle_order_created
-      priority: 0
-    - routing_key: ModelEventOrderCancelled
-      handler_key: handle_order_cancelled
-      priority: 1
-  default_handler: handle_unknown
+    - handler:
+        name: HandlerOrderCreated
+        module: myapp.handlers.handler_order_created
+      event_model:
+        name: ModelEventOrderCreated
+        module: myapp.models.model_event_order_created
+    - handler:
+        name: HandlerOrderCancelled
+        module: myapp.handlers.handler_order_cancelled
+      event_model:
+        name: ModelEventOrderCancelled
+        module: myapp.models.model_event_order_cancelled
+  default_handler: HandlerUnknown
 ```
+
+`routing_strategy` is one of `payload_type_match`, `operation_match` or `topic_pattern`. Each entry names a `handler` (`name` and `module`) and the discriminator its strategy uses: `event_model` for `payload_type_match`, `operation` for `operation_match`, `event_type` for `topic_pattern`. The older `routing_key` / `handler_key` / `priority` keys are not part of the entry model.
 
 ### Protocol Dependency Resolution
 
@@ -492,18 +503,17 @@ protocol_dependencies:
     required: false
 ```
 
-The framework uses `resolve_protocol_dependencies()` to inject these into the node's `self.protocols` namespace:
+During node initialization (`_initialize_node_resources()`), `NodeCoreBase` calls `resolve_protocol_dependencies(deps, container, *, node_id=None)` with the contract's `protocol_dependencies` list and binds the result to the node's `self.protocols` namespace:
 
 ```python
 from omnibase_core.resolution.resolver_protocol_dependency import resolve_protocol_dependencies
 
-# Resolves all protocol dependencies from the contract
-# and binds them to the node's protocols namespace
-resolve_protocol_dependencies(node, contract, container)
+# Resolves each declared dependency from the container; returns a dict keyed by bind name
+resolved = resolve_protocol_dependencies(contract.protocol_dependencies, container)
 
-# Access resolved protocols
-event_bus = node.protocols.ProtocolEventBus
-logger = node.protocols.ProtocolLogger
+# Access resolved protocols on the node (bind names are snake_case, without the Protocol prefix)
+event_bus = node.protocols.event_bus
+logger = node.protocols.logger
 ```
 
 Duplicate bind names are rejected at validation time by `validate_no_duplicate_protocol_bindings`.
@@ -514,7 +524,7 @@ Duplicate bind names are rejected at validation time by `validate_no_duplicate_p
 
 `ModelHandlerContract` is the handler-level contract that defines handler capabilities independently of nodes. While `ModelContractBase` defines node-level contracts, `ModelHandlerContract` defines the handler's own specification.
 
-See Handler Contract Guide for full details.
+See the [Handler Authoring Guide](../guides/handler-authoring-guide.md) for full details.
 
 ### Key Fields
 
@@ -623,7 +633,8 @@ The `protocol_dependencies` field on `ModelContractBase` enables contract-driven
 - `name`: Protocol identifier (e.g., `"ProtocolEventBus"`)
 - `protocol`: Fully qualified protocol path (e.g., `"omnibase_core.protocols.event_bus:ProtocolEventBus"`)
 - `required`: Whether the dependency is mandatory
-- `bind_name` (optional): Custom name for the `self.protocols` namespace binding
+- `bind_as` (optional): Custom name for the `self.protocols` namespace binding; when absent the name is derived from `name` (the `Protocol` prefix is removed and the rest converted to snake_case, so `ProtocolEventBus` binds as `event_bus`)
+- `lazy_import` (optional): Defer protocol resolution for cold-start optimization
 
 ```python
 from omnibase_core.models.contracts.subcontracts.model_protocol_dependency import (
@@ -637,17 +648,17 @@ dep = ModelProtocolDependency(
 )
 ```
 
-At node initialization, the framework resolves each declared protocol from the `ModelONEXContainer` and binds it to `self.protocols.<bind_name>`. This keeps handler code decoupled from concrete service implementations.
+At node initialization, the framework resolves each declared protocol from the `ModelONEXContainer` and binds it to `self.protocols.<bind name>`. This keeps handler code decoupled from concrete service implementations.
 
 ---
 
 ## Related Documentation
 
-- Handler Contract Guide -- Full ModelHandlerContract reference
-- ONEX Four-Node Architecture -- Node kind definitions
-- Canonical Execution Shapes -- Valid data flow patterns
-- Container Types -- ModelContainer[T] vs ModelONEXContainer
-- Dependency Injection -- Protocol-based service resolution
-- Subcontract Architecture -- Subcontract design details
-- Type System -- Type conventions (PEP 604)
-- Node Building Guide -- How to build nodes with contracts
+- [Handler Authoring Guide](../guides/handler-authoring-guide.md) -- Handler contract authoring
+- [ONEX Four-Node Architecture](onex-four-node-architecture.md) -- Node kind definitions
+- [Canonical Execution Shapes](onex-canonical-execution-shapes.md) -- Valid data flow patterns
+- [Container Types](onex-container-types.md) -- ModelContainer[T] vs ModelONEXContainer
+- [Dependency Injection](onex-dependency-injection.md) -- Protocol-based service resolution
+- [Subcontract Architecture](onex-subcontract-architecture.md) -- Subcontract design details
+- [Type System](onex-type-system.md) -- Type conventions (PEP 604)
+- [Node Building Guide](../guides/onex-node-building-overview.md) -- How to build nodes with contracts

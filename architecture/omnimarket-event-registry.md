@@ -51,8 +51,9 @@ CI run. The gate fails if any of the following diverge:
 - `partition_key_field` for a shared event
 - `required_fields` for a shared event
 
-Legitimate intentional divergence (emit-daemon-only synthetic events such as
-`daemon.health.probe`) is declared in the baseline file at:
+Legitimate intentional divergence (emit-daemon-only events, for example the
+synthetic `daemon.health.probe`, the work-ledger row events and
+`pr.state.observed`) is declared in the baseline file at:
 
 ```
 scripts/validation/event_registry_drift_baseline.txt
@@ -71,10 +72,14 @@ exists only for events that are structurally correct but asymmetric by design.
 3. Run the drift validator locally to confirm no divergence:
 
    ```bash
-   uv run python src/omnimarket/validators/event_registry_drift.py
+   uv run python -m omnimarket.validators.event_registry_drift --omniclaude-root <path-to-omniclaude-checkout>
    ```
 
-4. CI runs the validator automatically; a failing gate blocks merge.
+4. CI runs the validator automatically; a failing gate blocks merge. The CI job
+   reads omniclaude at a pinned tag, not at whatever commit a sibling checkout
+   sits at, so after merging the omniclaude change, move the pin (the
+   `Clone omniclaude` step of the `event-registry-drift` job in
+   `.github/workflows/ci.yml`) in the same or a follow-up change.
 
 ## What the gate enforces
 

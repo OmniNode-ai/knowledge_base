@@ -17,7 +17,7 @@ refs: []
 **Version**: 1.0.0
 **Feature**: Non-Deterministic Effect Classification
 
-> **New in v0.6.4**: The effect boundary system provides a declarative way to annotate, classify, and enforce policies on non-deterministic effects. This enables replay-safe pipelines where external interactions (network, time, random, filesystem, database) are controlled during testing and replay execution.
+> **New in v0.6.4**: The effect boundary system provides a declarative way to annotate and classify non-deterministic effects. The decorator attaches metadata; enforcing a policy during replay or tests is done by your own runtime, as the Complete Workflow section shows. This enables replay-safe pipelines where external interactions (network, time, random, filesystem, database) are controlled during testing and replay execution.
 
 ## Table of Contents
 
@@ -42,8 +42,8 @@ The effect boundary system addresses a fundamental challenge in deterministic te
 
 An effect boundary is a **marked scope** where non-deterministic operations are:
 - **Classified** by category (network, time, random, etc.)
-- **Tracked** for audit and compliance
-- **Enforced** according to policy (block, warn, mock)
+- **Tracked** as discoverable metadata you can list and report on
+- **Enforced** by code you write that reads the boundary (see [Complete Workflow](#complete-workflow))
 
 ### System Components
 
@@ -72,7 +72,7 @@ An effect boundary is a **marked scope** where non-deterministic operations are:
 |---------|-------------|
 | **Replay Safety** | Ensure pipelines produce identical results during replay |
 | **Deterministic Testing** | Mock non-deterministic effects for reliable tests |
-| **Audit Trail** | Track all effect executions for compliance |
+| **Audit Trail** | Boundaries are discoverable metadata you can list and report on |
 | **Gradual Migration** | Use WARN mode to identify issues before enforcing |
 | **Thread-Safe Models** | Immutable Pydantic models enable safe sharing |
 
@@ -124,6 +124,8 @@ if has_effect_boundary(fetch_data):
 3. **Attaches the boundary** to the function as `_effect_boundary` attribute
 4. **Preserves function behavior** - the wrapper just passes through to the original function
 
+`policy` defaults to `WARN`; `determinism_marker` (default `True`) is stored on the boundary.
+
 ---
 
 ## Effect Categories
@@ -153,6 +155,10 @@ EnumEffectCategory.is_io_category(EnumEffectCategory.TIME)        # False
 EnumEffectCategory.is_temporal_category(EnumEffectCategory.TIME)   # True
 EnumEffectCategory.is_temporal_category(EnumEffectCategory.RANDOM) # True
 EnumEffectCategory.is_temporal_category(EnumEffectCategory.NETWORK) # False
+
+# Check if category needs isolation mechanisms for safe replay
+EnumEffectCategory.requires_isolation(EnumEffectCategory.DATABASE)  # True
+EnumEffectCategory.requires_isolation(EnumEffectCategory.NETWORK)   # False
 ```
 
 ### Choosing Categories
@@ -194,7 +200,7 @@ The `EnumEffectPolicyLevel` enum defines four enforcement levels:
 |-------|-------|----------|----------|
 | **STRICT** | `"strict"` | Block all non-deterministic effects | CI/CD, deterministic replay |
 | **WARN** | `"warn"` | Log warning, allow execution | Migration, identifying issues |
-| **PERMISSIVE** | `"permissive"` | Allow with audit trail | Production with monitoring |
+| **PERMISSIVE** | `"permissive"` | Allow; add your own audit logging | Production with monitoring |
 | **MOCKED** | `"mocked"` | Replace with deterministic mocks | Testing, isolated replay |
 
 ### Policy Decision Methods
@@ -237,7 +243,7 @@ EnumEffectPolicyLevel.requires_mock(EnumEffectPolicyLevel.STRICT)     # False
 | **Integration Tests** | `MOCKED` or `STRICT` | Control external dependencies |
 | **CI/CD** | `STRICT` | Fail fast on non-determinism |
 | **Staging** | `WARN` | Identify issues without blocking |
-| **Production** | `PERMISSIVE` | Allow with audit trail |
+| **Production** | `PERMISSIVE` | Allow; add your own audit logging |
 | **Replay/Debug** | `STRICT` or `MOCKED` | Ensure reproducibility |
 
 ### Using ModelEffectPolicySpec for Fine-Grained Control
@@ -686,7 +692,7 @@ Don't under-specify categories:
 @effect_boundary(
     boundary_id="metrics.publish",
     categories=[EnumEffectCategory.NETWORK],
-    policy=EnumEffectPolicyLevel.PERMISSIVE,  # Allow but audit
+    policy=EnumEffectPolicyLevel.PERMISSIVE,  # Allow; add your own audit logging
 )
 
 # For test fixtures - use MOCKED
@@ -862,10 +868,10 @@ for t in threads:
 
 ## Related Documentation
 
-- Replay Safety Integration Guide - Comprehensive replay safety system
-- Effect Subcontract Guide - Declarative effect operations
-- Threading Guide - Thread safety patterns
-- Effect Node Tutorial - Building EFFECT nodes
+- [Replay Safety Integration Guide](onex-replay-safety-integration.md) - Comprehensive replay safety system
+- [Effect Subcontract Guide](onex-effect-subcontracts.md) - Declarative effect operations
+- [Threading Guide](onex-threading.md) - Thread safety patterns
+- [Effect Node Tutorial](onex-node-building-04-effect-node-tutorial.md) - Building EFFECT nodes
 
 ---
 

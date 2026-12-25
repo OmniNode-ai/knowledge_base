@@ -32,11 +32,14 @@ drift/dod_receipts/<TICKET>/<ITEM_ID>/<CHECK_TYPE>.yaml
   specified `<run_timestamp>.yaml`; that shape has never matched the resolver
   and is corrected here. The run timestamp lives in the receipt's own
   `run_timestamp` field.
-* Schema: `omnibase_core.ModelDodReceipt` (one file per probe run).
+* Schema: `omnibase_core.models.contracts.ticket.model_dod_receipt.ModelDodReceipt` (one file per probe run).
 * Granularity matches the `dod_evidence` items declared in the ticket
   contract — one canonical receipt directory per `dod_evidence` item.
 * YAML aligns with `contracts/<TICKET>.yaml` so a reader does not need to
   swap formats mid-flow.
+* A receipt can be superseded by an add-only `<CHECK_TYPE>.supersede.<NNNN>.yaml`
+  file in the same directory; see
+  [Receipt hashing and supersession](receipt-hashing-and-supersession.md).
 * Aggregation (PASS / FAIL roll-up) is computed by the gate from the per-
   receipt files. It is **not** a stored field in the receipt itself.
 

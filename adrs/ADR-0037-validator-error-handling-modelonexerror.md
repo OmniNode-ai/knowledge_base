@@ -1,6 +1,6 @@
 ---
 type: adr
-status: accepted
+status: deprecated
 date: "2026-01-18"
 title: "ADR-0037: Validator Error Handling with ModelOnexError"
 adr_id: ADR-0037
@@ -12,7 +12,9 @@ superseded_by: []
 
 # ADR-0037: Validator Error Handling with ModelOnexError
 
-**Status**: Accepted
+> **Deprecated.** This is not the current convention. The `omnibase_core` `CLAUDE.md` (Error Handling) has Pydantic validators raise `ValueError`; `ModelOnexError` is for errors that carry codes or are serialized. No later decision record replaces this one.
+
+**Status**: Deprecated
 **Date**: 2026-01-18
 **Source**: omnibase_core `docs/decisions/ADR-012-VALIDATOR-ERROR-HANDLING.md`
 

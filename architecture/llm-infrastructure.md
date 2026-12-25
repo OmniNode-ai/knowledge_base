@@ -11,8 +11,6 @@ refs: []
 
 The LLM infrastructure provides two ONEX Effect nodes for communicating with external language model servers: one for text embeddings and one for chat/completion inference. Both nodes share a common HTTP transport layer (`MixinLlmHttpTransport`) that enforces security boundaries, handles retries, and exposes typed error classification.
 
-Introduced across  (transport),  (inference handler),  (embedding node),  (token usage),  (security layer).
-
 ---
 
 ## Table of Contents
@@ -61,9 +59,8 @@ Introduced across  (transport),  (inference handler),  (embedding node),  (token
          |                                   |
          v                                   v
   Embedding server                   Inference server
-  :8002 (Qwen3-Embedding-8B)         :8000 (Qwen3-Coder-30B)
-                                     :8001 (Qwen3-14B)
-                                     :8101 (DeepSeek-R1)
+  :8100 (Qwen3-Embedding-0.6B)       :8000 (coder slot; model id is
+                                           endpoint configuration)
 ```
 
 The two nodes are structurally independent ONEX Effect nodes with their own contracts, models, registries, and handlers. They share `MixinLlmHttpTransport` as a common base.
@@ -74,12 +71,12 @@ The two nodes are structurally independent ONEX Effect nodes with their own cont
 
 | Endpoint Env Var | Server | Port | Model | Context | Best For |
 |------------------|--------|------|-------|---------|----------|
-| `LLM_CODER_URL` | `<onex-host>` (RTX 5090) | 8000 | Qwen3-Coder-30B-A3B AWQ-4bit | 64K tokens | Long-context code analysis, repo-level tasks |
-| `LLM_CODER_FAST_URL` | `<onex-host>` (RTX 4090) | 8001 | Qwen3-14B-AWQ | 40K tokens | Mid-tier inference, routing classification |
-| `LLM_EMBEDDING_URL` | `<onex-host>` (RTX 4090) | 8002 | Alibaba-NLP/gte-Qwen2-1.5B-instruct | — | Embeddings for RAG and semantic search |
-| `LLM_DEEPSEEK_R1_URL` | `<onex-host>` (M2 Ultra) | 8101 | DeepSeek-R1-Distill-Qwen-32B-bf16 | — | Async reasoning, code review, analysis |
+| `LLM_CODER_URL` | `<onex-host>` (RTX 5090) | 8000 | Set by the endpoint contract, not by this table: the slot has served three different model ids in 2026, so read `GET /v1/models` on the endpoint | 131072 tokens (declared budget) | Long-context code analysis, repo-level tasks |
+| `LLM_CODER_FAST_URL` | none | — | — | — | No dedicated hardware: the GPU behind this slot was removed in August 2026. The variable is still a required runtime key and is set as an alias of `LLM_CODER_URL`, so "fast" and "slow" are the same single-slot endpoint |
+| `LLM_EMBEDDING_URL` | `<onex-host>` | 8100 | Qwen3-Embedding-0.6B (`text-embedding-qwen3`), 1024-dimensional output | 8192 tokens | Embeddings for RAG and semantic search |
+| `LLM_DEEPSEEK_R1_URL` | none | — | — | — | Retired slot: no endpoint is registered |
 
-All endpoints are on the local-network subnet configured via `LLM_ENDPOINT_CIDR_ALLOWLIST` (default CIDR allowlist). Requests to any IP outside this range are rejected before an HTTP call is made.
+All endpoints are on the local-network subnet configured via `LLM_ENDPOINT_CIDR_ALLOWLIST` (required: there is no default). Requests to any IP outside this range are rejected before an HTTP call is made, except for cloud provider hostnames named in `LLM_CLOUD_ENDPOINT_HOST_ALLOWLIST`.
 
 ---
 
@@ -153,23 +150,23 @@ Both security checks run before the retry loop and before any HTTP call. They ar
 ### CIDR Allowlist
 
 ```
-LLM_ENDPOINT_CIDR_ALLOWLIST=<your-lan-cidr>   # default; comma-separate for multiple
+LLM_ENDPOINT_CIDR_ALLOWLIST=<your-lan-cidr>   # required, no default; comma-separate for multiple
 ```
 
-The allowlist is parsed once at **module import time** and stored as `MixinLlmHttpTransport.LOCAL_LLM_CIDRS`. This is intentional: network topology changes require a process restart, which is expected for infrastructure changes.
+The allowlist is parsed once, on first use (by `_get_cidr_allowlist()`), and cached on the class. This is intentional: network topology changes require a process restart, which is expected for infrastructure changes.
 
 For each call, `_validate_endpoint_allowlist(url)` does:
 1. Extract hostname from URL
 2. If IP literal: check directly
 3. If hostname: async DNS resolve (`getaddrinfo`) to IPv4
-4. Check that the resolved IPv4 falls within at least one of `LOCAL_LLM_CIDRS`
+4. Check that the resolved IPv4 falls within at least one of the allowlisted CIDRs
 5. IPv6 addresses are rejected unconditionally
 
 On failure: `InfraAuthenticationError` (no retry, no circuit breaker failure).
 
 Known limitation: there is a TOCTOU gap between DNS resolution here and httpx's own DNS resolution on the actual request. This is acceptable for a local-network trust boundary where DNS is controlled.
 
-For testing, call `MixinLlmHttpTransport._reload_cidr_allowlist()` after modifying `LLM_ENDPOINT_CIDR_ALLOWLIST` in the environment.
+For testing, call `MixinLlmHttpTransport._reload_cidr_allowlist()` after modifying `LLM_ENDPOINT_CIDR_ALLOWLIST` in the environment. Outside tests, a process restart is the supported way to change the allowlist.
 
 ### HMAC Signing
 
@@ -201,6 +198,7 @@ handler = HandlerLlmOpenaiCompatible(transport=transport)
 
 response: ModelLlmInferenceResponse = await handler.handle(
     request=ModelLlmInferenceRequest(
+        endpoint_url="http://<onex-host>:8000/v1/chat/completions",
         base_url="http://<onex-host>:8000",
         model="qwen3-coder-30b",
         operation_type=EnumLlmOperationType.CHAT_COMPLETION,
@@ -214,14 +212,14 @@ response: ModelLlmInferenceResponse = await handler.handle(
 )
 ```
 
-### Operation types and URL paths
+### Operation types and the endpoint URL
 
-| `operation_type` | URL path suffix |
+The request carries the complete endpoint URL in `endpoint_url` (for example `http://<onex-host>:8000/v1/chat/completions`). The handler posts it exactly as given and appends no path; an empty `endpoint_url` raises `ValueError`. `base_url` is a label for logs and routing and does not form the URL.
+
+| `operation_type` | URL posted |
 |-----------------|-----------------|
-| `CHAT_COMPLETION` | `/v1/chat/completions` |
-| `COMPLETION` | `/v1/completions` |
-
-URL is built as `{base_url.rstrip("/")}{path}`.
+| `CHAT_COMPLETION` | `endpoint_url`, as supplied by the caller |
+| `COMPLETION` | `endpoint_url`, as supplied by the caller |
 
 ### Authentication (Bearer token)
 
@@ -265,8 +263,8 @@ handler = HandlerEmbeddingOpenaiCompatible(target_name="qwen3-embedding")
 
 response: ModelLlmEmbeddingResponse = await handler.execute(
     ModelLlmEmbeddingRequest(
-        base_url="http://<onex-host>:8002",
-        model="qwen3-embedding-8b",
+        base_url="http://<onex-host>:8100",
+        model="text-embedding-qwen3",
         texts=("text to embed", "another text"),
         dimensions=1024,           # optional
         correlation_id=uuid4(),
@@ -282,7 +280,7 @@ for embedding in response.embeddings:
 
 Request payload:
 ```json
-{"model": "qwen3-embedding-8b", "input": ["text1", "text2"], "dimensions": 1024}
+{"model": "text-embedding-qwen3", "input": ["text1", "text2"], "dimensions": 1024}
 ```
 
 Expected response:
@@ -303,7 +301,7 @@ await handler.close()
 
 ## LLM Cost Tracking
 
-After each successful inference call, `HandlerLlmOpenaiCompatible` builds a `ContractLlmCallMetrics` object via `_build_usage_metrics()`. This object captures:
+After each successful inference call, `HandlerLlmOpenaiCompatible` builds a `ContractLlmCallMetrics` object (a contract from `omnibase_spi`) via `_build_usage_metrics()`. This object captures:
 
 - `model_id`: the model identifier from the request
 - `prompt_tokens`, `completion_tokens`, `total_tokens`: from the provider's usage block
@@ -316,27 +314,19 @@ After each successful inference call, `HandlerLlmOpenaiCompatible` builds a `Con
 
 ### Token normalization (5 fallback cases)
 
-`ServiceLlmUsageNormalizer.normalize_llm_usage()` handles 5 cases for token count extraction:
+The module function `normalize_llm_usage()` (in `service_llm_usage_normalizer.py`) handles 5 cases for token count extraction:
 
-1. **API-reported** — provider returned valid `usage.prompt_tokens` and `usage.completion_tokens`
-2. **Total-only** — provider returned only `usage.total_tokens`; split estimated 50/50
-3. **Generated-text estimation** — count tokens in generated text to estimate completion count
-4. **Prompt-text estimation** — count tokens in prompt text to estimate input count
-5. **Full estimation** — both prompt and completion estimated from text
+1. **Complete** — the `usage` block has all token counts; they are taken from the API (source `API`, not estimated)
+2. **Partial** — the `usage` block is missing some counts; the missing ones are estimated from text at 4 characters per token (source `ESTIMATED`)
+3. **Absent** — no `usage` block; both counts are estimated from the prompt and generated text (source `ESTIMATED`)
+4. **Streaming** — chunk deltas are accumulated when a chunk carries usage, otherwise counts are estimated; this case is handled by the separate `normalize_streaming_usage()` function
+5. **Missing** — no `usage` block and no text to estimate from; tokens are 0 and the source is `MISSING`
 
-When at least one case succeeds, `usage_is_estimated=False` (for API-reported) or `usage_is_estimated=True`. The `ContractEnumUsageSource` enum tracks provenance: `API`, `ESTIMATED`, or `MISSING`.
+`usage_is_estimated` is `True` only when counts were estimated from text (cases 2, 3 and, when no chunk carries usage, 4); it is `False` for API-reported counts and for case 5, where nothing was estimated. The `ContractEnumUsageSource` enum (from `omnibase_spi`) tracks provenance: `API`, `ESTIMATED`, or `MISSING`.
 
 ### Publishing metrics
 
-**Handlers MUST NOT publish events directly.** The `last_call_metrics` attribute on `HandlerLlmOpenaiCompatible` is set after each call, but publishing the corresponding `llm-call-completed` event is the responsibility of the caller (node or dispatcher layer). The handler stores the metrics for the caller to pick up.
-
-```python
-response = await handler.handle(request, correlation_id)
-
-# Caller publishes metrics separately:
-if handler.last_call_metrics is not None:
-    await event_bus.publish(handler.last_call_metrics.to_event())
-```
+**Handlers MUST NOT publish events directly.** The `last_call_metrics` attribute on `HandlerLlmOpenaiCompatible` is set after each call, but publishing the corresponding `llm-call-completed` event belongs to the service layer. `ServiceLlmMetricsPublisher` wraps the handler, reads `last_call_metrics` after each call, and publishes it to `onex.evt.omniintelligence.llm-call-completed.v1`. Publish failures are logged and never propagate to the caller, so they cannot break inference.
 
 Warning: `last_call_metrics` is not safe for concurrent access. When a handler instance is shared across concurrent tasks, use the return value from `response.usage` instead.
 
@@ -349,6 +339,7 @@ Warning: `last_call_metrics` is not safe for concurrent access. When a handler i
 | HTTP Status | Exception | Retried | CB Failure |
 |-------------|-----------|---------|------------|
 | 401, 403 | `InfraAuthenticationError` | No | No |
+| 402 | `InfraPaymentRequiredError` | No | No |
 | 404 | `ProtocolConfigurationError` | No | No |
 | 429 | `InfraRateLimitedError` | Yes (Retry-After) | No |
 | 400, 422 | `InfraRequestRejectedError` | No | No |
@@ -392,12 +383,12 @@ All LLM endpoints are configured via environment variables sourced from `.env`. 
 
 ```bash
 # Inference endpoints
-LLM_CODER_URL=http://<onex-host>:8000        # Qwen3-Coder-30B (64K context)
-LLM_CODER_FAST_URL=http://<onex-host>:8001   # Qwen3-14B (40K context)
-LLM_DEEPSEEK_R1_URL=http://<onex-host>:8101  # DeepSeek-R1 (reasoning)
+LLM_CODER_URL=http://<onex-host>:8000        # coder slot (131072-token declared budget)
+LLM_CODER_FAST_URL=http://<onex-host>:8000   # no dedicated hardware: alias of LLM_CODER_URL
+# LLM_DEEPSEEK_R1_URL: retired slot, no endpoint is registered
 
 # Embedding endpoint
-LLM_EMBEDDING_URL=http://<onex-host>:8100    # gte-Qwen2-1.5B embeddings
+LLM_EMBEDDING_URL=http://<onex-host>:8100    # Qwen3-Embedding-0.6B embeddings (1024 dimensions)
 
 # Security
 LOCAL_LLM_SHARED_SECRET=<rotate-regularly>       # HMAC signing key
@@ -406,10 +397,10 @@ LLM_ENDPOINT_CIDR_ALLOWLIST=<your-lan-cidr>      # comma-separated CIDRs
 
 ### CIDR allowlist configuration details
 
-- Parsed once at module import time
-- Multiple CIDRs: comma-separated (e.g. `10.0.0.0/8,172.16.0.0/12`)
-- Malformed entries are logged and skipped; if all are malformed, the allowlist falls back to the configured default CIDR
-- To change at runtime without restarting: set env var, then call `MixinLlmHttpTransport._reload_cidr_allowlist()`
+- Parsed once, on first use, and cached on the class
+- Multiple CIDRs: comma-separated (e.g. `192.0.2.0/24,198.51.100.0/24`)
+- Malformed entries are logged and skipped; if the variable is unset, or all entries are malformed or empty, the first allowlist check raises `RuntimeError` (there is no default CIDR)
+- To change the allowlist, restart the process; `MixinLlmHttpTransport._reload_cidr_allowlist()` exists but is intended for testing
 
 ---
 
@@ -419,12 +410,12 @@ To add a new inference target (e.g., a fine-tuned model on a different port):
 
 1. Set the URL in `.env`:
    ```bash
-   LLM_MYMODEL_URL=http://<onex-host>:8100
+   LLM_MYMODEL_URL=http://<onex-host>:8200
    ```
 
 2. Ensure the target IP is within `LLM_ENDPOINT_CIDR_ALLOWLIST`.
 
-3. The `base_url` in `ModelLlmInferenceRequest` is per-request — no code changes are needed if the new server is OpenAI-compatible. Pass `base_url=os.environ["LLM_MYMODEL_URL"]` at call time.
+3. The `endpoint_url` in `ModelLlmInferenceRequest` is per-request — no code changes are needed if the new server is OpenAI-compatible. Pass the complete URL, path included (for example `endpoint_url=os.environ["LLM_MYMODEL_URL"] + "/v1/chat/completions"`), at call time; `base_url` is only a label.
 
 4. If the server uses a different wire format, implement a new handler class that:
    - Inherits `MixinLlmHttpTransport` or accepts a transport instance
@@ -441,7 +432,6 @@ To add a new embedding target: same pattern, but use `ModelLlmEmbeddingRequest` 
 - `src/omnibase_infra/nodes/node_llm_inference_effect/` — inference node
 - `src/omnibase_infra/nodes/node_llm_embedding_effect/` — embedding node
 - `src/omnibase_infra/adapters/llm/` — higher-level adapters (code analysis, summarization, etc.) built on top of inference
-- `docs/patterns/circuit_breaker_implementation.md` — circuit breaker mechanics
-- `docs/patterns/error_recovery_patterns.md` — retry and error classification
-- `docs/patterns/error_handling_patterns.md` — error context and sanitization
-- `~/.claude/CLAUDE.md` — server topology and LLM endpoint reference
+- [ONEX Circuit Breaker Pattern](onex-circuit-breaker-pattern.md) — circuit breaker mechanics
+- [Error context factory pattern](../reference/omnibase-infra-adr-error-context-factory-pattern.md) — error context and sanitization
+- [ONEX error code standards](../reference/onex-error-code-standards.md) — error classification

@@ -19,7 +19,7 @@ refs: []
 **Status**: Active
 **Difficulty**: Intermediate
 **Time**: 30-45 minutes
-**Prerequisites**: Creating Mixins, Pydantic basics
+**Prerequisites**: [Creating Mixins](onex-mixin-development-01-creating-mixins.md), Pydantic basics
 
 ## Overview
 
@@ -38,12 +38,12 @@ This guide teaches you how to create strongly-typed Pydantic backing models for 
 ### Relationship to YAML Contracts
 
 ```text
-YAML Contract (Definition)
-    ↓ [Contract Loader]
-Pydantic Model (Runtime)
-    ↓ [Validation]
+Pydantic subcontract model (the contract definition today)
+    ↓ [named field on a node contract model]
 Node Implementation (Usage)
 ```
+
+A separate YAML mixin definition is planned, not implemented.
 
 ## Step 1: File Setup
 
@@ -59,6 +59,8 @@ cd src/omnibase_core/models/contracts/subcontracts/
 touch model_error_handling_subcontract.py
 ```
 
+In omnibase_core each model and each enum gets its own file (one class per file; a file of enums only is allowed). Put `EnumX` in `enums/enum_x.py` and `ModelX` in `models/.../model_x.py`. Reuse existing enums such as `EnumCircuitBreakerState` and pick non-colliding names (`EnumErrorCategory` already exists). The example below keeps everything in one file for readability.
+
 ### Basic Imports
 
 ```python
@@ -70,8 +72,7 @@ Generated from mixin_error_handling subcontract following ONEX patterns.
 from datetime import datetime
 from enum import Enum
 from typing import Any
-from pydantic import BaseModel, Field, field_validator, model_validator
-from uuid import UUID
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 ```
 
 ## Step 2: Define Supporting Models
@@ -133,8 +134,9 @@ class ModelErrorHandlingResult(BaseModel):
         description="Additional error context"
     )
 
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
             "example": {
                 "error_category": "transient",
                 "handling_action": "retry",
@@ -144,7 +146,8 @@ class ModelErrorHandlingResult(BaseModel):
                     "Check network connectivity"
                 ]
             }
-        }
+        },
+    )
 
 class ModelCircuitBreakerStatus(BaseModel):
     """Circuit breaker status model."""
@@ -199,6 +202,8 @@ class ModelRetryDecision(BaseModel):
 ## Step 3: Main Subcontract Model
 
 ### Basic Structure
+
+> **Note**: This example is illustrative and differs from a shipped subcontract such as `ModelHealthCheckSubcontract`. Shipped subcontracts take `version: ModelSemVer` and `subcontract_version: ModelSemVer`, both required with no default (they are supplied by the contract YAML), declare `INTERFACE_VERSION: ClassVar[ModelSemVer]`, and do not use `Any` (they use `ModelSchemaValue` instead).
 
 ```python
 class ModelErrorHandlingSubcontract(BaseModel):
@@ -305,8 +310,9 @@ class ModelErrorHandlingSubcontract(BaseModel):
         description="Log level for errors"
     )
 
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
             "example": {
                 "enable_circuit_breaker": True,
                 "circuit_failure_threshold": 5,
@@ -317,7 +323,8 @@ class ModelErrorHandlingSubcontract(BaseModel):
                     "ConnectionError"
                 ]
             }
-        }
+        },
+    )
 ```
 
 ### Adding Validators
@@ -331,23 +338,6 @@ class ModelErrorHandlingSubcontract(BaseModel):
         if v.upper() not in valid_levels:
             raise ValueError(f"Log level must be one of: {valid_levels}")
         return v.upper()
-
-    @field_validator("circuit_timeout_ms")
-    @classmethod
-    def validate_circuit_timeout(cls, v: int, info) -> int:
-        """Ensure circuit timeout is reasonable."""
-        retry_delay = info.data.get("error_retry_delay_ms", 1000)
-        retry_attempts = info.data.get("error_retry_attempts", 3)
-
-        # Circuit timeout should be longer than max retry time
-        max_retry_time = retry_delay * retry_attempts * 2
-
-        if v < max_retry_time:
-            raise ValueError(
-                f"Circuit timeout ({v}ms) should be >= max retry time ({max_retry_time}ms)"
-            )
-
-        return v
 
     @model_validator(mode='after')
     def validate_error_types(self):
@@ -373,6 +363,22 @@ class ModelErrorHandlingSubcontract(BaseModel):
             raise ValueError(
                 f"Initial retry delay ({initial_delay}ms) cannot exceed "
                 f"max retry delay ({max_delay}ms)"
+            )
+
+        return self
+
+    @model_validator(mode='after')
+    def validate_circuit_timeout(self):
+        """Ensure circuit timeout is reasonable."""
+        # Runs after all fields are set, so the retry fields are available
+        # (a field validator on circuit_timeout_ms would run before they are).
+        # Circuit timeout should be longer than max retry time
+        max_retry_time = self.error_retry_delay_ms * self.error_retry_attempts * 2
+
+        if self.circuit_timeout_ms < max_retry_time:
+            raise ValueError(
+                f"Circuit timeout ({self.circuit_timeout_ms}ms) should be >= "
+                f"max retry time ({max_retry_time}ms)"
             )
 
         return self
@@ -406,6 +412,8 @@ class ModelErrorHandlingSubcontract(BaseModel):
 
 ### Update __init__.py
 
+Follow the lazy-import pattern already in `__init__.py` (names are resolved on first access); do not add eager imports. The eager form below is shown only to list the names to export.
+
 ```python
 # src/omnibase_core/models/contracts/subcontracts/__init__.py
 
@@ -435,14 +443,12 @@ __all__ = [
 ### Unit Tests
 
 ```python
-# tests/model/subcontracts/test_model_error_handling_subcontract.py
+# tests/unit/models/contracts/subcontracts/test_model_error_handling_subcontract.py
 
 import pytest
 from pydantic import ValidationError
 from omnibase_core.models.contracts.subcontracts import (
     ModelErrorHandlingSubcontract,
-    EnumErrorCategory,
-    EnumCircuitBreakerState,
 )
 
 class TestModelErrorHandlingSubcontract:
@@ -708,17 +714,19 @@ def get_timeout_seconds(self) -> float:
 
 ### 4. Examples
 
-Provide realistic examples in Config:
+Provide realistic examples in `model_config`:
 
 ```python
-class Config:
-    json_schema_extra = {
+model_config = ConfigDict(
+    extra="forbid",
+    json_schema_extra={
         "example": {
             "timeout_ms": 5000,
             "retry_attempts": 3,
             "enabled": True
         }
-    }
+    },
+)
 ```
 
 ## Troubleshooting
@@ -753,9 +761,9 @@ class Config:
 
 ## Next Steps
 
-- **Mixin Integration**: Integrate models into nodes
-- **Best Practices**: Advanced patterns and optimization
-- **Creating Mixins**: Review complete mixin creation
+- **[Mixin Integration](onex-mixin-development-04-mixin-integration.md)**: Integrate models into nodes
+- **[Best Practices](onex-mixin-development-05-best-practices.md)**: Advanced patterns and optimization
+- **[Creating Mixins](onex-mixin-development-01-creating-mixins.md)**: Review complete mixin creation
 
 ---
 

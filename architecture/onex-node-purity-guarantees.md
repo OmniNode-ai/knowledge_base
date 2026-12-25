@@ -17,12 +17,11 @@ refs: []
 
 # Node Purity Guarantees
 
-> **Version**: 1.0.0
-> **Status**: Enforced via AST checks in CI
+> **Status**: Enforced via AST checks in omnibase_core CI
 
 ## Overview
 
-ONEX enforces **purity guarantees** for declarative nodes (COMPUTE and REDUCER) to maintain architectural integrity. Pure nodes must not contain I/O operations, network calls, or other side effects.
+ONEX enforces **purity guarantees** for declarative nodes (COMPUTE and REDUCER) to maintain architectural integrity. `omnibase_core` checks its own `nodes/` and `infrastructure/` node modules with an AST script in CI and as a pre-push hook, and each product repository carries its own purity tests. Pure nodes must not contain I/O operations, network calls, or other side effects.
 
 This document describes what purity means in the ONEX context, what patterns are forbidden, and how purity is enforced.
 
@@ -152,10 +151,7 @@ class NodeMyCompute(NodeCoreBase):
 
 **Why**: Caching decorators introduce hidden mutable state.
 
-**Alternative**: Use `ModelComputeCache` from container:
-```python
-self.computation_cache = container.compute_cache_config
-```
+**Alternative**: Use the node's `computation_cache` (provided by `NodeCompute`) rather than a caching decorator.
 
 ## Allowed Patterns
 
@@ -186,7 +182,6 @@ class NodeMyCompute(NodeCoreBase):
     def __init__(self, container: ModelONEXContainer):
         super().__init__(container)
         self.logger = container.get_service("ProtocolLogger")
-        self.cache = container.compute_cache_config
 ```
 
 ## Valid Inheritance
@@ -203,14 +198,14 @@ ABC
 MixinFSMExecution
 MixinWorkflowExecution
 MixinDiscoveryResponder
-MixinEventHandler
-MixinEventListener
 MixinNodeExecutor
 MixinNodeLifecycle
 MixinRequestResponseIntrospection
 MixinWorkflowSupport
 MixinContractMetadata
 ```
+
+Legacy event-bus mixins (`MixinEventBus`, `MixinEventDrivenNode`, `MixinEventHandler`, `MixinEventListener`, `MixinServiceRegistry`) are forbidden in declarative nodes.
 
 ## Enforcement
 
@@ -242,12 +237,7 @@ uv run python scripts/check_node_purity.py --file src/omnibase_core/nodes/node_c
 
 ### CI Integration
 
-Add to `.github/workflows/ci.yml`:
-
-```yaml
-- name: Check Node Purity
-  run: uv run python scripts/check_node_purity.py
-```
+The check runs in CI (the `node-purity-check` job) and as a pre-push hook.
 
 ### Test Suite
 
@@ -272,6 +262,11 @@ uv run pytest tests/unit/nodes/test_node_purity.py -v
 | `invalid_inheritance` | ERROR | Invalid base class |
 | `open_call` | ERROR | open() with write mode |
 | `pathlib_write` | ERROR | Path.write_*() method |
+| `any_import` | ERROR | Import of `Any` |
+| `any_type_hint` | ERROR | `Any` used as a type hint |
+| `dict_any_type_hint` | ERROR | `dict[str, Any]` used as a type hint |
+| `legacy_mixin_import` | ERROR | Import of a forbidden legacy mixin |
+| `event_bus_import` | ERROR | Import of an event-bus module or name (for example `ModelEventEnvelope`, `ProtocolEventBus`) |
 
 ## Migration Guide
 
@@ -280,7 +275,7 @@ If your node has purity violations:
 1. **Move I/O to Effect nodes**: Create dedicated Effect nodes for file, network, and database operations
 2. **Use container services**: Replace direct library usage with container-provided services
 3. **Remove class-level state**: Move mutable data to instance attributes
-4. **Replace caching decorators**: Use `ModelComputeCache` from container
+4. **Replace caching decorators**: Use the node's `computation_cache`
 5. **Use structured logging**: Replace `import logging` with `emit_log_event`
 
 ## Examples
@@ -324,10 +319,15 @@ class NodeDataCompute(NodeCompute):
 ```
 
 ```python
-from typing import Any
-from uuid import UUID
+from pydantic import BaseModel
 
-from omnibase_core.models.dispatch.model_handler_output import ModelHandlerOutput
+
+class ModelDataTransformRequest(BaseModel):
+    values: dict[str, str]
+
+
+class ModelDataTransformResult(BaseModel):
+    values: dict[str, str]
 
 
 class HandlerDataTransform:
@@ -336,33 +336,21 @@ class HandlerDataTransform:
     Data was already fetched by an Effect node upstream.
     """
 
-    async def handle(
-        self,
-        data: dict[str, Any],
-        *,
-        input_envelope_id: UUID,
-        correlation_id: UUID,
-    ) -> ModelHandlerOutput[dict[str, Any]]:
-        result = self._transform(data)
-        return ModelHandlerOutput.for_compute(
-            handler_id="handler_pure_compute",
-            input_envelope_id=input_envelope_id,
-            correlation_id=correlation_id,
-            result=result,
-        )
+    def handle(self, request: ModelDataTransformRequest) -> ModelDataTransformResult:
+        return ModelDataTransformResult(values=self._transform(request.values))
 
-    def _transform(self, data: dict[str, Any]) -> dict[str, Any]:
+    def _transform(self, values: dict[str, str]) -> dict[str, str]:
         """Pure transformation -- no side effects."""
         # Domain-specific transformation logic
-        return data
+        return values
 ```
 
 ## Related Documentation
 
-- ONEX Four-Node Architecture
-- Canonical Execution Shapes
+- [ONEX Four-Node Architecture](./onex-four-node-architecture.md)
+- [Canonical Execution Shapes](./onex-canonical-execution-shapes.md)
 - Node Building Guide
-- Container Types
+- [Container Types](./onex-container-types.md)
 - Error Handling Best Practices
 
 ---

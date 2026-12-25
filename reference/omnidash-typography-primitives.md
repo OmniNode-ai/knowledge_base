@@ -54,32 +54,32 @@ Status cell:
 
 | Prop | Description |
 | --- | --- |
-| `size` | `xs` \| `sm` \| `md` \| `lg` \| `xl` — token-backed font-size. |
-| `color` | `primary` \| `secondary` \| `tertiary` \| `ok` \| `warn` \| `bad` \| `accent`. |
+| `size` | `xs` \| `sm` \| `md` \| `lg` \| `xl` \| `2xl` \| `3xl` \| `4xl` — token-backed font-size (`--ds-text-*`). Default `xl`. |
+| `color` | `primary` \| `secondary` \| `tertiary` \| `brand` \| `ok` \| `warn` \| `bad` \| `inherit`. Default `primary`. |
 | `weight` | `regular` \| `medium` \| `semibold` \| `bold`. |
-| `leading` | `tight` \| `normal` \| `relaxed` — line-height token. |
+| `leading` | `tight` \| `normal` \| `loose` — line-height token. Default `normal`. |
 | `family` | `sans` (default) \| `mono`. |
 | `transform` | `none` \| `uppercase` \| `lowercase` \| `capitalize`. |
-| `align` | `left` \| `center` \| `right`. |
+| `align` | `start` \| `center` \| `end`. Default `start`. |
 | `tabularNums` | `boolean` — enables `font-variant-numeric: tabular-nums`. |
 | `truncate` | `boolean` — single-line ellipsis; pair with `title`. |
 | `as` | Element override — `span` (default), `p`, `div`, `label`, etc. |
 | `style` | Inline style escape hatch; wins over computed style. |
 | `className` | Additional classes merged after computed ones. |
-| `id`, `title`, `aria-*`, `role` | Standard a11y attributes forwarded to the DOM. |
+| `id`, `title`, `role`, `aria-label`, `aria-hidden` | Standard a11y attributes forwarded to the DOM. |
 
 ## `HeadingProps`
 
 | Prop | Description |
 | --- | --- |
-| `level` | `1` \| `2` \| `3` \| `4` → renders `h1`..`h4`. Default size maps from level. |
+| `level` | `1` \| `2` \| `3` \| `4` → renders `h1`..`h4`. Default size maps from level: `1` → `4xl`, `2` → `3xl`, `3` → `2xl`, `4` → `xl`. |
 | `size` | Override the level's default size token. |
 | `color` | Same palette as `TextProps.color`. |
 | `weight` | Same scale as `TextProps.weight`. Default `semibold`. |
-| `leading` | Line-height token override. |
+| `leading` | Line-height token override. Default `tight`. |
 | `transform` | Text transform override. |
 | `align` | Text alignment. |
-| `style`, `className`, a11y attrs | Same behavior as `TextProps`. |
+| `style`, `className`, `id` | Same behavior as `TextProps`. Heading forwards no `title` or `aria-*` props. |
 
 ## Escape hatch
 
@@ -88,7 +88,7 @@ The `style` prop always wins over computed style. Use it for one-off visual over
 ## Related utility classes
 
 - `.text-tracked` — letter-spacing for small-caps uppercase labels.
-- `.text-input-md` / `.text-input-sm` — font-size for native `<input>` and `<textarea>` elements (which cannot be rendered via `<Text>`).
+- `.text-input-md` / `.text-input-sm` / `.text-input-xl` — font-size for native `<input>` and `<textarea>` elements (which cannot be rendered via `<Text>`).
 
 ## Storybook
 
@@ -101,4 +101,4 @@ Showcase: `npm run storybook` → Typography pages (`Heading.stories.tsx`, `Typo
 
 ## Evidence
 
-Verified against the live omnidash tree at migration time: every documented `TextProps` field (`size`, `color`, `weight`, `leading`, `family`, `transform`, `align`, `tabularNums`, `truncate`) matches the `TextProps` interface in `Text.tsx` exactly.
+Verified against the omnidash `dev` branch on 2026-12-08: every documented `TextProps` field (`size`, `color`, `weight`, `leading`, `family`, `transform`, `align`, `tabularNums`, `truncate`) and its value set matches the `TextProps` interface in `Text.tsx` and the token types in `tokens.ts`.

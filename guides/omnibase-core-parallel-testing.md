@@ -18,20 +18,20 @@ This document explains the critical differences between CI parallel testing and 
 
 ## Problem Statement
 
-Running all 12 test splits in parallel on a local machine causes resource exhaustion, system freezes, and out-of-memory (OOM) errors. This happens because the local parallel coverage script tried to mimic CI's parallel execution model without accounting for fundamental architectural differences.
+Running all 20 test splits in parallel on a local machine causes resource exhaustion, system freezes, and out-of-memory (OOM) errors. This happens because the local parallel coverage script tried to mimic CI's parallel execution model without accounting for fundamental architectural differences.
 
 ### The Root Cause
 
 **CI Environment (Correct)**:
 ```
-20 GitHub Actions runners (physically separate machines)
-├─ Runner 1: Split 1 with -n auto (8-12 workers) ✅ Isolated resources
-├─ Runner 2: Split 2 with -n auto (8-12 workers) ✅ Isolated resources
-├─ Runner 3: Split 3 with -n auto (8-12 workers) ✅ Isolated resources
+40 GitHub Actions runners (physically separate machines)
+├─ Runner 1: Shard 1 with one xdist worker (default) ✅ Isolated resources
+├─ Runner 2: Shard 2 with one xdist worker (default) ✅ Isolated resources
+├─ Runner 3: Shard 3 with one xdist worker (default) ✅ Isolated resources
 ...
-└─ Runner 20: Split 20 with -n auto (8-12 workers) ✅ Isolated resources
+└─ Runner 40: Shard 40 with one xdist worker (default) ✅ Isolated resources
 
-Total: 20 runners × ~10 workers = 200 workers across 20 SEPARATE machines ✅
+Total: 40 runners × 1 worker = 40 workers across 40 SEPARATE machines ✅
 ```
 
 **Local Environment (WRONG - Before Fix)**:
@@ -41,9 +41,9 @@ Total: 20 runners × ~10 workers = 200 workers across 20 SEPARATE machines ✅
 ├─ Split 2 with -n auto (8-12 workers) ⚠️  Sharing CPU/memory
 ├─ Split 3 with -n auto (8-12 workers) ⚠️  Sharing CPU/memory
 ...
-└─ Split 12 with -n auto (8-12 workers) ⚠️  Sharing CPU/memory
+└─ Split 20 with -n auto (8-12 workers) ⚠️  Sharing CPU/memory
 
-Total: 12 splits × ~10 workers = 120 workers on ONE machine ❌ Resource exhaustion
+Total: 20 splits × ~10 workers = 200 workers on ONE machine ❌ Resource exhaustion
 ```
 
 ## Solution: Resource-Constrained Parallel Execution
@@ -52,16 +52,16 @@ The fixed script (`scripts/run-coverage-parallel.sh`) implements three critical 
 
 ### 1. Concurrency Limit (Batch Execution)
 
-**Problem**: Running all 12 splits simultaneously on one machine
+**Problem**: Running all 20 splits simultaneously on one machine
 **Solution**: Run only N splits at a time (default: 3)
 
 ```
 # Configurable via environment variable
 export MAX_CONCURRENT_SPLITS=3  # Only 3 splits run at once
 
-# Script uses job control to enforce this limit
+# Script uses job control to enforce this limit (simplified)
 active_jobs=0
-for i in {1..12}; do
+for i in {1..20}; do
   run_split $i &
   ((active_jobs++))
 
@@ -73,7 +73,7 @@ done
 ```
 
 **Impact**:
-- Before: 12 splits running simultaneously = resource exhaustion
+- Before: 20 splits running simultaneously = resource exhaustion
 - After: 3 splits running at a time = controlled resource usage
 - Execution time: Slightly longer (5-10 minutes vs 3-5 minutes) but system remains responsive
 
@@ -88,14 +88,14 @@ export WORKERS_PER_SPLIT=4  # Only 4 workers per split
 
 # Script passes explicit -n value instead of auto
 uv run pytest tests/ \
-  --splits 12 \
+  --splits 20 \
   --group $split_num \
   -n $WORKERS_PER_SPLIT \  # Explicit control, not auto-detection
   ...
 ```
 
 **Impact**:
-- Before: 12 splits × 10 workers (auto) = 120 total workers ❌
+- Before: 20 splits × 10 workers (auto) = 200 total workers ❌
 - After: 3 concurrent splits × 4 workers = 12 total workers ✅
 
 ### 3. Fail-Fast with Max Failures
@@ -158,8 +158,9 @@ export MAX_FAILURES=10
 The script automatically detects CPU count and warns if configuration is too aggressive:
 
 ```
-🧪 Running parallel coverage tests (12 splits)
-📊 Resource Configuration:
+🧪 Running parallel coverage tests (20 splits)
+📊 Configuration:
+   • Source directory: src/omnibase_core
    • Concurrent splits: 3
    • Workers per split: 4
    • Total concurrent workers: 12
@@ -183,9 +184,9 @@ The script automatically detects CPU count and warns if configuration is too agg
 # .github/workflows/ci.yml
 strategy:
   matrix:
-    split: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    split: ${{ fromJson(needs.detect-changes.outputs.matrix) }}  # 40 shards
 
-# GitHub Actions provisions 20 separate runners
+# GitHub Actions provisions 40 separate runners
 # Each runner is a physically isolated VM with dedicated resources
 # No resource contention between splits
 ```
@@ -193,8 +194,8 @@ strategy:
 **Characteristics**:
 - **Isolation**: Each split runs on a separate VM (2 CPU cores, 7 GB RAM)
 - **No Contention**: Splits don't compete for CPU/memory/I/O
-- **Unlimited Workers**: `-n auto` is safe because resources are isolated
-- **Cost Model**: Linear scaling (12 runners = 12× cost but 12× speed)
+- **One Worker per Shard**: each shard runs `-n "$PYTEST_XDIST_WORKERS"`, which defaults to 1 (2 in the merge queue); four workers per shard caused xdist worker crashes
+- **Cost Model**: Linear scaling (40 runners = 40× cost but up to 40× speed)
 
 ### Local Execution Model (Vertical Scaling with Constraints)
 
@@ -215,7 +216,7 @@ strategy:
 
 **Don't directly copy CI parallelization to local execution.**
 
-CI's horizontal scaling (12 isolated runners) is fundamentally different from local vertical scaling (12 splits on one machine). Local execution requires resource constraints that CI doesn't need.
+CI's horizontal scaling (40 isolated runners) is fundamentally different from local vertical scaling (20 splits on one machine). Local execution requires resource constraints that CI doesn't need.
 
 ## Performance Characteristics
 
@@ -224,8 +225,8 @@ CI's horizontal scaling (12 isolated runners) is fundamentally different from lo
 | Configuration | Total Workers | Execution Time | System Load | Use Case |
 |--------------|---------------|----------------|-------------|----------|
 | **Sequential** | 1 | 30+ minutes | Low (10-20%) | Baseline reference |
-| **CI (12 runners)** | 120 (isolated) | 3-5 minutes | Low per runner | Production CI |
-| **Local (no limits)** | 120 (shared) | System freeze ❌ | 800%+ (thrashing) | Don't do this |
+| **CI (40 shards)** | 40 (isolated) | 3-5 minutes | Low per runner | Production CI |
+| **Local (no limits)** | 200 (shared) | System freeze ❌ | 800%+ (thrashing) | Don't do this |
 | **Local (3 splits × 4 workers)** | 12 | 5-8 minutes | Moderate (60-80%) | Recommended ✅ |
 | **Local (4 splits × 6 workers)** | 24 | 4-6 minutes | High (90-100%) | High-end machines |
 
@@ -239,7 +240,7 @@ CI's horizontal scaling (12 isolated runners) is fundamentally different from lo
 **Memory Usage**:
 - Per pytest worker: ~200-500 MB
 - 12 workers: ~2.4-6 GB total
-- 120 workers: ~24-60 GB total (exceeds most machines)
+- 200 workers: ~40-100 GB total (exceeds most machines)
 
 **I/O Patterns**:
 - Test collection: Reads thousands of test files (CPU-bound, benefits from parallelization)
@@ -332,19 +333,22 @@ export MAX_FAILURES=20
 To test a specific split exactly as CI runs it:
 
 ```
-# CI runs each split in isolation with -n auto
+# CI runs each shard in isolation with one xdist worker and collects no coverage
 # Replicate this locally:
-COVERAGE_FILE=.coverage.1 uv run pytest tests/ \
-  --splits 20 \
+uv run pytest tests/ \
+  --ignore=tests/integration \
+  --splits 40 \
   --group 1 \
-  -n auto \
+  --splitting-algorithm least_duration \
+  --durations-path config/test_durations.json \
+  -n 1 \
   --timeout=60 \
-  --timeout-method=thread \
+  --timeout-method=signal \
   --tb=short \
   -v
 ```
 
-This tests a single split with CI's exact configuration (useful for debugging CI failures).
+This tests a single unit shard with CI's split and timeout configuration (useful for debugging CI failures).
 
 ## Troubleshooting
 
@@ -430,7 +434,7 @@ ps aux | grep pytest | awk '{sum+=$6} END {print sum/1024 " MB total"}'
 ```
 # Run failing split sequentially
 COVERAGE_FILE=.coverage.6 uv run pytest tests/ \
-  --splits 12 \
+  --splits 20 \
   --group 6 \
   -v  # No -n flag = sequential
 
@@ -490,15 +494,11 @@ WORKERS_PER_SPLIT = 10 / 3 ≈ 3-4 workers
 To identify memory-heavy tests:
 
 ```
-# Install memory profiler
-uv add --dev memory-profiler
-
-# Profile specific test
-uv run python -m memory_profiler -m pytest tests/unit/specific_test.py -v
-
-# Find memory-heavy fixtures
-uv run pytest tests/ --memprof --memprof-csv=memory.csv
+# Print process memory statistics (RSS and VMS) at the end of the session
+PYTEST_MEMORY_PROFILE=1 uv run pytest tests/unit/specific_test.py -v
 ```
+
+Tests marked `@pytest.mark.memory_intensive` get a `gc.collect()` before they run.
 
 ### Custom Split Distribution
 
@@ -511,7 +511,7 @@ WORKERS_PER_SPLIT=4 run_split 1 &  # Normal split
 WORKERS_PER_SPLIT=4 run_split 2 &  # Normal split
 
 # Option 2: Increase total splits for better distribution
-# Change from 12 to 16 splits for finer-grained parallelism
+# Change from 20 to 24 splits for finer-grained parallelism
 ```
 
 ### Integration with CI
@@ -520,24 +520,27 @@ To replicate CI behavior exactly in local environment (for debugging):
 
 ```
 # Create wrapper script that mimics CI matrix execution
-for split in {1..12}; do
-  echo "=== Running Split $split/12 (CI mode) ==="
-  COVERAGE_FILE=.coverage.$split uv run pytest tests/ \
-    --splits 12 \
+for split in {1..40}; do
+  echo "=== Running Shard $split/40 (CI mode) ==="
+  uv run pytest tests/ \
+    --ignore=tests/integration \
+    --splits 40 \
     --group $split \
-    -n auto \
+    --splitting-algorithm least_duration \
+    --durations-path config/test_durations.json \
+    -n 1 \
     --timeout=60 \
-    --timeout-method=thread \
+    --timeout-method=signal \
     --tb=short \
     --junitxml=junit-$split.xml
 done
 ```
 
-**Warning**: This will cause resource exhaustion (same as original problem). Only use for debugging specific splits, not full runs.
+**Warning**: This runs all 40 shards one after another on one machine and takes a long time. Only use for debugging specific shards, not full runs.
 
 ## Related Documentation
 
-- COVERAGE.md - Coverage testing overview and usage
+- [Test Coverage](omnibase-core-test-coverage.md) - Coverage testing overview and usage
 - `.github/workflows/ci.yml` - CI test configuration
 - `scripts/run-coverage-parallel.sh` - Parallel coverage script
 

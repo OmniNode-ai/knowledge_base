@@ -208,7 +208,6 @@ If omnibase-core adds composite key support in the future:
 
 - `docker/migrations/forward/001_registration_projection.sql` - Schema with workaround (lines 89-94)
 - `src/omnibase_infra/projectors/contracts/registration_projector.yaml` - Declarative contract
-- `omnibase-core/src/omnibase_core/projectors/projector_shell.py` - ProjectorShell implementation
-- `omnibase-core/src/omnibase_core/projectors/models/model_projector_contract.py` - Contract model
-- : Convert ProjectorRegistration to declarative contract
-- PR #146: Implementation PR with composite key workaround
+- `omnibase_infra/src/omnibase_infra/runtime/projector_shell.py` - ProjectorShell implementation
+- `omnibase_core/src/omnibase_core/models/projectors/model_projector_contract.py` - Contract model
+- omnibase_infra PR #146: Implementation PR with composite key workaround

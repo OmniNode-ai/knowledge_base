@@ -9,135 +9,83 @@ refs: [adrs/ADR-0034-core-infra-dependency-boundary.md]
 
 # Cross-Repo Merge Dependency Graph
 
-**Purpose**: Cross-repo merge ordering for coordinated multi-repo releases
-**Source**: omnibase_core `docs/standards/MERGE_DEPENDENCY_GRAPH.md`
+OmniNode's Python packages live in separate repositories that depend on each other. When one
+change spans several repositories, the order in which its pull requests merge follows those
+dependencies. This page gives the declared order and the merge rules that follow from it.
 
----
+## The declared order
 
-## Overview
+The order is a data file in `omnibase_core`, `src/omnibase_core/contracts/repo_layers.yaml`,
+which gives each repository a layer number. A repository may depend only on repositories at
+a strictly lower layer, and two repositories on the same layer may not depend on each other.
+Among the repositories it lists are these Python packages:
 
-On high-throughput days, merge ordering is critical: SPI contracts must land before infra
-migrations that depend on them; intelligence-service code must release before infra
-activation PRs that bump its version. The dependency graph below defines the canonical merge
-order for coordinated multi-repo releases. Violating this order can cause version skew,
-broken migrations, or failed deployments.
+| Layer | Repository | Python distribution |
+|---|---|---|
+| 1 | `omnibase_core` | `omnibase-core` |
+| 2 | `omnibase_spi` | `omnibase-spi` |
+| 2 | `onex_change_control` | `onex-change-control` |
+| 3 | `omnibase_infra` | `omnibase-infra` |
+| 4 | `omnimemory` | `omninode-memory` |
+| 5 | `omnimarket` | `omnimarket` |
+| 6 | `omniintelligence` | `omninode-intelligence` |
+| 7 | `omniclaude` | `omninode-claude` |
 
-## Dependency Graph
+The `[project]` dependencies each repository declares on its default branch follow that
+order:
 
-```mermaid
-graph TD
-    SPI["omnibase_spi<br/><i>contracts / protocols</i>"]
-    CORE["omnibase_core<br/><i>implementations</i>"]
-    INFRA["omnibase_infra<br/><i>infrastructure / migrations / deployment</i>"]
-    MEM["omnimemory<br/><i>memory service</i>"]
-    INTEL["omniintelligence<br/><i>intelligence pipeline</i>"]
-    CLAUDE["omniclaude<br/><i>agent orchestration</i>"]
-    DASH["omnidash<br/><i>dashboard / visualization</i>"]
+- `omnibase_core` depends on none of the others.
+- `omnibase_spi` depends on `omnibase-core`.
+- `omnibase_infra` depends on `omnibase-core` and `omnibase-spi`.
+- `omnimemory` (`omninode-memory`) depends on `omnibase-core`, `omnibase-spi` and `omnibase-infra`.
+- `omnimarket` depends on `omnibase-core`, `omnibase-spi`, `omnibase-infra` and `omninode-memory`.
+- `omniintelligence` depends on `omnibase-core`, `omnibase-infra` and `omnimarket`.
 
-    SPI --> CORE
-    CORE --> INFRA
-    INFRA --> MEM
-    INFRA --> INTEL
-    INFRA --> CLAUDE
-    INFRA --> DASH
+The same staircase for the three platform packages is explained in
+[the repository map](../architecture/repository-map-and-runtime-concepts.md), and the
+boundary between core and infra in
+[ADR-0034](../adrs/ADR-0034-core-infra-dependency-boundary.md).
+
+## How the order is checked in omnibase_core
+
+In `omnibase_core` a dependency-direction check runs as the `check-dependency-direction`
+pre-commit hook and as a step of the repository's CI. It reads `repo_layers.yaml` and
+nothing else to decide direction. A new dependency on a same-layer or
+higher-layer repository fails the check.
+
+## Merge rules that follow from the order
+
+1. **Merge from the lowest layer up.** A change that touches `omnibase_core` and
+   `omnibase_infra` merges in core first. A change that touches `omnibase_spi` and
+   `omnibase_core` also merges in core first.
+2. **Say so in the pull request.** When a pull request needs an upstream release, name the
+   upstream change and the release in its description so a reviewer can check the order.
+
+## Common cases
+
+**A new protocol with an implementation:**
+
+```
+1. omnibase_core   — any model types the protocol's signatures need
+2. omnibase_spi    — the protocol, depending on the released core
+3. omnibase_infra  — the implementation, with raised core and spi floors
 ```
 
-| Layer | Repos | Role |
-|-------|-------|------|
-| **L0 — Contracts** | `omnibase_spi` | Pydantic protocols, SPI interfaces, shared type contracts |
-| **L1 — Core** | `omnibase_core` | Concrete implementations of L0 contracts, shared models |
-| **L2 — Infra** | `omnibase_infra` | Infrastructure services, DB migrations, Kafka config, deployment |
-| **L3 — Services** | `omnimemory`, `omniintelligence`, `omniclaude`, `omnidash` | Application services that depend on L2 infra |
+**A capability in omnimarket that a coding-agent hook uses:**
 
----
-
-## When Ordering Matters
-
-Merge ordering is **required** when a change in an upstream repo creates a dependency that
-downstream repos must satisfy before or at the same time.
-
-1. **SPI Contract Changes (L0 → L1)** — a PR in `omnibase_spi` adds/renames/removes a
-   protocol method, field, or type. `omnibase_core` implements those contracts; if the Core
-   PR merges first, it references a contract that doesn't exist on the default branch yet.
-   **Rule**: merge the SPI PR first.
-2. **Core Model Changes (L1 → L2)** — a Core PR changes a shared model that Infra
-   references in a migration, handler, or config extractor. **Rule**: merge Core first.
-3. **Version Bumps (L2 → L3)** — an Infra PR bumps a pinned service version in a deployment
-   manifest. **Rule**: merge the service PR first (so the tag exists), then the Infra
-   activation PR.
-4. **Schema Migrations (L2 → L3)** — an Infra PR adds a DB migration a service depends on.
-   **Rule**: merge the Infra migration PR first, then the service feature PR.
-5. **Kafka Topic/Realm Changes (L2 → L3)** — a new topic/realm is defined in Infra that a
-   service begins publishing/consuming. **Rule**: merge the Infra topic-definition PR first.
-
-## When Ordering Doesn't Matter
-
-Fully independent changes: a feature in one repo that touches no shared model, Kafka topic,
-or DB schema; a UI update against an existing API endpoint; a new SPI protocol nothing
-implements yet; documentation/CI-only changes.
-
-## Merge Ordering Rules
-
-1. **Merge bottom-up by layer** — ascending order (L0 before L1 before L2 before L3); never
-   merge a downstream layer before an upstream dependency it relies on.
-2. **Verify upstream CI is green before downstream merges** — on the default branch, not
-   just the feature branch.
-3. **Tag before activation** — for version-bump activations, verify the upstream repo's
-   release tag exists (`gh release list --repo OmniNode-ai/<repo>`) before merging the
-   activation PR.
-4. **Migration before feature** — the migration must merge and be confirmed applied before
-   the dependent feature PR merges.
-5. **Pin versions explicitly** — reference an exact version (e.g. `v1.4.2`), never a branch
-   or `latest`.
-6. **Document the dependency in the PR description**:
-   ```
-   **Merge Order**: This PR must merge AFTER omnibase_spi#<N> is merged.
-   **Depends on**: omnibase_spi PR #<N> (contract change for ModelFoo)
-   ```
-
-## High-Throughput Day Protocol
-
-When more than 10 PRs are open across multiple repos on the same day: list all open PRs by
-layer; identify cross-layer dependencies for each L1+ PR; publish an explicit merge-order
-list before beginning; merge in sequence, waiting for upstream green CI on the default
-branch before each downstream merge; hold parallel L3 service PRs until a pending L2
-migration is merged and confirmed applied.
-
-## Common Scenarios
-
-**New SPI protocol with implementation and deployment**:
 ```
-1. Merge: omnibase_spi  — new ModelFooProtocol (L0)
-2. Merge: omnibase_core — ModelFooImpl implementing ModelFooProtocol (L1)
-3. Merge: omnibase_infra — migration creating foo table (L2)
-4. Merge: omnimemory    — NodeFoo consuming ModelFooImpl (L3)
+1. omnimarket  — the node, then a release
+2. omniclaude  — the hook, with the omnimarket floor raised to that release
 ```
 
-**Intelligence service version bump**:
-```
-1. Merge: omniintelligence — feature PR (new node, tests passing) (L3) → creates tag v1.5.0
-2. Merge: omnibase_infra   — bump omniintelligence to v1.5.0 in manifests (L2)
-```
+## Current limits
 
-**Dashboard consuming a new Kafka topic**:
-```
-1. Merge: omnibase_infra — define new topic onex.evt.dashboard.metric.v1 (L2)
-2. Merge: omnidash       — subscribe to onex.evt.dashboard.metric.v1 (L3)
-```
-
-**Independent parallel service work** (no ordering needed): unrelated features across
-`omnimemory`, `omniclaude`, `omnidash` with no schema/contract overlap can merge in any
-order.
-
----
+- In `omnibase_core`'s `repo_layers.yaml`, `onex_change_control` is marked as being retired.
+- In `omnibase_core`, dependency-direction violations that already existed are recorded in
+  a baseline file, `.onex_ratchets/dependency_direction_baseline.yaml`, that may only shrink.
 
 ## Related Documentation
 
 - [ADR-0034](../adrs/ADR-0034-core-infra-dependency-boundary.md) — Core-Infra Dependency Boundary
-
----
-
-**Original Document Version**: 1.0.0, created 2026-02-24, ONEX Framework Team. Migrated to
-the knowledge base 2026-08-25 — content unchanged; the repo names in the dependency graph
-(`omnibase_spi`, `omnibase_core`, `omnibase_infra`, `omnimemory`, `omniintelligence`,
-`omniclaude`, `omnidash`) were cross-checked against the org repository registry, all real.
+- [Repository map and runtime concepts](../architecture/repository-map-and-runtime-concepts.md)
+- [Repository registry](repository-registry.md)

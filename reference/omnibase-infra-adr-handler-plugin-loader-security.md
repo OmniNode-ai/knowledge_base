@@ -81,7 +81,7 @@ handler_type: "effect"
 capability_tags:
   - database
   - pooled
-# Credentials loaded at runtime from Vault/env vars
+# Credentials loaded at runtime from the secret store or environment variables
 ```
 
 #### Why This Matters
@@ -90,8 +90,6 @@ capability_tags:
 2. **Contracts are shared**: Same contracts used across dev/staging/prod
 3. **Logging exposure**: Contracts may be logged during deployment
 4. **Access control mismatch**: Repository access != secret access authorization
-
-**See Also**: Handler Plugin Loader Pattern - Contract Content Security
 
 ### 3. Built-in Security Controls
 
@@ -572,6 +570,5 @@ if not isinstance(handler_class, type):
 - `src/omnibase_infra/runtime/handler_plugin_loader.py` - Main implementation
 - `src/omnibase_infra/runtime/protocol_handler_plugin_loader.py` - Protocol definition
 - `src/omnibase_infra/models/runtime/model_loaded_handler.py` - Result model
-- `docs/patterns/handler_plugin_loader.md` - Usage patterns and security section
-- `docs/patterns/security_patterns.md` - General ONEX security guidance
+- [Handler architecture](../architecture/onex-handler-architecture.md) - Handler architecture overview
 - Python `importlib` documentation: https://docs.python.org/3/library/importlib.html

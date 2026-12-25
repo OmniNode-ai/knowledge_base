@@ -17,9 +17,9 @@ refs: []
 
 ## Context
 
-The `omnibase_infra` package uses the `cryptography` library for secure operations including TLS/SSL handling, certificate validation, and cryptographic primitives used by infrastructure adapters (Vault, Consul, PostgreSQL with SSL).
+The `omnibase_infra` package uses the `cryptography` library for secure operations including TLS/SSL handling, certificate validation, and cryptographic primitives used by infrastructure adapters (for example PostgreSQL with SSL).
 
-The previous version constraint was not explicitly documented. This upgrade pins to `cryptography ^46.0.3`.
+The previous version constraint was not explicitly documented. This upgrade pins to `cryptography>=46.0.3,<51.0.0`.
 
 ### Why This Upgrade
 
@@ -27,13 +27,13 @@ The previous version constraint was not explicitly documented. This upgrade pins
 
 2. **Python 3.12 Compatibility**: Full compatibility with Python 3.12, which is the minimum Python version for this package.
 
-3. **Dependency Chain Requirements**: Several dependencies in the ONEX ecosystem (including `hvac` for Vault integration, `aiohttp`, and OpenTelemetry exporters) benefit from updated cryptography primitives.
+3. **Dependency Chain Requirements**: Several dependencies in the ONEX ecosystem (including `aiohttp` and OpenTelemetry exporters) benefit from updated cryptography primitives.
 
 4. **OpenSSL 3.x Support**: Version 46.x has improved support for OpenSSL 3.x backends, which is the default on modern Linux distributions.
 
 ## Decision
 
-Upgrade to `cryptography ^46.0.3` as specified in `pyproject.toml` (System utilities section).
+Declare `cryptography>=46.0.3,<51.0.0` in `pyproject.toml` (System utilities section). The runtime image installs `cryptography>=50.0.0` on top, to clear CVE-2026-69247 and CVE-2026-69249; the declared ceiling rises when the published `omnibase-core` allows it.
 
 ### API Compatibility Assessment
 
@@ -50,12 +50,11 @@ The cryptography library maintains strong backwards compatibility guarantees. Ve
 
 The package uses cryptography indirectly through:
 
-- **hvac (Vault client)**: TLS connections to Vault
 - **aiohttp**: HTTPS connections
 - **asyncpg**: SSL connections to PostgreSQL
 - **OpenTelemetry exporters**: OTLP over TLS
 
-No direct `cryptography` imports exist in the codebase; the library is a transitive dependency requirement.
+Direct use is limited to Ed25519 envelope signing, validation and key loading in `omnibase_infra.gateway`; elsewhere the library is a transitive dependency requirement.
 
 ## Consequences
 

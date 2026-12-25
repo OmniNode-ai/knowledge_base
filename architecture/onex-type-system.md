@@ -12,7 +12,7 @@ refs: []
 
 <!-- Migrated from omnibase_core:docs/architecture/TYPE_SYSTEM.md on 2026-09-02 -->
 
-> **Note**: For authoritative coding standards, see CLAUDE.md.
+> **Note**: For authoritative coding standards, see the `CLAUDE.md` in the omnibase_core repository, or the [dict[str, Any] prevention page](onex-dict-str-any-prevention.md).
 
 # Type System
 
@@ -44,7 +44,7 @@ All code in omnibase_core targets **Python 3.12+** and uses modern type syntax t
 1. **PEP 604 union syntax**: `X | Y` instead of `Union[X, Y]`, `X | None` instead of `Optional[X]`
 2. **Built-in generics**: `list[str]` instead of `List[str]`, `dict[str, int]` instead of `Dict[str, int]`
 3. **Explicit annotations**: Every function has parameter and return type annotations
-4. **Strict mypy**: All code must pass `mypy --strict` with zero errors
+4. **Strict mypy**: All code must pass the type checks configured in `mypy.ini` with zero errors
 5. **Pydantic for models**: Runtime validation with `ConfigDict` for model configuration
 6. **Protocols for interfaces**: Protocol-based polymorphism for DI
 
@@ -178,7 +178,7 @@ For models that represent read-only data (contracts, events, configuration snaps
 from pydantic import BaseModel, ConfigDict, Field
 
 
-class ModelEventEnvelope(BaseModel):
+class ModelExampleEnvelope(BaseModel):
     model_config = ConfigDict(
         frozen=True,
         extra="forbid",
@@ -214,7 +214,7 @@ class ModelPerformanceMetrics(BaseModel):
 
 ### Contract/External Models
 
-For models that parse external data (YAML contracts, API responses) where extra fields should be tolerated:
+For models that parse external data (YAML contracts, API responses), still use `extra="forbid"`, so unknown keys are reported rather than silently dropped:
 
 ```python
 class ModelContractCompute(ModelContractBase):
@@ -262,10 +262,12 @@ class ProtocolLoggerLike(Protocol):
     def info(self, message: str) -> None: ...
     def error(self, message: str, exc_info: bool = False) -> None: ...
     def warning(self, message: str) -> None: ...
+    # Simplified; the real protocol is
+    # omnibase_core.protocols.protocol_logger_like.ProtocolLoggerLike
 
 
 class ProtocolCache(Protocol):
-    """Cache interface for DI resolution."""
+    """Illustrative cache interface for DI resolution (not part of omnibase_core)."""
 
     def get(self, key: str) -> str | None: ...
     def set(self, key: str, value: str, ttl_seconds: int = 300) -> None: ...
@@ -324,13 +326,13 @@ All enums that cross process boundaries or appear in contracts use `str` as base
 from enum import Enum
 
 
-class EnumNodeType(str, Enum):
-    """Node type classification for 4-node architecture."""
+class EnumExampleKind(str, Enum):
+    """Illustrative node classification (the real enum is EnumNodeKind)."""
 
-    COMPUTE_GENERIC = "compute"
-    EFFECT_GENERIC = "effect"
-    REDUCER_GENERIC = "reducer"
-    ORCHESTRATOR_GENERIC = "orchestrator"
+    COMPUTE = "compute"
+    EFFECT = "effect"
+    REDUCER = "reducer"
+    ORCHESTRATOR = "orchestrator"
 
 
 class EnumHealthStatus(str, Enum):
@@ -455,7 +457,7 @@ class TypedDictResolutionContext(TypedDict, total=False):
     timeout_ms: int
 
 
-class TypedDictPerformanceCheckpointResult(TypedDict, total=False):
+class TypedDictExampleCheckpointResult(TypedDict, total=False):
     phase_name: str
     duration_ms: float
     cache_hit_rate: float
@@ -498,8 +500,8 @@ from typing import Generic, TypeVar
 T = TypeVar("T")
 
 
-class ModelContainer(Generic[T]):
-    """Generic value wrapper with metadata."""
+class ModelValueBox(Generic[T]):
+    """Generic value wrapper with metadata (illustrative)."""
 
     def __init__(self, value: T, source: str) -> None:
         self._value = value
@@ -508,9 +510,11 @@ class ModelContainer(Generic[T]):
     def get_value(self) -> T:
         return self._value
 
-    def map_value(self, fn: Callable[[T], T]) -> "ModelContainer[T]":
-        return ModelContainer(fn(self._value), self._source)
+    def map_value(self, fn: Callable[[T], T]) -> "ModelValueBox[T]":
+        return ModelValueBox(fn(self._value), self._source)
 ```
+
+On Python 3.12 prefer PEP 695 syntax (`class ModelValueBox[T]:` for classes, and a `[T]` list after the function name for functions); `TypeVar`/`Generic` remains in older modules.
 
 ### Constrained TypeVar
 
@@ -533,6 +537,7 @@ Use `Literal` for fixed string sets in function parameters and internal types:
 ```python
 from typing import Literal
 
+# Illustrative aliases
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
 Purity = Literal["pure", "side_effecting"]
 ConcurrencyPolicy = Literal["parallel_ok", "serialized", "singleflight"]
@@ -550,16 +555,7 @@ def configure_handler(
 
 ## mypy Configuration
 
-The project uses strict mypy configuration in `pyproject.toml`:
-
-```toml
-[tool.mypy]
-python_version = "3.12"
-strict = true
-warn_return_any = true
-warn_unused_configs = true
-disallow_untyped_defs = true
-```
+mypy is configured in `mypy.ini` (strict-equivalent flags plus `disallow_any_explicit`, which forbids new `dict[str, Any]`; see the dict-str-any prevention page). The type checks run via `uv run mypy src/omnibase_core/`.
 
 ### Running Type Checks
 
@@ -576,11 +572,11 @@ uv run mypy src/omnibase_core/ --verbose
 
 ### type: ignore Policy
 
-When a `type: ignore` comment is necessary, always use a specific error code and include an explanation with a ticket reference:
+When a `type: ignore` comment is necessary, always use a specific error code and include a short reason:
 
 ```python
 # CORRECT -- specific code + explanation
-# NOTE(TICKET-ID): mypy false-positive due to Protocol-based DI resolution.
+# NOTE: mypy false-positive due to Protocol-based DI resolution.
 value = container.get_service("ProtocolLogger")  # type: ignore[arg-type]
 
 # WRONG -- generic ignore

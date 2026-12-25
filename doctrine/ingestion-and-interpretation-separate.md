@@ -36,3 +36,22 @@ Projection services:
 - materialize state
 
 Mixing transport and projection semantics creates nondeterminism.
+
+## What it means in practice
+
+The code that takes an event off the bus decides whether it can be delivered and delivers it; it does not decide what the event means. Envelope checks, schema validation, duplicate detection and dead-lettering belong to the transport and dispatch layer, and reducers and the derivation of state belong to a projection handler that a contract names.
+
+## Where it is enforced
+
+- In `omnibase_infra`, `EnumDlqFailureClass` (`src/omnibase_infra/enums/enum_dlq_failure_class.py`) names why a message was dead-lettered, such as `PUBLISHER_MALFORMED` (the payload failed validation for every candidate model), which the dispatch engine assigns.
+
+## Current limits
+
+- In `omnibase_infra`, `RuntimeHostProcess` (`src/omnibase_infra/runtime/runtime_host_process.py`) owns the event bus and routes incoming envelopes to handlers in the same process, so this principle is about which code owns which step, not about running them in separate services.
+
+## Related records
+
+- [PIVOT-0001: Ingestion Is Not Interpretation](../pivots/PIVOT-0001-ingestion-is-not-interpretation.md) records where this principle came from.
+- [ADR-0003: Registration Runtime / Registry Boundary](../adrs/ADR-0003-registration-runtime-registry-boundary.md) and [ADR-0004: Registry-Owned Consumer Surface](../adrs/ADR-0004-registry-owned-consumer-surface.md) apply it.
+- [Message Dispatch Engine Architecture](../architecture/message-dispatch-engine.md) and [Dead Letter Queue (DLQ) Message Format](../architecture/dlq-message-format.md) describe the dispatch and dead-letter side of the line.
+- [Systems Must Be Deterministic Under Replay](deterministic-under-replay.md) is the neighbouring principle.

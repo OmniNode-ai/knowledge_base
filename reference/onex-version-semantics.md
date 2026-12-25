@@ -60,9 +60,9 @@ This document clarifies the semantics, usage, and update guidelines for both ver
 | **Type** | `ClassVar[ModelSemVer]` | `ModelSemVer` (Pydantic Field) |
 | **Scope** | Entire model class | Individual instance |
 | **Purpose** | Schema stability tracking | Instance version tracking |
-| **Set By** | Developers (class definition) | Runtime (instance creation) |
-| **Mutable** | No (class constant) | No (frozen model) |
-| **Used By** | Code generators, API clients | ONEX validation, auditing |
+| **Set By** | Developers (class definition) | Contract author (a required field supplied in the contract YAML for most subcontracts) |
+| **Mutable** | No (class constant) | No on frozen models |
+| **Used By** | Documentation marker for reviewers; no code generator or runtime check reads it | ONEX validation, auditing |
 | **Updated When** | Interface/schema changes | Instance data changes |
 | **Visibility** | Class-level metadata | Instance data |
 
@@ -155,12 +155,7 @@ class ModelCachingSubcontract(BaseModel):
 
 ### Code Generation Dependency
 
-**CRITICAL**: Code generators rely on `INTERFACE_VERSION` to:
-
-1. **Detect breaking changes**: Prevent incompatible code generation
-2. **Lock interfaces**: Ensure stability guarantees are met
-3. **Version API clients**: Generate version-specific clients
-4. **Validate contracts**: Ensure schema compliance
+`INTERFACE_VERSION` records the schema revision of a model class for humans and reviewers. No code generator or runtime check reads it today.
 
 **Locked Interface Example** (from subcontract headers):
 
@@ -205,10 +200,10 @@ The **version field** tracks the **version of a specific model instance** for:
 
 ### Characteristics
 
-- **Instance-specific**: Each instance has its own version
-- **Runtime-set**: Initialized when instance is created
-- **Frozen**: Cannot be changed after creation (Pydantic frozen models)
-- **User-controlled**: Set by application logic, not framework
+- **Instance-specific**: Each contract instance carries its own version
+- **Contract-supplied**: Required for most subcontract models (the caching and FSM subcontracts have no default); a few (compute, effect) fall back to 1.0.0
+- **Frozen on frozen models**: Cannot be changed after creation on a frozen Pydantic model (for example the FSM subcontract); not every model is frozen
+- **User-controlled**: Set in the contract YAML, not by the framework
 - **Independent**: Not related to `INTERFACE_VERSION`
 
 ### When to Update
@@ -431,60 +426,7 @@ class ModelCachingSubcontract(BaseModel):
 
 ### Interface Stability Contract
 
-**Code generators depend on `INTERFACE_VERSION` for**:
-
-1. **Breaking Change Detection**
-   ```python
-   # Code generator checks INTERFACE_VERSION before generating
-   if model.INTERFACE_VERSION.major > expected_major:
-       raise IncompatibleSchemaError("Breaking change detected")
-   ```
-
-2. **Versioned Client Generation**
-   ```python
-   # Generated client code includes version check
-   class FSMSubcontractClient_v1:
-       COMPATIBLE_VERSIONS = ["1.0.0", "1.1.0", "1.2.0"]  # Major version 1.x.x
-
-       def validate_compatibility(self, instance):
-           if instance.INTERFACE_VERSION.major != 1:
-               raise IncompatibleVersionError()
-   ```
-
-3. **Schema Locking**
-   ```python
-   """
-   VERSION: 1.0.0 - INTERFACE LOCKED FOR CODE GENERATION
-
-   STABILITY GUARANTEE:
-   - All fields, methods, and validators are stable interfaces
-   - New optional fields may be added in minor versions only
-   - Existing fields cannot be removed or have types/constraints changed
-   """
-   ```
-
-### Version Validation in Code Generation
-
-**Best Practice**: Code generators should validate both versions:
-
-```python
-def validate_model_compatibility(model_class, instance):
-    """Validate model compatibility for code generation."""
-
-    # Check class-level interface version
-    if model_class.INTERFACE_VERSION.major != EXPECTED_MAJOR:
-        raise IncompatibleInterfaceError(
-            f"Interface version {model_class.INTERFACE_VERSION} "
-            f"incompatible with expected major version {EXPECTED_MAJOR}"
-        )
-
-    # Check instance-level version for data compatibility
-    if instance.version.major > model_class.INTERFACE_VERSION.major:
-        warn(
-            f"Instance version {instance.version} is newer than "
-            f"interface version {model_class.INTERFACE_VERSION}"
-        )
-```
+`INTERFACE_VERSION` records the schema revision of a model class for humans and reviewers. No code generator or runtime check reads it today.
 
 ---
 
@@ -612,9 +554,9 @@ fsm = ModelFSMSubcontract(
 ### ❌ Mistake 4: Modifying version Field After Creation
 
 ```python
-# WRONG: Attempting to modify frozen field
-config = ModelCachingSubcontract(
-    caching_enabled=True,
+# WRONG: Attempting to modify the field of a frozen model such as ModelFSMSubcontract
+config = ModelFSMSubcontract(
+    ...,  # other required fields
     version=ModelSemVer(major=1, minor=0, patch=0),
 )
 
@@ -643,7 +585,7 @@ new_config = ModelCachingSubcontract(
 **All ONEX-compliant models MUST**:
 
 1. **Define `INTERFACE_VERSION`** as `ClassVar[ModelSemVer]`
-2. **Include `version` field** as `ModelSemVer` with default factory
+2. **Include a `version: ModelSemVer` field** (subcontract models carry one)
 3. **Follow semantic versioning** for both versions
 4. **Document version changes** in module docstring
 5. **Maintain version consistency** across schema and instance versions
@@ -683,7 +625,7 @@ class ModelMySubcontract(BaseModel):
 # uv run python scripts/validate_versions.py --check-consistency
 ```
 
-**Note**: These validation scripts are proposed enhancements. Currently, version field compliance is enforced through code review and type checking (mypy strict mode).
+**Note**: These validation scripts are proposed enhancements. Version fields must use structured `ModelSemVer`; the `validate-string-versions` pre-commit hook rejects string versions such as `"1.0.0"` in contract YAML. Contracts carry a required `contract_version` and an optional `node_version`, both written as `{major, minor, patch}` mappings; string literals are rejected.
 
 ---
 

@@ -14,7 +14,7 @@ refs: []
 
 # Execution Corpus Guide
 
-**Version**: 0.4.0 | **Status**: Complete
+Available since omnibase_core 0.4.0.
 
 ---
 
@@ -287,13 +287,11 @@ corpus = ModelExecutionCorpus(
     description="Test fixtures for CI",
 )
 
-# Build manifest (example - actual fields depend on your setup)
+# Build manifest (example - only node_identity and contract_identity are
+# required; the other fields have defaults)
 manifest = ModelExecutionManifest(
     node_identity=node_identity,
     contract_identity=contract_identity,
-    input_snapshot=input_data,
-    output_snapshot=output_data,
-    timing=timing_info,
 )
 
 # Add to corpus
@@ -361,63 +359,43 @@ materialized_corpus = ModelExecutionCorpus(
 
 Combine multiple corpora for comprehensive testing:
 ```python
-# Merge two corpora
-combined_executions = (*corpus_a.executions, *corpus_b.executions)
-combined_refs = (*corpus_a.execution_ids, *corpus_b.execution_ids)
-
-merged_corpus = ModelExecutionCorpus(
-    name="combined-regression-suite",
-    version="1.0.0",
-    source="mixed",
-    description=f"Merged from {corpus_a.name} and {corpus_b.name}",
-    executions=combined_executions,
-    execution_ids=combined_refs,
-)
+# Merge two corpora (metadata is taken from corpus_a; execution_ids and tags are deduplicated)
+merged_corpus = corpus_a.merge(corpus_b)
 
 print(f"Merged corpus: {merged_corpus.execution_count} total executions")
 ```
 
 ### Running Replay Tests
 
-Integrate corpus with replay testing framework:
+Replay a corpus with `ServiceCorpusReplayOrchestrator`:
 ```python
-async def run_corpus_replay(
-    corpus: ModelExecutionCorpus,
-    executor: HandlerExecutor,
-) -> ReplayResults:
-    """Execute all corpus manifests and compare outputs."""
+from omnibase_core.models.replay import ModelCorpusReplayConfig
+from omnibase_core.pipeline.replay.runner_replay_executor import ExecutorReplay
+from omnibase_core.services.replay.service_corpus_replay_orchestrator import (
+    ServiceCorpusReplayOrchestrator,
+)
 
-    # Validate corpus before replay
-    corpus.validate_for_replay()
+orchestrator = ServiceCorpusReplayOrchestrator(ExecutorReplay())
+config = ModelCorpusReplayConfig(concurrency=4, fail_fast=False)
 
-    results = []
-    for manifest in corpus.executions:
-        # Re-execute with same inputs
-        actual_output = await executor.execute(
-            handler_id=manifest.node_identity.handler_descriptor_id,
-            input_data=manifest.input_snapshot,
-            replay_context=manifest.replay_context,
-        )
+# replay() validates the corpus, then replays its materialized executions
+result = await orchestrator.replay(corpus, config)
 
-        # Compare with expected output
-        expected_output = manifest.output_snapshot
-        is_match = compare_outputs(actual_output, expected_output)
-
-        results.append(ReplayResult(
-            manifest_id=manifest.manifest_id,
-            matched=is_match,
-            expected=expected_output,
-            actual=actual_output,
-        ))
-
-    return ReplayResults(results=results)
+print(f"All successful: {result.all_successful}")
+print(f"Successful: {result.successful}, failed: {result.failed}, skipped: {result.skipped}")
 ```
+
+`ModelCorpusReplayConfig` also accepts `config_overrides`, `subset_filter`, `max_retries`, `retry_delay_ms` and `progress_callback`. `replay()` returns a `ModelCorpusReplayResult`.
 
 ---
 
 ## Statistics and Analysis
 
 ### Getting Corpus Statistics
+
+`get_statistics()`, `get_time_range()`, `get_executions_by_handler()`, `get_successful_executions()` and `get_failed_executions()` operate on the materialized `executions` only. In reference or mixed mode the manifests referenced by `execution_ids` are not counted, so `stats.total_executions` can differ from `corpus.execution_count`, and `get_statistics()` on a reference-mode corpus returns all zeros. Resolve the references to manifests first if you need statistics over the whole corpus.
+
+`handler_distribution` skips manifests whose `handler_descriptor_id` is `None`, so its counts can sum to less than `total_executions`.
 
 ```python
 stats = corpus.get_statistics()
@@ -529,9 +507,5 @@ handlers = corpus.get_unique_handlers()
 - **Source Code**: `omnibase_core.models.replay.model_execution_corpus`
 - **Manifest Model**: `omnibase_core.models.manifest.model_execution_manifest`
 - **Replay Context**: `omnibase_core.models.replay.model_replay_context`
-- **Related Model**: See `omnibase_core.models.replay.model_execution_corpus`
-
----
-
-**Documentation Version**: 1.0.0
-**Framework Version**: omnibase_core 0.4.0+
+- **Replay Orchestrator**: `omnibase_core.services.replay.service_corpus_replay_orchestrator`
+- **Replay Config**: `omnibase_core.models.replay.model_corpus_replay_config`

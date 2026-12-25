@@ -30,12 +30,12 @@ pip install omnibase-spi
 
 ## Important: SPI vs Implementation
 
-**`omnibase_spi` defines protocols (interfaces), not implementations.** The examples below demonstrate how to work with these protocol interfaces. Helper functions like `get_service_registry()`, `get_workflow_orchestrator()`, and `get_mcp_registry()` are **implementation-specific factories** provided by `omnibase_infra` or your own application code.
+**`omnibase_spi` defines protocols (interfaces), not implementations.** The examples below demonstrate how to work with these protocol interfaces. Helper functions like `get_service_registry()`, `get_workflow_orchestrator()`, and `get_mcp_registry()` are **placeholders** for however your application obtains an implementation; this package ships no factories. `omnibase_core` provides a service-registry implementation of `ProtocolServiceRegistry`.
 
 For concrete implementations, see:
 
-- **`omnibase_infra` (in the omnibase_spi repository)** - Reference implementations
-- **`omnibase_core` (in the omnibase_spi repository)** - Pydantic models and core types
+- **`omnibase_core`** - A separate package: Pydantic models, core types, and the container/registry implementation
+- **`omnibase_infra`** - A separate package: the runtime adapters
 
 ## Basic Usage
 
@@ -45,7 +45,7 @@ For concrete implementations, see:
 from omnibase_spi.protocols.container import ProtocolServiceRegistry
 from omnibase_spi.protocols.core import ProtocolLogger
 
-# Factory function - implementation provided by omnibase_infra
+# Placeholder - obtain an implementation from your application
 registry: ProtocolServiceRegistry = get_service_registry()
 await registry.register_service(
     interface=ProtocolLogger,
@@ -56,7 +56,11 @@ await registry.register_service(
 
 # Resolve the service
 logger = await registry.resolve_service(ProtocolLogger)
-await logger.log("INFO", "Hello, ONEX SPI!")
+await logger.emit(
+    level="info",
+    message="Hello, ONEX SPI!",
+    correlation_id=uuid4(),
+)
 ```
 
 ### Workflow Orchestration
@@ -64,15 +68,17 @@ await logger.log("INFO", "Hello, ONEX SPI!")
 ```python
 from omnibase_spi.protocols.workflow_orchestration import ProtocolWorkflowOrchestrator
 
-# Factory function - implementation provided by omnibase_infra
+# Placeholder - obtain an implementation from your application
 orchestrator: ProtocolWorkflowOrchestrator = get_workflow_orchestrator()
-workflow = await orchestrator.start_workflow(
-    workflow_type="order-processing",
-    instance_id=UUID("123e4567-e89b-12d3-a456-426614174000"),
-    initial_data={"order_id": "ORD-12345"}
+# `parameters` is a ProtocolWorkflowParameters supplied by your application
+result = await orchestrator.orchestrate_operation(
+    operation_type="order-processing",
+    scenario_id="ORD-12345",
+    correlation_id=uuid4(),
+    parameters=parameters,
 )
 
-print(f"Workflow state: {workflow.current_state}")
+print(f"Workflow result: {result}")
 ```
 
 ### MCP Tool Execution
@@ -80,12 +86,14 @@ print(f"Workflow state: {workflow.current_state}")
 ```python
 from omnibase_spi.protocols.mcp import ProtocolMCPRegistry
 
-# Factory function - implementation provided by omnibase_infra
+# Placeholder - obtain an implementation from your application
 mcp_registry: ProtocolMCPRegistry = get_mcp_registry()
 result = await mcp_registry.execute_tool(
     tool_name="text_generation",
     parameters={"prompt": "Hello world"},
-    correlation_id=UUID("req-abc123")
+    correlation_id=uuid4(),
+    timeout_seconds=None,
+    preferred_subsystem=None,
 )
 
 print(f"Tool result: {result}")

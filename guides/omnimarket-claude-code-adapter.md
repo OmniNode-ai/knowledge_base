@@ -32,7 +32,9 @@ the corresponding completion event. **No business logic lives in the wrapper.**
 | File | Purpose |
 |------|---------|
 | `aislop_sweep_SKILL.md` | Example wrapper for the aislop-sweep node |
+| `agent-performance-review_SKILL.md` | Second example wrapper, for the agent-performance-review node |
 | `template_SKILL.md` | Generic template with placeholders for new skills |
+| `delegate.py` | Transport bridge for delegation; routes through the `runtime_dispatch` contract fields (`command_topic`, `terminal_events.success` and `.failure`) and waits for the correlated terminal event |
 
 ## Wrapper responsibilities
 
@@ -44,8 +46,9 @@ the corresponding completion event. **No business logic lives in the wrapper.**
    each invocation to track request/response pairs on the bus.
 4. **Event publishing** — Publish the command event to the node's `subscribe_topics`
    topic with the assembled payload and correlation ID.
-5. **Completion monitoring** — Listen on the node's `publish_topics` topic, filtering
-   by correlation ID, with a configurable timeout.
+5. **Completion monitoring** — Listen on the node's completion topic (the contract's
+   `terminal_event`, or `event_bus.publish_topics[0]` when no `terminal_event` is
+   declared), filtering by correlation ID, with a configurable timeout.
 6. **Output formatting** — Transform the completion event payload into Claude Code's
    expected output format (markdown tables, status summaries, etc.).
 7. **Timeout and error handling** — If no completion event arrives within the node's

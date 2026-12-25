@@ -796,7 +796,7 @@ routing:
   epic: "Canary-to-Routing Feedback Loop"
   notes: >
     Tasks 1-5 are engineering in omnimarket.
-    Task 6 is product/planning in omni_home.
+    Task 6 is product/planning in the workspace registry.
     Tasks 1-4 are sequential. Task 5 depends on 1-4.
     Task 6 can start after Task 5 passes.
 ```

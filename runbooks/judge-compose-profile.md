@@ -35,13 +35,17 @@ operator approval.
 Runtime policy comes from `docker/runtime-policy.env`, which is generated from
 `contracts/services/runtime_policy.contract.yaml`.
 
+The compose file uses the `!override` tag, which needs Docker Compose v2.24.4 or newer.
+
 Judge-provided secrets and local credentials come from
 `docker/judge.env.example`. Copy it to a local ignored env file and replace:
 
+- `JUDGE_REDPANDA_ADVERTISE_HOST`, the address off-host producers reach the judge
+  broker on (Kafka is published on host port 59092)
 - `GEMINI_API_KEY`
 - `GOOGLE_API_KEY`, usually the same value as `GEMINI_API_KEY` for the Gemini
   judge route
-- `OPEN_ROUTER_API_KEY` only for OpenRouter fallback testing
+- `OPENROUTER_API_KEY` only for OpenRouter fallback testing
 - `LLM_GLM_API_KEY` only for GLM fallback testing
 - `GITHUB_TOKEN` and `LINEAR_API_KEY` only for effects that create PRs or tickets
 - `OMNICLAUDE_SKILLS_DIR`, required by compose, pointing at the host skills tree
@@ -108,7 +112,7 @@ contract overlay. Do not edit source to route around local endpoint failures.
 
 OpenRouter key name mismatch:
 The logical ref is `llm.openrouter.api_key`; the env source path is
-`OPEN_ROUTER_API_KEY`.
+`OPENROUTER_API_KEY`.
 
 Stale overlay:
 Regenerate and verify runtime policy before rendering:

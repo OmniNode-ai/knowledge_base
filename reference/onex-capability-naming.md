@@ -151,29 +151,15 @@ storage.time_series         # Acceptable
 
 ## Version Suffix
 
-Capability names can include an optional version suffix for capability versioning:
+Capability names carry no version suffix: the `@` character is rejected by the validator. A capability version constraint is expressed in the separate `version_range` field of `ModelCapabilityDependency` (an optional string of at most 128 characters):
 
-### Format
-
-```text
-<domain>.<type>@<semver>
+```python
+version_range=">=1.0.0 <2.0.0"
+version_range="^1.2.3"
+version_range="~1.2.3"
 ```
 
-### Examples
-
-```text
-llm.text-embedding@1.0.0        # Specific version
-storage.vector@2.1.0            # Major version 2
-database.relational@1.0.0       # Versioned database capability
-```
-
-### When to Use Version Suffixes
-
-- **Breaking changes**: When a capability API changes incompatibly
-- **Feature gates**: When new features require explicit opt-in
-- **Migration paths**: When supporting multiple versions during transitions
-
-**Note**: Version suffixes are optional. Most capabilities do not require explicit versioning when changes are backward-compatible.
+A `.v1` token can still appear as a variant (`llm.text-embedding.v1`).
 
 ---
 
@@ -228,7 +214,7 @@ database.relational@1.0.0       # Versioned database capability
 | `.database.relational` | Leading dot | `database.relational` |
 | `database.relational.` | Trailing dot | `database.relational` |
 | `database relational` | Spaces not allowed | `database.relational` |
-| `database@relational` | @ in wrong position | `database.relational@1.0.0` |
+| `database@relational` | `@` not allowed | `database.relational` |
 | `db` | Too short (< 3 chars) | `database.relational` |
 
 ---
@@ -358,11 +344,11 @@ dep = ModelCapabilityDependency(
 
 ## Related Documentation
 
-- **Naming Conventions**: `docs/conventions/NAMING_CONVENTIONS.md` - General ONEX naming patterns
+- **Naming Conventions**: [onex-naming-conventions.md](onex-naming-conventions.md) - General ONEX naming patterns
 - **ModelCapabilityDependency**: `src/omnibase_core/models/capabilities/model_capability_dependency.py` - Implementation reference
 - **ModelRequirementSet**: `src/omnibase_core/models/capabilities/model_capability_requirement_set.py` - Requirement constraints
-- **Pydantic Best Practices**: `docs/conventions/PYDANTIC_BEST_PRACTICES.md`
+- **Pydantic Best Practices**: [onex-pydantic-best-practices.md](../guides/onex-pydantic-best-practices.md)
 
 ---
 
-**Project**: omnibase_core v0.4.0
+**Project**: omnibase_core (`ModelCapabilityDependency` added in 0.4.0)

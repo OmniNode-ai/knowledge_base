@@ -10,14 +10,14 @@ topics:
 refs: []
 ---
 
-<!-- Migrated from omnimarket:docs/reference/node-metadata.md on 2026-09-01 -->
-
 # Node Metadata Reference
 
 Every direct node package should have a `metadata.yaml` file beside its
 `contract.yaml`.
 
 ## Required Fields
+
+The example below shows the usual set. The schema (`MetadataSchema`) requires only `name`, `version` and `description`; `omnibase_core_compat`, `entry_points`, `capabilities`, `dependencies`, `authors`, `license` and `tags` all have defaults. The dependency check additionally needs `dependencies` to cover the node's own imports. The `omnibase_core` pins in the example are illustrative; many newer nodes pin a newer range such as `>=0.47.28,<0.48.0`.
 
 ```yaml
 name: node_example
@@ -58,7 +58,7 @@ deprecated_reason: null
 ```
 
 Use these fields when a node is part of a domain package or when wrapper
-generation needs a user-facing name and entry flags.
+generation needs a user-facing name and entry flags. `node_role` is an enum (`inventory`, `triage`, `fix`, `probe`, `report`, `orchestrator`, `reducer`, `effect`, `compute`, `internal`), and `entry_flags` is meaningful only for `orchestrator` nodes. The schema does not forbid extra keys; some real files also carry an `ownership:` block.
 
 ## Capability Fields
 
@@ -70,7 +70,7 @@ generation needs a user-facing name and entry flags.
 | `requires_repo` | Needs a checked-out repository path. |
 | `requires_secrets` | Needs secrets or credentials. |
 | `requires_docker` | Needs Docker host access. |
-| `side_effect_class` | One of `read_only`, `mutating`, `deploy`, or `release`. |
+| `side_effect_class` | A free-text label for the node's side effects; there is no enum. The schema default is `read_only`. Values in use include `none`, `pure`, `read_only`, `write`, `write_db`, `external_io`, `filesystem_write` and `effectful`. |
 
 Set capabilities conservatively. A missing prerequisite should fail clearly
 rather than silently degrading.

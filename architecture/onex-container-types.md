@@ -12,12 +12,10 @@ refs: []
 
 <!-- Migrated from omnibase_core:docs/architecture/CONTAINER_TYPES.md on 2026-09-02 -->
 
-> **Note**: For authoritative coding standards, see CLAUDE.md.
-
 # Container Types in omnibase_core
 
 **Status**: ✅ Complete
-**Version**: 0.4.0
+**Applies to**: omnibase_core 0.47.x
 
 ---
 
@@ -91,7 +89,7 @@ config_value.validate_with(
 **Example**:
 ```python
 from omnibase_core.models.container.model_onex_container import ModelONEXContainer
-# v0.3.6+: Core-native protocol imports
+# Core-native protocol imports
 from omnibase_core.protocols import ProtocolLoggerLike
 
 # Create DI container
@@ -219,7 +217,7 @@ Are you writing a node class?
 
 ## Protocol Compliance (omnibase_core.protocols)
 
-> **Note (v0.3.6+)**: Protocol definitions are now Core-native in `omnibase_core.protocols`.
+> **Note**: Protocol definitions are now Core-native in `omnibase_core.protocols`.
 
 ### ModelContainer[T] Protocol Implementations
 
@@ -231,10 +229,12 @@ Are you writing a node class?
 
 ### ModelONEXContainer Protocol Implementations
 
-`ModelONEXContainer` implements:
-- `ProtocolServiceResolver` - Service resolution
-- `ProtocolLifecycleManager` - Lifecycle management
-- `ProtocolServiceRegistry` - Service registration
+`ModelONEXContainer` is a plain class (not a Pydantic model). It resolves services
+by protocol type through `get_service_async()` (preferred in async code) and the
+synchronous `get_service()` / `get_service_sync()`; it also offers
+`get_service_optional()`, an optional performance cache and a service registry.
+It does not itself implement `ProtocolServiceResolver` or `ProtocolLifecycleManager`;
+those protocols live in omnibase_spi.
 
 ---
 
@@ -245,9 +245,11 @@ Are you writing a node class?
 Nodes are thin coordination shells. Business logic belongs in handlers, not in `process()`.
 
 ```python
+from typing import Any
+
 from omnibase_core.infrastructure.node_core_base import NodeCoreBase
 from omnibase_core.models.container.model_onex_container import ModelONEXContainer
-# v0.3.6+: Core-native protocol imports
+# Core-native protocol imports
 from omnibase_core.protocols import ProtocolLoggerLike, ProtocolEventBus
 
 class NodeDataProcessor(NodeCoreBase):
@@ -260,19 +262,15 @@ class NodeDataProcessor(NodeCoreBase):
         self.logger = container.get_service(ProtocolLoggerLike)
         self.event_bus = container.get_service(ProtocolEventBus)
 
-        # Resolve handler from registry -- handler owns the business logic
-        self.handler = container.get_service("handler_registry").get(
-            self.contract.handler_id
-        )
-
-    async def process(self, input_data: ModelComputeInput) -> ModelHandlerOutput:
-        # Node coordinates; handler computes
-        return await self.handler.execute(input_data)
+    async def process(self, input_data: Any) -> Any:
+        # Node coordinates; the handler owns the business logic
+        # (see onex-contract-system.md for contract-driven handler routing)
+        ...
 ```
 
 **Key principle**: The node resolves services from `ModelONEXContainer` and delegates
 execution to its handler. The handler contains the actual business logic. See the
-Handler Contract Guide for handler authoring details.
+[Handler Authoring Guide](../guides/handler-authoring-guide.md) for handler authoring details.
 
 ### Example 2: Configuration Value (Use ModelContainer[T])
 
@@ -425,10 +423,9 @@ async def test_service_resolution():
 
 ## Related Documentation
 
-- Dependency Injection Architecture - Full DI patterns
-- Models API Reference - Complete model API
-- Node Building Guide - Node construction patterns
-- Error Handling Best Practices
+- [Dependency Injection Architecture](onex-dependency-injection.md) - Full DI patterns
+- [Models API Reference](../reference/omnibase-core-api-models.md) - Complete model API
+- [Node Building Guide](../guides/onex-node-building-overview.md) - Node construction patterns
 
 ---
 

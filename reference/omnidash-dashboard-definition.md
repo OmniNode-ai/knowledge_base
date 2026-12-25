@@ -10,7 +10,7 @@ refs: [reference/omnidash-component-manifest.md, architecture/omnidash-composabl
 # OmniDash DashboardDefinition Schema
 
 **Owner:** `omnidash`
-**Verification:** `npm run check`
+**Verification:** `npm run check` (type-check only); `npm run test:run -- shared/types/dashboard.test.ts`
 **Source of truth:** `shared/types/dashboard.ts`
 
 ---
@@ -21,7 +21,7 @@ A saved dashboard is represented as a `DashboardDefinition` JSON document. Dashb
 
 - Serializable — exportable and importable as JSON files.
 - Versioned — the `schemaVersion` field tracks the definition schema version.
-- Validated on load — `config` values for each layout item are validated against the widget's `configSchema`.
+- Structurally checked on load — `parseDashboardDefinition` checks each layout item; per-widget `config` is validated against the widget's `configSchema` in the Configure Widget form.
 
 ---
 
@@ -29,7 +29,7 @@ A saved dashboard is represented as a `DashboardDefinition` JSON document. Dashb
 
 ```typescript
 interface DashboardDefinition {
-  id: string;                    // UUID — unique dashboard identifier
+  id: string;                    // unique dashboard identifier (`dash-<uuid>` from createId)
   schemaVersion: '1.0';          // definition schema version
   name: string;                  // human-readable name (required, non-empty)
   description?: string;          // optional description
@@ -57,30 +57,32 @@ interface DashboardDefinition {
 
 Invalid definitions return `{ valid: false, errors: string[] }` rather than throwing.
 
+`parseDashboardDefinition(unknown)` is the tolerant variant used at I/O boundaries (layout persistence and the dashboard service): it checks the top-level fields and every layout item, and checks that `config` is an object. `createEmptyDashboard(name, author)` builds a new empty definition.
+
 ---
 
 ## DashboardLayoutItem
 
 ```typescript
 interface DashboardLayoutItem {
-  i: string;                // UUID — grid item key (unique within the dashboard)
+  i: string;                // grid item key (unique within the dashboard)
   componentName: string;    // registry key — must match a ComponentManifest name
-  componentVersion: string; // semver — matched against manifest version
+  componentVersion: string; // semver — the manifest version the item was placed against (not currently compared)
   x: number;                // grid column (0-indexed)
   y: number;                // grid row (0-indexed)
   w: number;                // width in grid units (> 0)
   h: number;                // height in grid units (> 0)
-  config: Record<string, unknown>; // validated against the widget's configSchema
+  config: Record<string, unknown>; // per-widget settings; checked against configSchema by the Configure Widget form
 }
 ```
 
-The `config` field is validated against the matching `ComponentManifest.configSchema` on load. Invalid configs are rejected with a diagnostic — not silently accepted. A layout item with a missing or wrong config key fails to load with an explicit error.
+On load, `parseDashboardDefinition` checks that every layout item is structurally valid and that `config` is an object. Per-widget `config` is validated against `ComponentManifest.configSchema` by the Configure Widget form; `ComponentRegistry.validateConfig` (a restricted type check) exists but is not currently called when a saved dashboard loads.
 
 ---
 
 ## Schema Versioning
 
-The `schemaVersion` field is `'1.0'` for all current dashboards. When the schema evolves (new required fields, changed semantics), the version increments. The registry reads this version to determine how to parse and migrate the definition.
+The `schemaVersion` field is `'1.0'` for all current dashboards. When the schema evolves (new required fields, changed semantics), the version is expected to increment. Any `schemaVersion` other than `'1.0'` is rejected ("Unsupported schemaVersion"); there is no migration step yet.
 
 Saved dashboard files in `./dashboard-layouts/` use `schemaVersion: '1.0'`. The directory is gitignored and local-only.
 
@@ -97,7 +99,7 @@ Saved dashboard files in `./dashboard-layouts/` use `schemaVersion: '1.0'`. The 
   "layout": [
     {
       "i": "item-1",
-      "componentName": "health-monitor",
+      "componentName": "readiness-gate",
       "componentVersion": "1.0.0",
       "x": 0,
       "y": 0,
@@ -107,14 +109,14 @@ Saved dashboard files in `./dashboard-layouts/` use `schemaVersion: '1.0'`. The 
     },
     {
       "i": "item-2",
-      "componentName": "cost-trend",
+      "componentName": "cost-trend-panel",
       "componentVersion": "1.0.0",
       "x": 6,
       "y": 0,
       "w": 6,
       "h": 4,
       "config": {
-        "dimension": "2d",
+        "granularity": "day",
         "style": "area"
       }
     }

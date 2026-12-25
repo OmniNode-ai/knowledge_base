@@ -169,6 +169,8 @@ class NodePriceCalculator(NodeCoreBase):
 
 Nodes are thin shells. The `__init__` method calls `super().__init__(container)` and nothing else. Business logic belongs in handlers, resolved through the contract system.
 
+`NodeCoreBase` and the `Node*` subclasses are the legacy base classes in `omnibase_core`. New product nodes are plain classes whose handler has the typed `handle(self, request: ModelX) -> ModelY` signature, and the container is used only inside the factory that builds the handler. See [Repository Map and Runtime Concepts](./repository-map-and-runtime-concepts.md).
+
 ---
 
 ## ServiceRegistry
@@ -178,7 +180,7 @@ The `ServiceRegistry` is the engine behind protocol-based resolution. It lives i
 ### Capabilities
 
 - Register services by interface type, existing instance, or factory
-- Lifecycle management: singleton, transient (v2.0), scoped (v2.0)
+- Lifecycle management: singleton and transient (transient needs a factory registered with `register_factory`); scoped, pooled, lazy and eager are declared in `EnumServiceLifecycle` but are not yet resolvable
 - Service resolution by protocol interface or by name
 - Health monitoring and status reporting
 - Performance metrics tracking
@@ -395,15 +397,15 @@ service = container.get_service(object, service_name="contract_validator_registr
 Handlers are resolved through the contract system, not through direct DI container calls. The flow is:
 
 1. A node's YAML contract specifies its handler binding.
-2. `NodeCoreBase.__init__` loads the contract and calls `resolve_handler()`.
-3. `resolve_handler()` returns a `HandlerCallable` or `LazyLoader`.
+2. When the node is initialized (`await node.initialize()`), `NodeCoreBase` loads the contract and resolves any `protocol_dependencies`. When the node processes input, `NodeCompute` and `NodeEffect` look up the contract's `handler_routing.default_handler` and resolve its `callable` path with `resolve_handler()`.
+3. `resolve_handler()` takes a `"module.path:callable"` string and returns a `HandlerCallable`, or a `LazyLoader` when called with `eager=False`.
 4. The handler callable receives the container for its own service resolution.
 
 ```python
 from omnibase_core.resolution.resolver_handler import resolve_handler, HandlerCallable
 
-# Called internally by NodeCoreBase during initialization
-handler: HandlerCallable = resolve_handler(contract_data, container)
+# Called internally by NodeCompute and NodeEffect when they process input
+handler: HandlerCallable = resolve_handler("myapp.handlers:handle_price")
 ```
 
 Handlers themselves may use the container to resolve their own dependencies:
@@ -413,13 +415,13 @@ class PriceCalculatorHandler:
     def __init__(self, container: ModelONEXContainer) -> None:
         self.cache = container.get_service_optional(ProtocolComputeCache)
 
-    async def execute(self, input_data: PriceInput) -> PriceOutput:
+    async def handle(self, request: PriceInput) -> PriceOutput:
         # Handler owns all business logic
         if self.cache:
-            cached = self.cache.get(input_data.product_id)
+            cached = self.cache.get(request.product_id)
             if cached:
                 return cached
-        result = self._calculate_price(input_data)
+        result = self._calculate_price(request)
         return result
 ```
 
@@ -443,14 +445,14 @@ At node initialization, the framework calls `resolve_protocol_dependencies()`, w
 
 1. Iterates over `contract.protocol_dependencies`.
 2. Resolves each protocol from the `ModelONEXContainer`.
-3. Binds resolved instances to `self.protocols.<bind_name>`.
+3. Binds resolved instances to `self.protocols.<bind_name>`. The bind name is the dependency's `bind_as` value if set; otherwise it is the protocol name with the `Protocol` prefix removed and converted to snake_case (`ProtocolEventBus` binds as `event_bus`).
 4. Raises `ModelOnexError` for required protocols that cannot be resolved.
 5. Sets `None` for optional protocols that are unavailable.
 
 ```python
-# After initialization, access resolved protocols
-event_bus = self.protocols.ProtocolEventBus
-logger = self.protocols.ProtocolLogger
+# After initialization, access resolved protocols by bind name
+event_bus = self.protocols.event_bus
+logger = self.protocols.logger
 ```
 
 The `ModelProtocolDependency` model is defined in `src/omnibase_core/models/contracts/subcontracts/model_protocol_dependency.py`:
@@ -467,6 +469,8 @@ dep = ModelProtocolDependency(
 )
 ```
 
+The model also carries two optional fields: `bind_as` (the name used in the `self.protocols` namespace) and `lazy_import` (defer protocol resolution for cold-start optimization).
+
 ---
 
 ## Container Lifecycle
@@ -474,14 +478,14 @@ dep = ModelProtocolDependency(
 ### Creation and Configuration
 
 ```python
-# Factory function sets up configuration, warms caches
+# Factory function sets up configuration, and warms caches when enable_cache=True
 container = await create_model_onex_container(
     enable_cache=True,
     enable_service_registry=True,
 )
 ```
 
-The factory function loads configuration from environment variables and populates the base container's `config` provider with settings for logging, Consul, workflows, and database circuit breakers.
+The factory function loads configuration from environment variables and populates the base container's `config` provider with settings for logging, workflows, and database circuit breakers.
 
 ### Performance Monitoring
 
@@ -635,16 +639,18 @@ class NodePriceCalculator(NodeCoreBase):
         super().__init__(container)
 
     async def process(self, input_data: PriceInput) -> PriceOutput:
-        handler = resolve_handler(self.contract_data, self.container)
+        handler = resolve_handler("myapp.handlers:handle_price")
         return await handler(input_data)
 ```
 
-### Using get_service_sync in Async Code
+### Using get_service in Async Code
+
+`get_service()` is the synchronous alias for `get_service_sync()`. Inside async code, prefer `await get_service_async()`: the sync path blocks the calling task while it resolves the service on a short-lived helper thread.
 
 ```python
-# WRONG -- blocks the event loop
+# WRONG -- blocks the calling task
 async def my_async_function(container: ModelONEXContainer) -> None:
-    logger = container.get_service(ProtocolLoggerLike)  # Calls asyncio.run() internally
+    logger = container.get_service(ProtocolLoggerLike)  # Blocks while resolving on a helper thread
 
 # CORRECT -- use async variant
 async def my_async_function(container: ModelONEXContainer) -> None:
@@ -655,9 +661,9 @@ async def my_async_function(container: ModelONEXContainer) -> None:
 
 ## Related Documentation
 
-- Container Types -- ModelContainer[T] vs ModelONEXContainer with full examples
-- Contract System -- YAML contract definitions and validation
-- Type System -- Type conventions and protocol typing
-- ONEX Four-Node Architecture -- Node kinds and their roles
+- [Container Types](./onex-container-types.md) -- ModelContainer[T] vs ModelONEXContainer with full examples
+- [Contract System](./onex-contract-system.md) -- YAML contract definitions and validation
+- [Type System](./onex-type-system.md) -- Type conventions and protocol typing
+- [ONEX Four-Node Architecture](./onex-four-node-architecture.md) -- Node kinds and their roles
 - Node Building Guide -- How to build nodes
 - Error Handling Best Practices

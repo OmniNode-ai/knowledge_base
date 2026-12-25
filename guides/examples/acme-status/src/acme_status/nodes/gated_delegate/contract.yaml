@@ -1,0 +1,56 @@
+name: gated_delegate
+node_type: ORCHESTRATOR_GENERIC
+contract_version: {major: 1, minor: 0, patch: 0}
+node_version: {major: 0, minor: 1, patch: 0}
+
+input_model: acme_status.nodes.gated_delegate.models.model_gated_delegate_input.ModelGatedDelegateInput
+output_model: acme_status.nodes.gated_delegate.models.model_gated_delegate_output.ModelGatedDelegateOutput
+
+handler:
+  module: acme_status.nodes.gated_delegate.handlers.handler_gated_delegate
+  class: HandlerGatedDelegate
+  input_model: acme_status.nodes.gated_delegate.models.model_gated_delegate_input.ModelGatedDelegateInput
+handler_routing:
+  default_handler: acme_status.nodes.gated_delegate.handlers.handler_gated_delegate:HandlerGatedDelegate
+
+workflow_coordination:
+  workflow_definition:
+    workflow_metadata:
+      workflow_name: gated_delegate
+      workflow_version: {major: 1, minor: 0, patch: 0}
+      description: Check a service's status, then delegate a task only if it is healthy.
+    execution_graph:
+      nodes:
+        - node_id: check_status
+          node_type: EFFECT_GENERIC
+          description: Ask the status service how the named service is doing.
+          step_config:
+            node: status_check
+        - node_id: delegate
+          node_type: ORCHESTRATOR_GENERIC
+          description: The existing delegation workflow, run only when the check says healthy.
+          step_config:
+            node: node_delegate_skill_orchestrator
+    coordination_rules:
+      execution_mode: sequential
+      parallel_execution_allowed: false
+      failure_recovery_strategy: fail_fast
+      recovery_enabled: false
+
+terminal_event: onex.evt.acme_status.gated_delegate-completed.v1
+event_bus:
+  subscribe_topics:
+    - onex.cmd.acme_status.gated_delegate-requested.v1
+  publish_topics:
+    - onex.evt.acme_status.gated_delegate-completed.v1
+
+descriptor:
+  node_archetype: orchestrator
+  purity: impure
+  runtime_profiles: [effects]
+  idempotent: false
+  timeout_ms: 300000
+
+required_env:
+  - name: ACME_STATUS_URL
+    description: Base URL of the status service; no default

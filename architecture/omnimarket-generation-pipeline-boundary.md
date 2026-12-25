@@ -39,7 +39,7 @@ transport/lifecycle is owned by the runtime, not by a hand-rolled daemon.
 | Local tier (the former `consumer_local.py` subclass / Track B) | A routing intent, not a subclass: the local backend is the `local-coder` bifrost backend resolved from the routing-authority contract overlay. The local tier's zero-marginal cost basis comes from the canonical cost-pricing contract, not a hardcoded string. |
 | Cloud tier (the former `kafka_runner.py` daemon / Track A) | The cloud backend (e.g. `cloud-gemini-flash`) is resolved from the same routing-authority overlay when the escalation ladder advances. Transport/lifecycle (consume, produce, offset commit, graceful shutdown) is owned by the node runtime; the node only declares its topics in `contract.yaml` and implements `handle`. There is no raw `KafkaConsumer`/`KafkaProducer` and no signal handler in the node. |
 | Endpoint + api-key resolution | `resolve_generation_endpoint` resolves `endpoint_url + provider + served_model_id + api_key_ref` per-model from the bifrost delegation contract overlay keyed by the contract `endpoint_ref`. Endpoints are never read from an `LLM_*` environment variable; a shared bare env cannot serve multiple providers. Fail-closed on any missing field. |
-| Per-run inference cost | `_calculate_cost` prices measured tokens through the canonical cost-pricing contract (`omnimarket/cost/cost_pricing.yaml`) for `(provider, served_model_id)` — no hardcoded source constant. |
+| Per-run inference cost | `_calculate_cost` prices measured tokens through the canonical cost-pricing contract (`omnimarket/cost/cost_pricing.yaml`) for `(provider, served_model_id)` — no hardcoded source constant. A model with no contract entry is reported as unpriced (`None`), never as free. |
 | Usage-source provenance | `_aggregate_usage_source` returns MEASURED when any attempt carries provider-reported usage, otherwise ESTIMATED when any attempt is locally estimated, otherwise UNKNOWN; no silent ESTIMATED downgrade. |
 | Lifecycle / topics | Subscribe + publish topics are declared in `node_generation_consumer/contract.yaml` (`event_bus.subscribe_topics` / `publish_topics`); the node owns no transport literals. |
 
@@ -49,7 +49,7 @@ OmniMarket owns the canonical generation pipeline end to end through one node:
 
 | Node | Role | Boundary |
 | --- | --- | --- |
-| `node_generation_consumer` | Orchestrator | Generates an ONEX node from a natural-language task, validates it (invoking the canonical validator platform — it does not own validation logic), retries on failure, and emits the benchmark, deploy, and registration events. Endpoint/model/tier resolution is delegated to the routing authority; the node records the authority's decision and never selects the next model itself. |
+| `node_generation_consumer` | Orchestrator | Generates an ONEX node from a natural-language task, validates it (the model-class existence check is delegated to the canonical validator platform; the schema, syntax, and security checks stay node-local), retries on failure, returns a benchmark that the runtime publishes as the terminal event, and emits the deploy command and the node-registration event. Endpoint/model/tier resolution is delegated to the routing authority; the node records the authority's decision and never selects the next model itself. |
 
 ## Swappability and enforcement
 

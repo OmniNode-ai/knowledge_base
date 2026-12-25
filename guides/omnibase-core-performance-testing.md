@@ -437,8 +437,8 @@ class TestMyFeaturePerformance:
 ### Required Test Markers
 
 ```python
-@pytest.mark.performance  # Enable/disable performance tests
-@pytest.mark.slow         # CI splits slow tests separately
+@pytest.mark.performance  # Classifies the test as a performance test
+@pytest.mark.slow         # Marks long-running tests (>1s)
 @pytest.mark.timeout(120) # Prevent infinite loops
 ```
 
@@ -656,11 +656,11 @@ def benchmark_with_gc_control(func, iterations=100):
 # Run performance tests without parallel execution (-n 0 disables xdist)
 uv run pytest tests/performance/ -n 0 -v
 
-# Or mark tests as isolated to prevent parallel interference
-@pytest.mark.isolated
+# Or mark tests as serial to run them after the parallel tests finish
+@pytest.mark.serial
 ```
 
-> **Valid test markers**: `unit`, `integration`, `slow`, `performance`, `memory_intensive`, `isolated`. There is no `serial` marker -- use `-n 0` for sequential execution or `@pytest.mark.isolated` for test-level isolation.
+> **Valid test markers**: `unit`, `integration`, `slow`, `performance`, `memory_intensive`, `isolated`, `serial` (the full registered list is in `pyproject.toml` and `tests/conftest.py`). Use `@pytest.mark.serial` to run a test after the parallel tests finish, or `-n 0` to disable xdist.
 
 ### Handling Variance
 
@@ -682,19 +682,11 @@ def get_threshold(base_threshold_ms: float) -> float:
 threshold_ms = get_threshold(10.0)  # 10ms local, 20ms CI
 ```
 
+In this repository, `tests/performance/conftest.py` provides the multiplier instead: `get_perf_threshold_multiplier()` returns 1.5 when `CI_RUNNER_TYPE=self-hosted`, 1.25 when `CI=true`, and 1.0 otherwise. Use `ci_threshold(baseline)` for floors such as throughput (it divides the baseline by the multiplier) and `ci_upper_threshold(baseline)` for ceilings such as elapsed time (it multiplies the baseline).
+
 #### Retry on Flakiness
 
-```python
-# conftest.py
-import pytest
-
-@pytest.fixture(autouse=True)
-def retry_flaky_performance_tests(request):
-    """Retry performance tests on flakiness."""
-    if "performance" in request.keywords:
-        # Allow 2 retries for performance tests
-        request.config.option.maxfail = 3
-```
+The repository already retries failed tests through `--reruns=2 --reruns-delay=1` in `addopts` (`pyproject.toml`) and the `flaky` marker. Do not use `maxfail` for this: it stops a session after N failures and does not retry anything.
 
 ---
 
@@ -1021,16 +1013,7 @@ class TestPerformanceRegression:
 
 ### CI Configuration
 
-```yaml
-# .github/workflows/ci.yml
-- name: Run Performance Tests
-  run: |
-    uv run pytest tests/performance/ \
-      -m "performance and not manual" \
-      -n 0 \  # No parallelism for performance tests
-      --timeout=300 \
-      -v
-```
+Performance tests run in the normal unit shards, with thresholds relaxed through `CI_RUNNER_TYPE`; there is no separate performance job.
 
 ---
 
@@ -1053,23 +1036,7 @@ class TestPerformanceRegression:
 - Mean timing with multiple iterations
 - Memory measurement with psutil
 
-### Example 2: Source Node ID Overhead
-
-**Location**: `tests/performance/test_source_node_id_overhead.py`
-
-**What it tests**:
-- Creation time overhead (with/without optional field)
-- Serialization overhead
-- Memory footprint
-- Bulk operations (100-10,000 envelopes)
-
-**Key patterns**:
-- Warmup iterations (5 before measurement)
-- Mean and stdev reporting
-- Overhead percentage calculation
-- Absolute time validation
-
-### Example 3: Model Dependency Performance
+### Example 2: Model Dependency Performance
 
 **Location**: `tests/performance/contracts/test_model_dependency_performance.py`
 
@@ -1089,8 +1056,7 @@ class TestPerformanceRegression:
 
 ## Related Documentation
 
-- CI Monitoring Guide - CI performance monitoring
-- Parallel Testing - Test parallelization strategy
+- [Parallel Testing](omnibase-core-parallel-testing.md) - Test parallelization strategy
 - Keep current benchmark thresholds and rationale near the benchmark code that
   enforces them.
 
@@ -1115,7 +1081,7 @@ class TestPerformanceRegression:
 
 1. Run locally 10 times
 2. Calculate P95 + 2*StdDev
-3. Apply 2x CI multiplier
+3. Apply the CI multiplier (`ci_threshold` / `ci_upper_threshold`)
 4. Document in docstring
 5. Include current threshold rationale near the benchmark
 
@@ -1123,11 +1089,10 @@ class TestPerformanceRegression:
 
 1. Check if failure is consistent (regression) or sporadic (variance)
 2. Run locally to isolate CI vs code issue
-3. Profile with `--profile` if slow everywhere
-4. Use `git bisect` to find problematic commit
-5. Adjust threshold only if environment changed (CI upgrade, Pydantic update)
+3. Use `git bisect` to find problematic commit
+4. Adjust threshold only if environment changed (CI upgrade, Pydantic update)
 
 ---
 
 **Status**: Active - performance testing framework
-**Contact**: @omnibase_core-maintainers
+**Contact**: `@omnibase_core-maintainers`

@@ -1,6 +1,6 @@
 ---
 type: architecture
-status: accepted
+status: deprecated
 date: "2026-09-02"
 title: "Environment-Aware Topic Naming Pattern"
 topics: [omnibase-infra, environment, aware, topic]
@@ -10,6 +10,8 @@ refs: []
 <!-- Migrated from omnibase_infra:docs/patterns/ENVIRONMENT_TOPICS.md on 2026-09-02. -->
 
 # Environment-Aware Topic Naming Pattern
+
+> **Deprecated: this page describes the environment-aware topic format as it was, and is kept for reference.** It names the three-segment `onex.<domain>.<type>` form as canonical, while the platform's topics now use `onex.<kind>.<producer>.<event-name>.v<n>`, and the parser it documents does not recognise that form; the current topic naming is defined in `src/omnibase_infra/topics/platform_topic_suffixes.py` in the `omnibase_infra` repository.
 
 ## Overview
 

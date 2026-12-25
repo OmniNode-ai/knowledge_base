@@ -22,7 +22,11 @@ Advanced protocol design patterns for composing complex behaviors from simpler p
 > in `omnibase_spi.protocols.core`. `ProtocolPerformanceMetrics` is a
 > `types`-domain data protocol (`omnibase_spi.protocols.types`), not a
 > `core`-domain protocol — see `CORE.md` (in the omnibase_spi repository) for the
-> `ProtocolPerformanceMetricsCollector` that produces it. `ProtocolServiceRegistry`
+> `ProtocolPerformanceMetricsCollector` (also in `omnibase_spi.protocols.core`)
+> that produces it and records metrics. `ProtocolWorkflowEvent` and
+> `ProtocolResult` are in `omnibase_spi.protocols.types`;
+> `ProtocolWorkflowParameters` is in
+> `omnibase_spi.protocols.types.protocol_workflow_orchestration_types`. `ProtocolServiceRegistry`
 > is in `omnibase_spi.protocols.container`. `ProtocolWorkflowOrchestrator`,
 > `ProtocolWorkflowEventBus`, `ProtocolEventStore` are in
 > `omnibase_spi.protocols.workflow_orchestration` — there is no single
@@ -49,7 +53,7 @@ class ProtocolCompositeService(Protocol):
     logger: ProtocolLogger
 
     # Performance metrics capability
-    metrics: ProtocolPerformanceMetrics
+    metrics_collector: ProtocolPerformanceMetricsCollector
 
     async def perform_operation(self, data: ContextValue) -> ContextValue:
         """Perform operation with full observability."""
@@ -59,16 +63,27 @@ class ProtocolCompositeService(Protocol):
             raise ServiceUnavailableError("Service unhealthy")
 
         # Log operation start
-        await self.logger.log("INFO", f"Starting operation with data: {data}")
+        correlation_id = uuid4()
+        await self.logger.emit(
+            level="info",
+            message=f"Starting operation with data: {data}",
+            correlation_id=correlation_id,
+        )
 
         # Record metrics
         start_time = time.time()
         try:
             result = await self._execute_operation(data)
-            await self.metrics.record_timing("operation", time.time() - start_time)
+            # Placeholder: build a ProtocolPerformanceMetric for the elapsed time
+            timing_metric = make_timing_metric("operation", time.time() - start_time)
+            await self.metrics_collector.record_performance_metric(timing_metric)
             return result
         except Exception as e:
-            await self.logger.log("ERROR", f"Operation failed: {e}")
+            await self.logger.emit(
+                level="error",
+                message=f"Operation failed: {e}",
+                correlation_id=correlation_id,
+            )
             raise
 ```
 
@@ -95,41 +110,33 @@ class ProtocolWorkflowManager(Protocol):
         self,
         workflow_type: str,
         instance_id: UUID,
-        initial_data: dict[str, ContextValue]
-    ) -> ProtocolWorkflowInstance:
-        """Start workflow with full coordination."""
+        parameters: ProtocolWorkflowParameters,
+        started_event: ProtocolWorkflowEvent,
+    ) -> ProtocolResult:
+        """Start workflow with full coordination.
+
+        `started_event` is an already-built event; `ProtocolWorkflowEvent` is a
+        protocol and is not constructed directly.
+        """
         # Delegate to orchestrator
-        workflow = await self.orchestrator.start_workflow(
-            workflow_type, instance_id, initial_data
+        result = await self.orchestrator.orchestrate_operation(
+            operation_type=workflow_type,
+            scenario_id=str(instance_id),
+            correlation_id=instance_id,
+            parameters=parameters,
         )
 
         # Delegate event publishing
-        await self.event_bus.publish_workflow_event(
-            ProtocolWorkflowEvent(
-                workflow_type=workflow_type,
-                instance_id=instance_id,
-                event_type="started",
-                sequence_number=1,
-                data=initial_data
-            )
-        )
+        await self.event_bus.publish_workflow_event(started_event)
 
         # Delegate persistence: append the "started" event to the event store
         await self.event_store.append_events(
-            events=[
-                ProtocolWorkflowEvent(
-                    workflow_type=workflow_type,
-                    instance_id=instance_id,
-                    event_type="started",
-                    sequence_number=1,
-                    data=initial_data,
-                )
-            ],
+            events=[started_event],
             expected_sequence=None,
             transaction=None,
         )
 
-        return workflow
+        return result
 ```
 
 ### Protocol Facade
@@ -144,7 +151,7 @@ class ProtocolServiceFacade(Protocol):
     # Internal protocols
     service_registry: ProtocolServiceRegistry
     health_monitor: ProtocolHealthMonitor
-    metrics: ProtocolPerformanceMetrics
+    metrics_collector: ProtocolPerformanceMetricsCollector
     logger: ProtocolLogger
 
     async def execute_service_operation(
@@ -163,14 +170,27 @@ class ProtocolServiceFacade(Protocol):
             raise ServiceUnavailableError("Service unhealthy")
 
         # Execute with monitoring
+        correlation_id = uuid4()
         start_time = time.time()
         try:
             result = await getattr(service, operation)(**parameters)
-            await self.metrics.record_timing(f"{service_type.__name__}.{operation}", time.time() - start_time)
-            await self.logger.log("INFO", f"Operation {operation} completed successfully")
+            # Placeholder: build a ProtocolPerformanceMetric for the elapsed time
+            timing_metric = make_timing_metric(
+                f"{service_type.__name__}.{operation}", time.time() - start_time
+            )
+            await self.metrics_collector.record_performance_metric(timing_metric)
+            await self.logger.emit(
+                level="info",
+                message=f"Operation {operation} completed successfully",
+                correlation_id=correlation_id,
+            )
             return result
         except Exception as e:
-            await self.logger.log("ERROR", f"Operation {operation} failed: {e}")
+            await self.logger.emit(
+                level="error",
+                message=f"Operation {operation} failed: {e}",
+                correlation_id=correlation_id,
+            )
             raise
 ```
 

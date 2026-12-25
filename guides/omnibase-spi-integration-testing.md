@@ -40,7 +40,7 @@ Integration tests in the SPI layer serve to:
 tests/integration/
 ├── __init__.py                    # Package marker
 ├── conftest.py                    # Integration fixtures and markers
-├── README.md                      # This file
+├── test_exception_integration.py  # Exception-hierarchy integration tests
 └── test_protocol_integration.py   # Sample integration tests
 ```
 
@@ -159,7 +159,7 @@ async def test_publish_and_verify(connected_event_bus):
 
 | Aspect | Unit Tests | Integration Tests |
 |--------|------------|-------------------|
-| Location | `tests/protocols/` | `tests/integration/` |
+| Location | `tests/protocols/` and `tests/unit/` | `tests/integration/` |
 | Focus | Protocol compliance | End-to-end behavior |
 | Mocks | Minimal implementations | Functional implementations |
 | Speed | Fast | May be slower |

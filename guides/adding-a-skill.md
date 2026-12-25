@@ -11,162 +11,111 @@ refs: []
 
 ## Overview
 
-Skills are reusable methodologies in `plugins/onex/skills/`. Each skill lives
-in its own directory and is defined by a `SKILL.md` file. Skills can include
-executable scripts, prompt templates, and supporting files.
+A skill is a named procedure that Claude Code can run as a slash command. The
+skills of the full OmniNode plugin live in the omniclaude repository under
+`plugins/onex/skills/`, one directory per skill. The directory name is the
+skill name, in snake_case (`hostile_reviewer`, `merge_sweep`), and Claude Code
+invokes it with the plugin's namespace: `/onex:hostile_reviewer`.
 
-Skills are invoked with `/skill-name` in Claude Code (after deploying the
-plugin). They can also be referenced by agents and commands.
+This guide is for contributors to that full plugin.
 
-**Before creating a skill**, decide whether it belongs here or in omnimarket:
-
-| It belongs in omniclaude (as a skill stub) | It belongs in omnimarket (as a node) |
-|-------------------------------------------|--------------------------------------|
-| Single invocation, no persistent state | Multi-step workflow or FSM |
-| Dispatch to an existing Market node | Business logic that runs outside Claude Code |
-| Prompt formatting or UX text only | State stored across invocations |
-| Claude Code only (no headless/cron use) | Needs retry logic, circuit breakers |
-
-See [Skill Lifecycle](../architecture/omniclaude-skill-lifecycle.md) for the full decision rule and examples.
+**Before creating a skill**, decide where the logic belongs. See
+[Skill Lifecycle](../architecture/omniclaude-skill-lifecycle.md) for the full
+decision rule and examples.
 
 ---
 
-## Create the Skill Directory
+## Path 1: a dispatch skill backed by a node
 
-```bash
-mkdir -p plugins/onex/skills/my-skill
+Use this path when the work is done by a node. The skill itself carries no logic.
+
+1. **Map the skill to the node.** Add an entry to
+   `src/omnibase_infra/cli/skill_mapping.yaml` in omnibase_infra. The `onex skill`
+   command reads this file; its header says adding a skill "is a YAML edit + a
+   fixture, never a CLI code change". The entry for `hostile_reviewer`:
+
+   ```yaml
+   - skill_name: hostile_reviewer
+     node_name: node_hostile_reviewer_orchestrator
+     args:
+       - {name: pr-number, payload_field: pr_number, arg_type: integer}
+       - {name: repo, payload_field: repo, arg_type: string}
+       - {name: file-path, payload_field: file_path, arg_type: string}
+       - {name: models, payload_field: models, arg_type: string_list}
+       - {name: dry-run, payload_field: dry_run, arg_type: boolean, default: false}
+   ```
+
+   Each arg becomes a field of the node's input payload.
+
+2. **Write the skill directory** in omniclaude:
+
+   ```
+   plugins/onex/skills/my_skill/
+   ├── SKILL.md      # front matter and a short description
+   └── prompt.md     # the one command and how to present its result
+   ```
+
+   `SKILL.md` starts with front matter that sets `skill_kind: dispatch`:
+
+   ```markdown
+   ---
+   description: One sentence on what the skill does and when to use it.
+   version: 1.0.0
+   category: review
+   args:
+     - name: --repo
+       description: string arg
+       required: false
+   skill_kind: dispatch
+   ---
+
+   # /onex:my_skill — one command, one typed result
+   ```
+
+   `prompt.md` gives the single command, for example
+   `uv run onex skill my_skill [--repo <v>]`, and says how to present the JSON it
+   prints (`status`, `result`, `artifact_refs`). Copy the shape of
+   `plugins/onex/skills/hostile_reviewer/`, which holds `SKILL.md`, `prompt.md`
+   and a `topics.yaml` whose header calls it the source of truth for the skill's
+   Kafka topics.
+
+---
+
+## Path 2: a methodology skill
+
+Use this path for a procedure Claude follows itself, with no backing node (for
+example `retro` or the `lean_*` skills).
+
+```
+plugins/onex/skills/my_skill/
+├── SKILL.md      # required
+└── prompt.md     # optional: the longer step-by-step procedure
 ```
 
-Each skill must have a directory under `plugins/onex/skills/`.
-
----
-
-## Create SKILL.md
-
-Create `plugins/onex/skills/my-skill/SKILL.md`:
+`SKILL.md` front matter sets `skill_kind: methodology`:
 
 ```markdown
+---
+description: One sentence on what the skill does and when to use it.
+version: 1.0.0
+category: process
+skill_kind: methodology
+---
+
 # My Skill
 
-## Overview
-
-One paragraph describing what this skill does and when to use it.
-
-## Quick Start
-
-\`\`\`bash
-# Minimal invocation
-/my-skill
-\`\`\`
-
-## Methodology
-
-Step-by-step description of how the skill works:
-
-1. First step — what happens and why
-2. Second step — what happens and why
-3. Third step — what happens and why
-
-## Options
-
-| Option | Description | Default |
-|--------|-------------|---------|
-| `--flag` | Description of flag | (none) |
-
-## Examples
-
-### Basic Usage
-
-\`\`\`bash
-/my-skill
-\`\`\`
-
-### With Options
-
-\`\`\`bash
-/my-skill --flag value
-\`\`\`
-
-## Output
-
-Description of what the skill produces (files, annotations, reports, etc.).
-
-## Notes
-
-- Any important constraints or prerequisites
-- Related skills or commands: `/related-skill`
+What the skill does, when to use it, and the steps Claude follows.
 ```
 
-**Required sections in SKILL.md:**
-
-| Section | Purpose |
-|---------|---------|
-| Overview | What the skill does and when to use it |
-| Quick Start | Minimal working invocation |
-| Methodology | Step-by-step process description |
-
-**Optional sections** (add as needed):
-- Options — flags and parameters
-- Examples — usage patterns
-- Output — what the skill produces
-- Notes — constraints, prerequisites, related skills
-
----
-
-## Add Supporting Files (Optional)
-
-Skills can include:
-
-**`prompt.md`** — Detailed orchestration logic or prompt template used
-internally by the skill:
-
-```
-plugins/onex/skills/my-skill/
-├── SKILL.md         # User-facing documentation (required)
-├── prompt.md        # Internal orchestration logic (optional)
-└── scripts/         # Executable scripts (optional)
-    └── run.sh
-```
-
-If your skill executes scripts, make them executable:
-
-```bash
-chmod +x plugins/onex/skills/my-skill/scripts/run.sh
-```
-
----
-
-## Invoke the Skill
-
-After deploying (`claude plugin marketplace update omninode-tools && claude plugin install onex@omninode-tools`), invoke the skill in Claude Code:
-
-```
-/my-skill
-```
-
-Claude Code discovers skills from `plugins/onex/skills/` automatically.
-
-If the skill does not appear after deploying:
-
-1. Verify `SKILL.md` exists at `plugins/onex/skills/my-skill/SKILL.md`.
-2. Restart Claude Code to pick up the new plugin state.
-3. Check the tree Claude Code actually loads — not the plugin cache, which for a
-   `directory`-source marketplace is never read:
-
-   ```bash
-   READBACK=plugins/onex/hooks/lib/plugin_deploy_readback.py
-   python3 "$READBACK"                                  # full readback + tripwires
-   LOAD_PATH=$(python3 "$READBACK" --json --no-fetch | jq -r '.resolved_load_path // empty')
-   [ -n "$LOAD_PATH" ] || { echo "load path unresolved — fix that first"; exit 1; }
-   ls "$LOAD_PATH/skills/"
-   ```
+Write the body so Claude can follow it during execution: short sections, numbered
+steps, and explicit exit criteria.
 
 ---
 
 ## Reference
 
-- Skill definitions: `plugins/onex/skills/*/SKILL.md`
-- Existing skills for reference patterns: `plugins/onex/skills/`
-- Skill authoring guide: [Authoring an ONEX Skill](authoring-an-onex-skill.md)
-- Workflow entrypoints: `plugins/onex/skills/*/SKILL.md`
+- Skill directories: `plugins/onex/skills/*/SKILL.md` (omniclaude)
+- Skill-to-node mapping: `src/omnibase_infra/cli/skill_mapping.yaml` (omnibase_infra)
+- The `onex skill` command: `src/omnibase_infra/cli/cli_skill.py` (omnibase_infra)
+- [Authoring an ONEX Skill](authoring-an-onex-skill.md) — the rules the CI gate enforces
 - [Skill Lifecycle](../architecture/omniclaude-skill-lifecycle.md) — when to put logic in omnimarket instead

@@ -13,6 +13,8 @@ refs: []
 
 This document defines the versioning policy for the `onex-change-control` package and its schema artifacts.
 
+`onex-change-control` is being retired per the `omnibase_core` layer contract; the versioning rules below now apply to the contract schema as carried by `omnibase_core`.
+
 ## Package Version vs. Schema Version
 
 The package version (defined in `pyproject.toml`) and schema version (used in YAML files) follow a **1:1 mapping**:
@@ -95,32 +97,7 @@ When a breaking change is required:
 
 ## Downstream Consumption
 
-`onex-change-control` is not published to PyPI — downstream repos consume it as a `uv`
-git dependency, pinned to an immutable commit SHA rather than a SemVer range (verified
-live in `omnibase_core/pyproject.toml` and `omnibase_infra/pyproject.toml`, 2026-08-25):
-
-```toml
-[project]
-dependencies = [
-    "onex-change-control>=0.1.0",
-]
-
-[tool.uv.sources]
-onex-change-control = { git = "<onex-change-control repository URL>", rev = "<commit-sha>" }
-```
-
-The `>=0.1.0` in `[project.dependencies]` is a floor for tooling that reads package
-metadata; the `rev` in `[tool.uv.sources]` is what actually resolves, and it is the
-`git rev` a maintainer chose, not something `uv` re-resolves against new tags. This
-means:
-- There is no automatic minor/patch pickup — a consumer stays on its pinned SHA until
-  someone bumps `rev` by hand.
-- A breaking (major-version-equivalent) schema change does not "block" anything
-  automatically the way a SemVer range would; it is caught only when/if the consumer
-  re-pins and re-runs its own test suite against the new commit.
-- The versioning policy above still governs *when a change counts as breaking*; it does
-  not currently govern *how consumers are protected from picking one up*, since there is
-  no registry-level range enforcement in this consumption model.
+As of the `omnibase_core` and `omnibase_infra` development heads, no OmniNode repository declares `onex-change-control` as a dependency. Ticket contracts are validated by `omnibase_core.models.ticket.model_ticket_contract.ModelTicketContract`, so consumers move with their pinned `omnibase-core` version.
 
 ## References
 

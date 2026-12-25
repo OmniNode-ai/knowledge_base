@@ -228,7 +228,7 @@ class ProtocolPluginCompute(Protocol):
 
 ### ProtocolArchitectureRule
 
-**Location**: `src/omnibase_infra/nodes/architecture_validator/protocols/protocol_architecture_rule.py`
+**Location**: `src/omnibase_infra/nodes/node_architecture_validator/protocols/protocol_architecture_rule.py`
 
 **Purpose**: Self-describing plugin interface for validation rules. Each rule provides metadata (ID, name, severity) alongside its validation logic.
 
@@ -239,7 +239,7 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from omnibase_infra.enums import EnumValidationSeverity
-    from omnibase_infra.nodes.architecture_validator.models import (
+    from omnibase_infra.nodes.node_architecture_validator.models import (
         ModelRuleCheckResult,
     )
 
@@ -279,7 +279,7 @@ class ProtocolArchitectureRule(Protocol):
 
 **Location**: `src/omnibase_infra/idempotency/protocol_idempotency_store.py`
 
-**Purpose**: Contract for message deduplication stores that track processed messages and prevent duplicate processing in distributed systems. Multiple implementations (in-memory for testing, PostgreSQL for production) satisfy the same interface.
+**Purpose**: Contract for message deduplication stores that track processed messages and prevent duplicate processing in distributed systems. Multiple implementations (in-memory for testing, PostgreSQL for production, SQLite) satisfy the same interface. Three declarations of this protocol exist: the one cited here, a second in `omnibase_infra.protocols` (`src/omnibase_infra/protocols/protocol_idempotency_store.py`) and one in omnibase_spi (`omnibase_spi.protocols.storage`); the in-tree stores import the `idempotency/` copy, which is marked as a temporary definition to migrate to omnibase_spi.
 
 **Surface**: 4 methods
 
@@ -333,7 +333,7 @@ class ProtocolIdempotencyStore(Protocol):
         ...
 ```
 
-**Key Lesson**: Protocols can specify concurrency and atomicity guarantees through documentation. The `check_and_record` method documents that exactly ONE caller must receive `True` when multiple coroutines race - InMemoryIdempotencyStore uses `asyncio.Lock`, PostgresIdempotencyStore uses database transactions. Same interface, different implementation strategies.
+**Key Lesson**: Protocols can specify concurrency and atomicity guarantees through documentation. The `check_and_record` method documents that exactly ONE caller must receive `True` when multiple coroutines race - `StoreIdempotencyInmemory` uses `asyncio.Lock`, `StoreIdempotencyPostgres` uses database transactions, and `StoreIdempotencySqlite` is a third implementation. Same interface, different implementation strategies.
 
 ### ProtocolDomainPlugin
 
@@ -358,10 +358,15 @@ class ProtocolDomainPlugin(Protocol):
     Lifecycle Order:
         1. should_activate() - Check environment/config
         2. initialize() - Create pools, connections
-        3. wire_handlers() - Register handlers in container
-        4. wire_dispatchers() - Register with dispatch engine
-        5. start_consumers() - Start event consumers
-        6. shutdown() - Clean up during kernel shutdown
+        3. validate_handshake() - Run prerequisite checks (optional, default pass)
+        4. wire_handlers() - Register handlers in container
+        5. wire_dispatchers() - Register with dispatch engine
+        6. start_consumers() - Start event consumers
+        7. shutdown() - Clean up during kernel shutdown
+
+    validate_handshake() is deliberately not declared on this Protocol: the
+    kernel finds it with hasattr(), so isinstance() discovery does not reject
+    plugins that omit it.
     """
 
     @property
@@ -502,7 +507,7 @@ Protocol imports in consumer modules can cause circular imports at runtime:
 
 ```python
 # WRONG - Direct import causes circular dependency
-from omnibase_infra.protocols import ProtocolCircuitBreakerAware
+from omnibase_infra.mixins.protocol_circuit_breaker_aware import ProtocolCircuitBreakerAware
 
 class MyMixin:
     def get_breaker(self) -> ProtocolCircuitBreakerAware:
@@ -516,7 +521,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, cast
 
 if TYPE_CHECKING:
-    from omnibase_infra.protocols import ProtocolCircuitBreakerAware
+    from omnibase_infra.mixins.protocol_circuit_breaker_aware import ProtocolCircuitBreakerAware
 
 class MyMixin:
     def get_breaker(self) -> ProtocolCircuitBreakerAware:
@@ -610,7 +615,6 @@ Use this checklist when reviewing PRs that add or modify protocols:
 ## Related Patterns
 
 - **Circuit Breaker Implementation (`../guides/omnibase-infra-circuit-breaker-implementation.md`)** - Uses `ProtocolCircuitBreakerAware` for mixin composition
-- **Error Handling Patterns (internal knowledge base)** - Error types raised by protocol implementations
 - **Container Dependency Injection (`../architecture/omnibase-infra-container-dependency-injection.md`)** - Protocols as DI boundaries for loose coupling
 
 ## See Also
@@ -619,16 +623,15 @@ Use this checklist when reviewing PRs that add or modify protocols:
 
 - `src/omnibase_infra/mixins/protocol_circuit_breaker_aware.py` - Cross-mixin protocol exemplar
 - `src/omnibase_infra/protocols/protocol_plugin_compute.py` - Behavioral contract exemplar
-- `src/omnibase_infra/nodes/architecture_validator/protocols/protocol_architecture_rule.py` - Metadata-driven protocol exemplar
+- `src/omnibase_infra/nodes/node_architecture_validator/protocols/protocol_architecture_rule.py` - Metadata-driven protocol exemplar
 - `src/omnibase_infra/mixins/mixin_retry_execution.py` - Protocol consumer pattern (`_as_circuit_breaker`)
 - `src/omnibase_infra/idempotency/protocol_idempotency_store.py` - Adapter pattern with atomicity guarantees
 - `src/omnibase_infra/runtime/protocol_domain_plugin.py` - Runtime extensibility with lifecycle hooks
 
-### CLAUDE.md Sections
+### Conventions
 
-- **File & Class Naming** - `protocol_<name>.py` naming convention
-- **Protocol File Naming** - Single protocol vs domain-grouped `protocols.py`
-- **Strong Typing & Models** - No `Any` types in protocol signatures
+- Protocol files are named `protocol_<name>.py`
+- No `Any` types in protocol signatures
 
 ### External References
 

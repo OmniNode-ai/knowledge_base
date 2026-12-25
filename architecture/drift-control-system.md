@@ -42,7 +42,7 @@ Out of scope (for this doc):
 
 Layering constraint (assumed by this system):
 - Dependency order is **`omnibase_core` → `omnibase_spi` → `omnibase_infra`**.
-- See: `docs/design/DECISION_LOG.md` (D-007)
+- See: [ONEX Change Control — Decision Log](../reference/onex-change-control-decision-log.md) (D-007)
 
 ### 3) Non-negotiable invariants (policy level)
 
@@ -103,7 +103,7 @@ Recommended pattern:
 - Schema model version is embedded in each artifact:
   - `schema_version: "1.0.0"`
 - Source of truth:
-  - **Pydantic schema models live in `onex_change_control`** (schema ownership follows enforcement authority).
+  - **Pydantic schema models live in `onex_change_control`** (schema ownership follows enforcement authority), except `ModelTicketContract`, which is defined in `omnibase_core` (`src/omnibase_core/models/ticket/model_ticket_contract.py`).
   - **Model classes MUST use the `Model` prefix** (e.g., `ModelDayClose`, `ModelTicketContract`) per `omnibase_core` naming conventions.
   - **Model files MUST follow `model_<name>.py` convention** (e.g., `model_day_close.py`, `model_ticket_contract.py`).
 - This repo provides:
@@ -208,7 +208,7 @@ Phase 5:
 ### 10) Open questions (to track outside this doc)
 
 This design assumes decisions will be captured in a separate decision log, including:
-- See: `docs/design/DECISION_LOG.md`
+- See: [ONEX Change Control — Decision Log](../reference/onex-change-control-decision-log.md)
 - canonical contract location (central vs per repo vs hybrid)
 - ticket ID extraction conventions in CI
 - emergency bypass policy (hotfixes) without weakening enforcement

@@ -1,6 +1,6 @@
 ---
 type: guide
-status: current
+status: stale
 date: "2026-09-01"
 title: "omnibase_spi Implementation Examples"
 topics:
@@ -14,6 +14,8 @@ refs: []
 <!-- Migrated from omnibase_spi:docs/examples/IMPLEMENTATION-EXAMPLES.md on 2026-09-01 -->
 
 # Protocol Implementation Examples
+
+> **Stale: this page describes how the `omnibase_spi` protocols were implemented in `omnibase_infra` as it once stood, and is kept for reference.** Several classes and import paths it shows no longer exist and its handler contract omits required members; the current protocol definitions are in the `omnibase_spi` repository, under `src/omnibase_spi/protocols/`.
 
 This guide shows how to implement ONEX SPI protocols in `omnibase_infra`. These examples demonstrate the contract that implementations must satisfy.
 

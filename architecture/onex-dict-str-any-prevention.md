@@ -21,30 +21,30 @@ refs: []
 
 ---
 
-## Breaking Change (v0.4.0)
+## Typed Payloads Required
 
 > **CRITICAL**: `dict[str, Any]` payloads are **NO LONGER SUPPORTED** in core payload models.
 
-As of v0.4.0, the following models **reject** `dict[str, Any]` at validation time:
+The following models **reject** `dict[str, Any]` at validation time:
 
 | Model | Field | Required Type |
 |-------|-------|---------------|
 | `ModelEventPublishIntent` | `target_event_payload` | `ModelEventPayloadUnion` |
 | `ModelIntent` | `payload` | `ProtocolIntentPayload` |
-| `ModelAction` | `payload` | `SpecificActionPayload` |
+| `ModelAction` | `payload` | `ProtocolActionPayload` |
 | `ModelRuntimeDirective` | `payload` | `ModelDirectivePayload` |
 
 **What Happens**:
 
 ```python
-# This now raises ValidationError in v0.4.0+
+# This raises ValidationError
 intent = ModelEventPublishIntent(
     target_event_type="node.registered",
     target_event_payload={"node_id": "abc"}  # ValidationError!
 )
 ```
 
-**Migration**: See [Migrating from dict[str, Any]](../guides/MIGRATING_FROM_DICT_ANY.md) for step-by-step migration instructions.
+**Migration**: See [Payload Type Architecture](./onex-payload-type-architecture.md) and [ModelAction Typed Payloads](./onex-modelaction-typed-payloads.md) for the typed replacements.
 
 ---
 
@@ -139,7 +139,7 @@ value: ModelSchemaValue = ModelSchemaValue.create_string("example")
 
 ### Option 3: Use @allow_dict_any Decorator (Last Resort - NOT for Payloads)
 
-> **WARNING**: This option is **NOT available** for core payload models (`ModelEventPublishIntent`, `ModelIntent`, `ModelAction`, `ModelRuntimeDirective`). Those models **require** typed payloads as of v0.4.0.
+> **WARNING**: This option is **NOT available** for core payload models (`ModelEventPublishIntent`, `ModelIntent`, `ModelAction`, `ModelRuntimeDirective`). Those models **require** typed payloads.
 
 For other code where `dict[str, Any]` is truly unavoidable (e.g., external API integration), document the justification:
 
@@ -151,7 +151,7 @@ def fetch(self, endpoint: str) -> dict[str, Any]:  # type: ignore[explicit-any]
     ...
 ```
 
-**Note**: Even with the decorator, you still need `# type: ignore[explicit-any]` for mypy. The decorator is for documentation and validation scripts.
+**Note**: Even with the decorator, you still need `# type: ignore[explicit-any]` for mypy. The decorator is for documentation and validation scripts; the contract-driven checker node `node_dict_any_check_compute` (rules in `src/omnibase_core/contracts/dict_any_rules.yaml`) is the validation path.
 
 ## Legacy Code Exemptions
 
@@ -173,6 +173,10 @@ The following modules have legacy exemptions and are NOT checked for `explicit-a
 | `omnibase_core.container.*` | ~9 | DI container |
 | `omnibase_core.services.*` | ~5 | Service layer |
 | `omnibase_core.validation.*` | Various | Validation logic |
+| `omnibase_core.pipeline.*` | N/A | Pydantic `BaseModel` triggers the error; not legacy tech debt |
+| `omnibase_core.models.hooks.*` | N/A | Pydantic `BaseModel` triggers the error; not legacy tech debt |
+| `omnibase_core.package.*` | N/A | Pydantic `BaseModel` triggers the error; not legacy tech debt |
+| `omnibase_core.navigation.*` | N/A | Pydantic `BaseModel` triggers the error; not legacy tech debt |
 | `omnibase_core.tools.*` | Various | Development tools |
 | `tests.*` | N/A | Test code |
 | `scripts.*` | N/A | Build scripts |
@@ -200,12 +204,7 @@ disallow_any_explicit = False
 # ... (see mypy.ini for full list)
 ```
 
-### pyproject.toml Settings
-
-```toml
-[tool.mypy]
-disallow_any_explicit = true
-```
+The flag lives only in `mypy.ini`; the `[tool.mypy]` table in `pyproject.toml` sets `strict = true`, which does not imply it.
 
 ## Migration Priority
 
@@ -218,9 +217,9 @@ When addressing tech debt, prioritize by impact:
 
 ## Related Documentation
 
-- Payload Type Architecture - Typed payload discriminated union design
-- ModelAction Typed Payloads - Action payload implementation guide
-- Type System Architecture - Core type patterns
+- [Payload Type Architecture](./onex-payload-type-architecture.md) - Typed payload discriminated union design
+- [ModelAction Typed Payloads](./onex-modelaction-typed-payloads.md) - Action payload implementation guide
+- [Type System Architecture](./onex-type-system.md) - Core type patterns
 - ModelSchemaValue Type Definition
 - ONEX Terminology
 

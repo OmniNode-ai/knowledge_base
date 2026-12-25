@@ -11,6 +11,8 @@ refs: []
 
 # Repository Registry
 
+This page lists repositories; the one-line product install is `uv tool install --python 3.12 --no-build omninode-onex`, see [Supported platforms](../guides/supported-platforms.md).
+
 > **Last verified:** 2026-08-25. Three surfaces used to disagree on the org's
 > public repositories — the organization profile (`OmniNode-ai/.github`
 > `profile/README.md`), the platform installer manifest
@@ -27,7 +29,7 @@ refs: []
 ## Platform Components
 
 The repositories `make install` clones when you run the `omnibase`
-installer. This is the literal content of `repos.yaml`.
+installer. This is the content of `repos.yaml`, except that the `omnimarket` and `onex_change_control` descriptions reflect each repository's current role.
 
 | Repository | Type | Description |
 |---|---|---|
@@ -38,8 +40,8 @@ installer. This is the literal content of `repos.yaml`.
 | `omnidash` | node | Composable widget dashboard (Vite + React) |
 | `omniintelligence` | python | Intelligence nodes — intent, drift, review |
 | `omnimemory` | python | Document ingestion and semantic retrieval |
-| `omnimarket` | python | Market skill nodes (`onex skill`), co-installed into the `omnibase_infra` venv |
-| `onex_change_control` | python | Drift detection and governance |
+| `omnimarket` | python | Product and marketplace nodes: routing, delegation, classification, evaluation and the capability catalogue (portable ONEX workflow packages). Depends on `omnibase_infra`. |
+| `onex_change_control` | python | Drift detection and governance (being retired; its checks are moving into `omnibase_core` and `omnimarket`) |
 
 ## Other Public Repositories
 
@@ -62,8 +64,8 @@ public installer never referencing private repos by name (see "Why
 
 | Repository | Description |
 |---|---|
-| `omninode_infra` *(private)* | API service, Kubernetes manifests, and Terraform infrastructure |
-| `omniweb` *(private)* | Public landing page and waitlist site |
+| Infrastructure repository *(private)* | API service, Kubernetes manifests, and Terraform infrastructure |
+| Web repository *(private)* | Public landing page and waitlist site |
 
 ## Why no repository links
 
@@ -78,7 +80,7 @@ implicit.
 ## Why `repos.yaml` and not the org profile or the README table
 
 Before this reconciliation, `repos.yaml` itself carried two private-repo
-rows (`omninode_infra`, `omniweb`) that made the public installer's first
+rows (the two private ones) that made the public installer's first
 command — `git clone` against a private URL — fail for every public user.
 The 2026-08-18 operator resolution for that defect was to **remove private
 repos from the public installer manifest entirely**, not merely tolerate the

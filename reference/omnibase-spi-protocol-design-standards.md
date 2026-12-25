@@ -10,8 +10,6 @@ topics:
 refs: []
 ---
 
-<!-- Migrated from omnibase_spi:docs/standards/README.md on 2026-09-01 -->
-
 # Standards and Guidelines
 
 ## Protocol Design Standards
@@ -41,7 +39,7 @@ class ProtocolExample(Protocol):
     async def method_name(
         self,
         param: str,
-        optional_param: Optional[int] = None
+        optional_param: int | None = None
     ) -> str:
         """
         Method description with clear purpose.
@@ -98,8 +96,8 @@ class ProtocolExample(Protocol):
 2. **Type Hints**
    - Use proper type annotations
    - Include return type annotations
-   - Use `Optional` for optional parameters
-   - Use `Union` for multiple possible types
+   - Use `X | None` for optional parameters
+   - Use `X | Y` for multiple possible types
 
 3. **Examples**
    - Provide clear usage examples
@@ -111,7 +109,7 @@ class ProtocolExample(Protocol):
 ### Unit Testing
 
 1. **Coverage Requirements**
-   - Minimum 90% code coverage
+   - CI enforces 80% overall coverage; critical modules (nodes, handlers, exceptions) carry 85-90% targets that are checked by hand
    - Test all public methods
    - Cover edge cases and error conditions
 
@@ -153,13 +151,13 @@ class ProtocolExample(Protocol):
 
 2. **Type Safety**
    - Full mypy compatibility with strict checking
-   - No `Any` types in public interfaces
+   - Avoid `Any` where a Core model or type fits; use `JsonType` for JSON payloads
    - Comprehensive type coverage
 
 3. **Namespace Isolation**
    - Complete separation from implementation packages
    - No concrete implementations in protocol files
-   - Zero runtime dependencies
+   - No imports from implementation packages; the only runtime dependencies are `omnibase_core` (models and types), `pydantic` and `typing-extensions`
 
 ### Quality Gates
 

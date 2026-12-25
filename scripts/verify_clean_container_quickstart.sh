@@ -103,7 +103,7 @@ echo "  installed"
 echo "== uv, and onex from the published package alone =="
 curl -fsSL https://astral.sh/uv/install.sh | sh >/dev/null
 export PATH="$HOME/.local/bin:$PATH"
-uv tool install omnimarket >/dev/null
+uv tool install --python 3.12 --no-build omninode-onex >/dev/null
 onex --version || fail "onex did not install from the published package"
 
 echo "== this machine's identity =="

@@ -14,7 +14,7 @@ refs: []
 - After pulling new code that contains new migration files
 - After environment rebuild / fresh Docker volume
 - After incident recovery — DB may have been restored from backup
-- When `check_schema_fingerprint.py verify` fails with a count mismatch
+- When `check_schema_fingerprint.py verify` fails with a fingerprint mismatch (exit 2)
 
 ## Prerequisites
 
@@ -27,7 +27,7 @@ echo "DB URL: ${OMNIBASE_INFRA_DB_URL:-(not set)}"
 ```
 
 If `OMNIBASE_INFRA_DB_URL` is not set, the migration runner will exit with an error.
-Set it in `~/.omnibase/.env` (see `docs/getting-started/` for setup instructions).
+Set it in `~/.omnibase/.env` (see [Getting started: self-hosted](../guides/getting-started-self-hosted.md) for how `~/.omnibase/.env` is generated).
 
 ## Check Current State
 
@@ -88,7 +88,7 @@ The runner:
 2. Compares pending files against the `schema_migrations` table
 3. Applies each pending migration in sequence-number order
 4. Records each applied migration in `schema_migrations`
-5. Automatically restamps `docker/migrations/schema_fingerprint.sha256`
+5. Stamps the live database fingerprint into `db_metadata` (this does not touch the committed `schema_fingerprint.sha256` file)
 
 Expected output:
 
@@ -128,17 +128,13 @@ migration files. This typically means:
 
 ## If Fingerprint Mismatch Persists After Restart
 
-Manually restamp the artifact:
-
-```bash
-uv run python -m omnibase_infra.runtime.util_schema_fingerprint stamp
-```
-
-Or use the check script directly:
+Regenerate the committed artifact with the check script:
 
 ```bash
 python scripts/check_schema_fingerprint.py stamp
 ```
+
+To re-stamp the live database fingerprint instead, run `python -m omnibase_infra.runtime.util_schema_fingerprint stamp` with `OMNIBASE_INFRA_DB_URL` set.
 
 Commit the updated `docker/migrations/schema_fingerprint.sha256` artifact:
 
@@ -150,7 +146,9 @@ git commit -m "chore: restamp schema fingerprint"
 ## Emergency Rollback
 
 Rollback scripts are in `docker/migrations/rollback/`. Each script reverses exactly one
-forward migration. Apply manually via psql:
+forward migration, but scripts exist only for some migrations: check
+`docker/migrations/rollback/` and the migration's class in `config/migration_classes.yaml`
+before relying on one. Apply manually via psql:
 
 ```bash
 source ~/.omnibase/.env
@@ -176,14 +174,13 @@ Apply rollbacks in reverse sequence-number order:
 source ~/.omnibase/.env
 PSQL="psql -h localhost -p 5436 -U postgres -d omnibase_infra"
 $PSQL -f docker/migrations/rollback/rollback_036_create_schema_migrations.sql
-$PSQL -f docker/migrations/rollback/rollback_035_another_migration.sql
+$PSQL -f docker/migrations/rollback/rollback_035_another_migration.sql   # illustrative file name
 ```
 
-After rollback, restamp the fingerprint to reflect the new state:
-
-```bash
-python scripts/check_schema_fingerprint.py stamp
-```
+After rollback, the live database fingerprint is the one that changed; re-stamp it with
+`python -m omnibase_infra.runtime.util_schema_fingerprint stamp` (with `OMNIBASE_INFRA_DB_URL` set). The committed
+`schema_fingerprint.sha256` file changes only if the forward `.sql` files changed, in which
+case regenerate it with `python scripts/check_schema_fingerprint.py stamp`.
 
 ## Writer-Migration Bypass Comment
 
@@ -235,9 +232,6 @@ the application migration ledger procedure.
 
 ## Omnidash Read-Model Migrations
 
-Omnidash maintains its own `omnidash_analytics` read-model database with SQL migrations
-in `omnidash/migrations/`. These are wired into the bootstrap pipeline as **Step 1d**.
-
 ### Canonical projection database
 
 The delegation projection (`node_projection_delegation`, omnimarket) writes to
@@ -258,57 +252,4 @@ migrations vendored under `docker/migrations/forward/nodes/<node>/` are applied 
 > psql -d omnidash_analytics -c "SELECT count(*), max(timestamp) FROM delegation_events;"
 > ```
 
-### Bootstrap (advisory -- warn and continue)
-
-During the secrets-bootstrap script, Step 1d runs the omnidash migration runner if both
-`OMNIDASH_DIR` and `OMNIDASH_ANALYTICS_DB_URL` are set. Failures are non-fatal:
-
-```bash
-# Step 1d runs automatically during bootstrap when env vars are set:
-OMNIDASH_DIR=/path/to/omnidash
-OMNIDASH_ANALYTICS_DB_URL=postgresql://postgres:<password>@localhost:5436/omnidash_analytics
-```
-
-If the omnidash database is not yet provisioned or the checkout is not available, the
-bootstrap logs a warning and continues. The read-model may be stale until migrations
-are applied manually.
-
-### Manual run
-
-```bash
-source ~/.omnibase/.env
-cd "${OMNIDASH_DIR}"
-npx tsx scripts/run-migrations.ts
-```
-
-### Deploy-time enforcement (future -- fail closed)
-
-When omnidash moves to containerized deployment, the init container MUST run migrations
-and **fail closed** -- the pod should not start if the schema is not up to date.
-
-The enforcement boundary:
-
-| Context | Behavior | Rationale |
-|---------|----------|-----------|
-| the secrets-bootstrap script (Step 1d) | Warn and continue | Local dev may not have omnidash DB |
-| Container init (future) | Fail closed | Production must have correct schema |
-
-Implementation notes for the init container:
-
-1. Run `npx tsx scripts/run-migrations.ts` as an init container
-2. Exit non-zero on any migration failure (the runner already does this)
-3. The main omnidash container depends on the init container succeeding
-4. No `|| true` or similar suppression -- failures must block pod startup
-
-### Parity check
-
-After applying migrations, verify parity between the migrations directory and the
-`schema_migrations` tracking table:
-
-```bash
-cd "${OMNIDASH_DIR}"
-npx tsx scripts/check-migration-parity.ts
-```
-
-This tool (added in ) ensures no migrations are missing from either the
-filesystem or the database.
+Bootstrap Step 1d is legacy: it only runs if the omnidash checkout contains `scripts/run-migrations.ts`, which the current omnidash tree does not.

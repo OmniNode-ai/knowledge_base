@@ -28,8 +28,13 @@ Knowledge base artifacts grouped by topic.
 
 - **[Validation Orchestrator — Activation Guide](../guides/omnibase-infra-validation-orchestrator-activation.md)** (guide)
 
+## adapter
+
+- **[Connect your first service to OmniNode](../guides/build-an-extension-effect-node.md)** (guide)
+
 ## adapters
 
+- **[Delegation thin-shim architecture: the delegate skill as a shim over one market node](../plans/2026-05-12-delegation-thin-shim-architecture.md)** (plan)
 - **[OmniMarket Claude Code Adapter](../guides/omnimarket-claude-code-adapter.md)** (guide)
 - **[OmniMarket Codex Adapter](../guides/omnimarket-codex-adapter.md)** (guide)
 - **[OmniMarket Cursor Adapter](../guides/omnimarket-cursor-adapter.md)** (guide)
@@ -64,7 +69,6 @@ Knowledge base artifacts grouped by topic.
 
 ## agent
 
-- **[Agent Templates for ONEX Node Development](../guides/onex-node-building-10-agent-templates.md)** (guide)
 - **[Agent Actions Consumer - Operational Runbook](../runbooks/omnibase-infra-agent-actions-consumer.md)** (runbook)
 
 ## agent-md
@@ -229,10 +233,10 @@ Knowledge base artifacts grouped by topic.
 ## benchmarking
 
 - **[ONEX Baseline Evaluation Framework](../architecture/onex-baseline-evaluation-framework.md)** (architecture)
+- **[A/B model cost comparison: one task through several models, compared side by side](../plans/2026-05-01-ab-model-cost-comparison.md)** (plan)
 
 ## benchmarks
 
-- **[ONEX Performance Testing Suite](../guides/omnibase-core-performance-benchmarks.md)** (guide)
 - **[OmniMemory Performance Testing](../guides/omnimemory-performance-testing.md)** (guide)
 
 ## best
@@ -300,7 +304,6 @@ Knowledge base artifacts grouped by topic.
 - **[ORCHESTRATOR Node Tutorial: Build a Data Processing Pipeline](../guides/onex-node-building-06-orchestrator-node-tutorial.md)** (guide)
 - **[Patterns Catalog -- Common ONEX Node Patterns](../guides/onex-node-building-07-patterns-catalog.md)** (guide)
 - **[Common Pitfalls - What to Avoid When Building Nodes](../guides/onex-node-building-08-common-pitfalls.md)** (guide)
-- **[Agent Templates for ONEX Node Development](../guides/onex-node-building-10-agent-templates.md)** (guide)
 - **[Node Building Guide](../guides/onex-node-building-overview.md)** (guide)
 
 ## bus
@@ -416,12 +419,15 @@ Knowledge base artifacts grouped by topic.
 
 ## claude-code
 
+- **[Delegation thin-shim architecture: the delegate skill as a shim over one market node](../plans/2026-05-12-delegation-thin-shim-architecture.md)** (plan)
 - **[OmniMarket Claude Code Adapter](../guides/omnimarket-claude-code-adapter.md)** (guide)
 - **[Claude Code PostToolUse updatedToolOutput Shape](../reference/claude-code-posttooluse-output-shape.md)** (reference)
 
 ## cli
 
 - **[Package install CLI and channel-adapter scaffold generator](../plans/2026-04-01-package-install-cli-and-scaffold-generator.md)** (plan)
+- **[Local workflow runner: finishing RuntimeLocal so a workflow runs with no infrastructure](../plans/2026-04-04-local-workflow-runner.md)** (plan)
+- **[A/B model cost comparison: one task through several models, compared side by side](../plans/2026-05-01-ab-model-cost-comparison.md)** (plan)
 - **[Fix onex run-node to publish to contract-declared topics](../plans/2026-05-02-run-node-contract-topic-resolution.md)** (plan)
 
 ## client-state
@@ -465,10 +471,6 @@ Knowledge base artifacts grouped by topic.
 ## common
 
 - **[Common Pitfalls - What to Avoid When Building Nodes](../guides/onex-node-building-08-common-pitfalls.md)** (guide)
-
-## compatibility
-
-- **[Import Compatibility Matrix](../architecture/onex-import-compatibility-matrix.md)** (architecture)
 
 ## completion
 
@@ -539,10 +541,6 @@ Knowledge base artifacts grouped by topic.
 
 - **[ADR-0031: Centralized Field Limit Constants](../adrs/ADR-0031-centralized-field-limit-constants.md)** (adr)
 
-## consul
-
-- **[Consul Integration Patterns](../guides/omnibase-infra-consul-integration.md)** (guide)
-
 ## consumer
 
 - **[ADR: Kafka Consumer Group Naming Convention](../reference/omnibase-infra-adr-consumer-group-naming.md)** (reference)
@@ -603,6 +601,7 @@ Knowledge base artifacts grouped by topic.
 - **[Wire Schema Contract Specification](../architecture/wire-schema-contract-spec.md)** (architecture)
 - **[Package install CLI and channel-adapter scaffold generator](../plans/2026-04-01-package-install-cli-and-scaffold-generator.md)** (plan)
 - **[Fix onex run-node to publish to contract-declared topics](../plans/2026-05-02-run-node-contract-topic-resolution.md)** (plan)
+- **[Delegation thin-shim architecture: the delegate skill as a shim over one market node](../plans/2026-05-12-delegation-thin-shim-architecture.md)** (plan)
 - **[Authoring Governance YAML Artifacts](../guides/authoring-governance-yaml-artifacts.md)** (guide)
 - **[Handler Contract Guide](../guides/onex-handler-contracts.md)** (guide)
 - **[Contract.yaml Reference](../reference/omnibase-core-contracts.md)** (reference)
@@ -636,6 +635,7 @@ Knowledge base artifacts grouped by topic.
 
 ## cost
 
+- **[A/B model cost comparison: one task through several models, compared side by side](../plans/2026-05-01-ab-model-cost-comparison.md)** (plan)
 - **[ADR-009: LLM Cost Tracking at the Infrastructure Layer](../reference/omnibase-infra-adr-llm-cost-tracking-spi.md)** (reference)
 
 ## cost-model
@@ -659,7 +659,6 @@ Knowledge base artifacts grouped by topic.
 
 - **[AGENT.md Template](../reference/agent-md-template.md)** (reference)
 - **[CI Documentation Validation Setup](../reference/ci-validation-setup.md)** (reference)
-- **[Standard Documentation Layout](../reference/standard-doc-layout.md)** (reference)
 
 ## cryptography
 
@@ -754,16 +753,17 @@ Knowledge base artifacts grouped by topic.
 - **[ADR-0048: Local LLM Delegation with 2-Clean-Run Quality Gate](../adrs/ADR-0048-delegation-orchestrator-quality-gate.md)** (adr)
 - **[ADR-0052: Adaptive Recursive Contract Bisection (Bisect-on-Contract-Failure)](../adrs/ADR-0052-adaptive-recursive-contract-bisection.md)** (adr)
 - **[ADR-0053: Beta Scope — Local Install, Your Own Model Keys, No Hosted Service](../adrs/ADR-0053-beta-scope-local-install-own-keys.md)** (adr)
-- **[(historical) Delegation Bridge Architecture, Hook-Driven](../architecture/delegation-architecture.md)** (architecture)
 - **[Delegation Dispatch Architecture](../architecture/delegation-dispatch.md)** (architecture)
 - **[Delegation Routing Contract](../architecture/delegation-routing-contract.md)** (architecture)
 - **[OmniMarket Delegation Routing Boundary](../architecture/omnimarket-delegation-routing-boundary.md)** (architecture)
+- **[Delegation thin-shim architecture: the delegate skill as a shim over one market node](../plans/2026-05-12-delegation-thin-shim-architecture.md)** (plan)
 - **[Escalation proof corpus — specification](../plans/2026-07-02-escalation-proof-corpus-spec.md)** (plan)
 - **[Delegation to CI integration — design](../plans/2026-07-05-delegation-ci-integration-design.md)** (plan)
 - **[Shared delegation dispatch port: one protocol, one model, validators that read only their own repo](../plans/2026-09-27-shared-delegation-dispatch-port.md)** (plan)
 - **[Connecting to the OmniNode Cloud](../guides/connecting-to-the-cloud.md)** (guide)
 - **[How OmniNode works](../guides/how-omninode-works.md)** (guide)
 - **[Delegation quickstart](../guides/onex-plugin-quickstart.md)** (guide)
+- **[Run a status check before delegating a task](../guides/run-a-status-check-before-delegating.md)** (guide)
 - **[Self-hosted quickstart: run OmniNode on one machine](../guides/self-hosted-quickstart.md)** (guide)
 - **[Diagrams for every tutorial](../guides/tutorial-diagrams.md)** (guide)
 - **[What OmniNode is, and where it stands](../guides/what-is-omninode.md)** (guide)
@@ -855,7 +855,6 @@ Knowledge base artifacts grouped by topic.
 
 ## directory
 
-- **[ONEX Ecosystem Directory Structure](../architecture/onex-ecosystem-directory-structure.md)** (architecture)
 - **[Utility Directory Structure](../reference/omnibase-infra-utility-directory-structure.md)** (reference)
 
 ## discovery
@@ -890,10 +889,6 @@ Knowledge base artifacts grouped by topic.
 - **[DLQ Quarantine Ownership Semantics](../reference/omnibase-infra-dlq-quarantine-ownership.md)** (reference)
 - **[Dead Letter Queue (DLQ) Replay Guide](../runbooks/omnibase-infra-dlq-replay.md)** (runbook)
 
-## doc-layout
-
-- **[Standard Documentation Layout](../reference/standard-doc-layout.md)** (reference)
-
 ## docker
 
 - **[Getting Started: Self-Hosting the Full Stack](../guides/getting-started-self-hosted.md)** (guide)
@@ -911,9 +906,7 @@ Knowledge base artifacts grouped by topic.
 
 ## documentation
 
-- **[omnibase_spi Documentation Templates](../guides/omnibase-spi-documentation-templates.md)** (guide)
 - **[ONEX Core Public API Reference](../reference/omnibase-core-api-documentation.md)** (reference)
-- **[Standard Documentation Layout](../reference/standard-doc-layout.md)** (reference)
 
 ## dod
 
@@ -964,13 +957,10 @@ Knowledge base artifacts grouped by topic.
 
 - **[ADR-0014: Factory Economics — Frontier Fissions, Locals Build, Regenerate-Don't-Debug](../adrs/ADR-0014-factory-economics-frontier-fissions-locals-build.md)** (adr)
 
-## ecosystem
-
-- **[ONEX Ecosystem Directory Structure](../architecture/onex-ecosystem-directory-structure.md)** (architecture)
-
 ## effect
 
 - **[Effect Timeout Behavior](../architecture/onex-effect-timeout-behavior.md)** (architecture)
+- **[Connect your first service to OmniNode](../guides/build-an-extension-effect-node.md)** (guide)
 - **[Effect Boundary Testing](../guides/omnibase-infra-effect-boundary-testing.md)** (guide)
 - **[Effect Boundary Guide](../guides/onex-effect-boundary.md)** (guide)
 - **[Security Considerations for Effect Contracts](../guides/onex-effect-contract-security.md)** (guide)
@@ -1068,6 +1058,7 @@ Knowledge base artifacts grouped by topic.
 - **[OmniIntelligence Contract Package Specification](../architecture/omniintelligence-contract-package-spec.md)** (architecture)
 - **[ARCH-002: Kafka Abstraction Rule (OmniMemory)](../architecture/omnimemory-arch-002-kafka-abstraction.md)** (architecture)
 - **[Technical Design: OmniNode Platform Architecture](../architecture/omninode-architecture-technical-design.md)** (architecture)
+- **[Local workflow runner: finishing RuntimeLocal so a workflow runs with no infrastructure](../plans/2026-04-04-local-workflow-runner.md)** (plan)
 - **[Combining Deployment Tiers](../guides/combining-deployment-tiers.md)** (guide)
 - **[Building on the ONEX runtime](../guides/getting-started-local.md)** (guide)
 - **[How OmniNode works](../guides/how-omninode-works.md)** (guide)
@@ -1138,6 +1129,11 @@ Knowledge base artifacts grouped by topic.
 - **[Execution Shape Examples](../architecture/onex-execution-shape-examples.md)** (architecture)
 - **[Execution Corpus Guide](../guides/onex-execution-corpus.md)** (guide)
 
+## extension
+
+- **[Connect your first service to OmniNode](../guides/build-an-extension-effect-node.md)** (guide)
+- **[Run a status check before delegating a task](../guides/run-a-status-check-before-delegating.md)** (guide)
+
 ## fail-fast
 
 - **[ADR-0046: Fail-Fast Routing — No Silent Fallback to general-purpose](../adrs/ADR-0046-no-fallback-routing.md)** (adr)
@@ -1205,6 +1201,10 @@ Knowledge base artifacts grouped by topic.
 ## full
 
 - **[Cold-lane full bring-up (deps + migration one-shots + full `--profile runtime`)](../runbooks/cold-lane-full-bringup.md)** (runbook)
+
+## gate
+
+- **[Run a status check before delegating a task](../guides/run-a-status-check-before-delegating.md)** (guide)
 
 ## gates
 
@@ -1328,11 +1328,6 @@ Knowledge base artifacts grouped by topic.
 
 - **[Node Class Hierarchy Guide](../architecture/onex-node-class-hierarchy.md)** (architecture)
 
-## historical
-
-- **[(historical) Event-Driven Agent Routing Proposal](../architecture/event-driven-routing-proposal.md)** (architecture)
-- **[(historical) Agent Routing Before and After the Event-Driven Migration](../architecture/routing-architecture-comparison.md)** (architecture)
-
 ## hook
 
 - **[Claude Code Hooks Architecture](../architecture/onex-claude-code-hook-models.md)** (architecture)
@@ -1379,7 +1374,6 @@ Knowledge base artifacts grouped by topic.
 
 ## import
 
-- **[Import Compatibility Matrix](../architecture/onex-import-compatibility-matrix.md)** (architecture)
 - **[Declarative Node Import Rules](../guides/onex-declarative-node-import-rules.md)** (guide)
 
 ## import-graph
@@ -1423,7 +1417,6 @@ Knowledge base artifacts grouped by topic.
 - **[Gap investigation series](../plans/2026-03-01-gap-investigation-series.md)** (plan)
 - **[MCP Integration Guide](../guides/mcp-integration-guide.md)** (guide)
 - **[Integration Testing Guide - omnibase_core](../guides/omnibase-core-integration-testing.md)** (guide)
-- **[Consul Integration Patterns](../guides/omnibase-infra-consul-integration.md)** (guide)
 - **[Handler Integration Tests](../guides/omnibase-infra-handler-integration-tests.md)** (guide)
 - **[Integration Testing](../guides/omnibase-infra-integration-testing.md)** (guide)
 - **[Registration Workflow Integration Tests](../guides/omnibase-infra-registration-workflow-integration-tests.md)** (guide)
@@ -1539,11 +1532,11 @@ Knowledge base artifacts grouped by topic.
 
 - **[ADR-0018: Delegation Ladder Acceptance = Escalating-Complexity Graded Benchmark, Local Floor to Paid-Cloud Ceiling](../adrs/ADR-0018-delegation-graded-benchmark-ladder.md)** (adr)
 - **[ADR-0052: Adaptive Recursive Contract Bisection (Bisect-on-Contract-Failure)](../adrs/ADR-0052-adaptive-recursive-contract-bisection.md)** (adr)
+- **[Local workflow runner: finishing RuntimeLocal so a workflow runs with no infrastructure](../plans/2026-04-04-local-workflow-runner.md)** (plan)
 
 ## local-llm
 
 - **[ADR-0048: Local LLM Delegation with 2-Clean-Run Quality Gate](../adrs/ADR-0048-delegation-orchestrator-quality-gate.md)** (adr)
-- **[(historical) Delegation Bridge Architecture, Hook-Driven](../architecture/delegation-architecture.md)** (architecture)
 
 ## macos
 
@@ -1574,10 +1567,6 @@ Knowledge base artifacts grouped by topic.
 ## materialization
 
 - **[Event Streams Are Not Authoritative State](../pivots/PIVOT-0005-event-streams-are-not-authoritative-state.md)** (pivot)
-
-## matrix
-
-- **[Import Compatibility Matrix](../architecture/onex-import-compatibility-matrix.md)** (architecture)
 
 ## mcp
 
@@ -1680,6 +1669,7 @@ Knowledge base artifacts grouped by topic.
 ## model-routing
 
 - **[Technical Design: OmniNode Platform Architecture](../architecture/omninode-architecture-technical-design.md)** (architecture)
+- **[A/B model cost comparison: one task through several models, compared side by side](../plans/2026-05-01-ab-model-cost-comparison.md)** (plan)
 
 ## model-scoring
 
@@ -1727,6 +1717,7 @@ Knowledge base artifacts grouped by topic.
 - **[ONEX Four-Node Architecture Documentation](../architecture/onex-four-node-architecture.md)** (architecture)
 - **[Node Class Hierarchy Guide](../architecture/onex-node-class-hierarchy.md)** (architecture)
 - **[Node Purity Guarantees](../architecture/onex-node-purity-guarantees.md)** (architecture)
+- **[Connect your first service to OmniNode](../guides/build-an-extension-effect-node.md)** (guide)
 - **[Build Your First Node](../guides/omnibase-core-first-node.md)** (guide)
 - **[COMPUTE Node Template](../guides/onex-compute-node-template.md)** (guide)
 - **[Declarative Node Import Rules](../guides/onex-declarative-node-import-rules.md)** (guide)
@@ -1739,7 +1730,6 @@ Knowledge base artifacts grouped by topic.
 - **[ORCHESTRATOR Node Tutorial: Build a Data Processing Pipeline](../guides/onex-node-building-06-orchestrator-node-tutorial.md)** (guide)
 - **[Patterns Catalog -- Common ONEX Node Patterns](../guides/onex-node-building-07-patterns-catalog.md)** (guide)
 - **[Common Pitfalls - What to Avoid When Building Nodes](../guides/onex-node-building-08-common-pitfalls.md)** (guide)
-- **[Agent Templates for ONEX Node Development](../guides/onex-node-building-10-agent-templates.md)** (guide)
 - **[Node Building Guide](../guides/onex-node-building-overview.md)** (guide)
 - **[ORCHESTRATOR Node Template](../guides/onex-orchestrator-node-template.md)** (guide)
 - **[REDUCER Node Template](../guides/onex-reducer-node-template.md)** (guide)
@@ -1823,7 +1813,6 @@ Knowledge base artifacts grouped by topic.
 - **[Dependency Injection](../architecture/onex-dependency-injection.md)** (architecture)
 - **[Dependency Inversion in ONEX Architecture](../architecture/onex-dependency-inversion.md)** (architecture)
 - **[Dict[str, Any] Prevention Guide](../architecture/onex-dict-str-any-prevention.md)** (architecture)
-- **[ONEX Ecosystem Directory Structure](../architecture/onex-ecosystem-directory-structure.md)** (architecture)
 - **[Effect Timeout Behavior](../architecture/onex-effect-timeout-behavior.md)** (architecture)
 - **[Envelope Flow Architecture](../architecture/onex-envelope-flow-architecture.md)** (architecture)
 - **[Event-Driven Architecture -- omnibase_core](../architecture/onex-event-driven-architecture.md)** (architecture)
@@ -1831,7 +1820,6 @@ Knowledge base artifacts grouped by topic.
 - **[ONEX Four-Node Architecture Documentation](../architecture/onex-four-node-architecture.md)** (architecture)
 - **[Handler Architecture](../architecture/onex-handler-architecture.md)** (architecture)
 - **[Handler Classification: omnibase_core File I/O Services (Epic 3 — Ticket 3.4)](../architecture/onex-handler-classification-file-io-services.md)** (architecture)
-- **[Import Compatibility Matrix](../architecture/onex-import-compatibility-matrix.md)** (architecture)
 - **[Lease Management Pattern](../architecture/onex-lease-management-pattern.md)** (architecture)
 - **[Message Category to Topic Mapping](../architecture/onex-message-topic-mapping.md)** (architecture)
 - **[ONEX Mixin Architecture](../architecture/onex-mixin-architecture.md)** (architecture)
@@ -1850,12 +1838,12 @@ Knowledge base artifacts grouped by topic.
 - **[URL Contract Authority](../architecture/onex-url-contract-authority.md)** (architecture)
 - **[Validation Protocol Compliance](../architecture/onex-validation-protocol-compliance.md)** (architecture)
 - **[Repository Map and Runtime Concepts](../architecture/repository-map-and-runtime-concepts.md)** (architecture)
+- **[Handler Authoring Guide](../guides/handler-authoring-guide.md)** (guide)
 - **[Build Your First Node](../guides/omnibase-core-first-node.md)** (guide)
 - **[Installation Guide - omnibase_core](../guides/omnibase-core-installation.md)** (guide)
 - **[Integration Testing Guide - omnibase_core](../guides/omnibase-core-integration-testing.md)** (guide)
 - **[Model Validation Demo: Support Ticket Classification](../guides/omnibase-core-model-validation-demo.md)** (guide)
 - **[Parallel Testing Architecture and Resource Management](../guides/omnibase-core-parallel-testing.md)** (guide)
-- **[ONEX Performance Testing Suite](../guides/omnibase-core-performance-benchmarks.md)** (guide)
 - **[Performance Testing Guide](../guides/omnibase-core-performance-testing.md)** (guide)
 - **[Quick Start Guide](../guides/omnibase-core-quick-start.md)** (guide)
 - **[Code Coverage Testing](../guides/omnibase-core-test-coverage.md)** (guide)
@@ -1890,7 +1878,6 @@ Knowledge base artifacts grouped by topic.
 - **[ORCHESTRATOR Node Tutorial: Build a Data Processing Pipeline](../guides/onex-node-building-06-orchestrator-node-tutorial.md)** (guide)
 - **[Patterns Catalog -- Common ONEX Node Patterns](../guides/onex-node-building-07-patterns-catalog.md)** (guide)
 - **[Common Pitfalls - What to Avoid When Building Nodes](../guides/onex-node-building-08-common-pitfalls.md)** (guide)
-- **[Agent Templates for ONEX Node Development](../guides/onex-node-building-10-agent-templates.md)** (guide)
 - **[Node Building Guide](../guides/onex-node-building-overview.md)** (guide)
 - **[ORCHESTRATOR Node Template](../guides/onex-orchestrator-node-template.md)** (guide)
 - **[Pipeline Runner and Hook Registry Guide](../guides/onex-pipeline-hook-registry.md)** (guide)
@@ -1921,7 +1908,6 @@ Knowledge base artifacts grouped by topic.
 - **[File Header Conventions](../reference/onex-file-headers.md)** (reference)
 - **[ONEX Naming Conventions](../reference/onex-naming-conventions.md)** (reference)
 - **[Node Archetypes Reference](../reference/onex-node-archetypes.md)** (reference)
-- **[Terminology Guide](../reference/onex-terminology-guide.md)** (reference)
 - **[Version Field Semantics in ONEX Models](../reference/onex-version-semantics.md)** (reference)
 
 ## omnibase-infra
@@ -1949,12 +1935,10 @@ Knowledge base artifacts grouped by topic.
 - **[Untitled](../architecture/shared-enum-ownership.md)** (architecture)
 - **[Snapshot Publishing Architecture](../architecture/snapshot-publishing.md)** (architecture)
 - **[Topic Catalog Architecture](../architecture/topic-catalog-architecture.md)** (architecture)
-- **[Handler Authoring Guide](../guides/handler-authoring-guide.md)** (guide)
 - **[MCP Integration Guide](../guides/mcp-integration-guide.md)** (guide)
 - **[Chaos Tests](../guides/omnibase-infra-chaos-tests.md)** (guide)
 - **[CI Test Strategy](../guides/omnibase-infra-ci-test-strategy.md)** (guide)
 - **[Circuit Breaker Implementation Guide](../guides/omnibase-infra-circuit-breaker-implementation.md)** (guide)
-- **[Consul Integration Patterns](../guides/omnibase-infra-consul-integration.md)** (guide)
 - **[Contributor Local Setup](../guides/omnibase-infra-contributor-local-setup.md)** (guide)
 - **[Effect Boundary Testing](../guides/omnibase-infra-effect-boundary-testing.md)** (guide)
 - **[Handler Integration Tests](../guides/omnibase-infra-handler-integration-tests.md)** (guide)
@@ -2046,7 +2030,6 @@ Knowledge base artifacts grouped by topic.
 - **[omnibase_spi Architecture Overview](../architecture/omnibase-spi-overview.md)** (architecture)
 - **[omnibase_spi Protocol Sequence Diagrams](../architecture/omnibase-spi-protocol-sequence-diagrams.md)** (architecture)
 - **[omnibase_spi Developer Guide](../guides/omnibase-spi-developer-guide.md)** (guide)
-- **[omnibase_spi Documentation Templates](../guides/omnibase-spi-documentation-templates.md)** (guide)
 - **[omnibase_spi Implementation Examples](../guides/omnibase-spi-implementation-examples.md)** (guide)
 - **[omnibase_spi Integration Testing](../guides/omnibase-spi-integration-testing.md)** (guide)
 - **[omnibase_spi Memory Protocols Guide](../guides/omnibase-spi-memory-protocols-guide.md)** (guide)
@@ -2071,14 +2054,11 @@ Knowledge base artifacts grouped by topic.
 - **[Agent Routing Architecture](../architecture/agent-routing-architecture.md)** (architecture)
 - **[Compliance Enforcement Architecture](../architecture/compliance-enforcement-architecture.md)** (architecture)
 - **[Context Enrichment Pipeline Architecture](../architecture/context-enrichment-pipeline.md)** (architecture)
-- **[(historical) Delegation Bridge Architecture, Hook-Driven](../architecture/delegation-architecture.md)** (architecture)
 - **[Emit Daemon Architecture](../architecture/emit-daemon-architecture.md)** (architecture)
-- **[(historical) Event-Driven Agent Routing Proposal](../architecture/event-driven-routing-proposal.md)** (architecture)
 - **[Hook Data Flow Architecture](../architecture/hook-data-flow.md)** (architecture)
 - **[LLM Routing Architecture](../architecture/llm-routing-architecture.md)** (architecture)
 - **[omniclaude Repo Charter](../architecture/omniclaude-repo-charter.md)** (architecture)
 - **[Skill Lifecycle: When a Skill Stays in omniclaude vs. Moves to omnimarket](../architecture/omniclaude-skill-lifecycle.md)** (architecture)
-- **[(historical) Agent Routing Before and After the Event-Driven Migration](../architecture/routing-architecture-comparison.md)** (architecture)
 - **[Service Ownership & Boundaries](../architecture/service-boundaries.md)** (architecture)
 - **[Adding a Hook Handler](../guides/adding-a-hook-handler.md)** (guide)
 - **[Adding a Custom PostToolUse Handler](../guides/adding-a-posttooluse-handler.md)** (guide)
@@ -2132,6 +2112,7 @@ Knowledge base artifacts grouped by topic.
 - **[OmniMarket Package Model](../architecture/omnimarket-package-model.md)** (architecture)
 - **[OmniMarket Projection API Materialization](../architecture/omnimarket-projection-api-materialization.md)** (architecture)
 - **[OmniMarket Skill, Package, and Node Boundaries](../architecture/omnimarket-skill-package-node-boundaries.md)** (architecture)
+- **[A/B model cost comparison: one task through several models, compared side by side](../plans/2026-05-01-ab-model-cost-comparison.md)** (plan)
 - **[OmniMarket Claude Code Adapter](../guides/omnimarket-claude-code-adapter.md)** (guide)
 - **[OmniMarket Codex Adapter](../guides/omnimarket-codex-adapter.md)** (guide)
 - **[OmniMarket Cursor Adapter](../guides/omnimarket-cursor-adapter.md)** (guide)
@@ -2166,6 +2147,8 @@ Knowledge base artifacts grouped by topic.
 ## onex
 
 - **[ONEX Architecture Overview](../architecture/onex-runtime-overview.md)** (architecture)
+- **[Connect your first service to OmniNode](../guides/build-an-extension-effect-node.md)** (guide)
+- **[Run a status check before delegating a task](../guides/run-a-status-check-before-delegating.md)** (guide)
 - **[Event Envelope Canonical Field Names](../reference/event-envelope-field-names.md)** (reference)
 - **[ONEX Core Terminology](../reference/onex-terminology.md)** (reference)
 - **[ONEX Kafka Topic Naming Standard](../reference/onex-topic-taxonomy.md)** (reference)
@@ -2209,6 +2192,7 @@ Knowledge base artifacts grouped by topic.
 - **[Validation Orchestrator — Activation Guide](../guides/omnibase-infra-validation-orchestrator-activation.md)** (guide)
 - **[ORCHESTRATOR Node Tutorial: Build a Data Processing Pipeline](../guides/onex-node-building-06-orchestrator-node-tutorial.md)** (guide)
 - **[ORCHESTRATOR Node Template](../guides/onex-orchestrator-node-template.md)** (guide)
+- **[Run a status check before delegating a task](../guides/run-a-status-check-before-delegating.md)** (guide)
 - **[Node Registration Orchestrator](../reference/omnibase-infra-node-registration-orchestrator.md)** (reference)
 
 ## orchestrator-nodes
@@ -2258,6 +2242,7 @@ Knowledge base artifacts grouped by topic.
 - **[OmniMarket Dependency Boundary](../architecture/omnimarket-dependency-boundary.md)** (architecture)
 - **[OmniMarket Package Model](../architecture/omnimarket-package-model.md)** (architecture)
 - **[Package install CLI and channel-adapter scaffold generator](../plans/2026-04-01-package-install-cli-and-scaffold-generator.md)** (plan)
+- **[Connect your first service to OmniNode](../guides/build-an-extension-effect-node.md)** (guide)
 
 ## parallel
 
@@ -2305,7 +2290,6 @@ Knowledge base artifacts grouped by topic.
 ## performance
 
 - **[ADR-0045: Remove YAML Loading from Synchronous Hook Path](../adrs/ADR-0045-candidate-list-injection.md)** (adr)
-- **[ONEX Performance Testing Suite](../guides/omnibase-core-performance-benchmarks.md)** (guide)
 - **[Performance Testing Guide](../guides/omnibase-core-performance-testing.md)** (guide)
 - **[OmniMemory Performance Testing](../guides/omnimemory-performance-testing.md)** (guide)
 - **[ADR-004: Performance Baseline Thresholds for E2E Tests](../reference/omnibase-infra-adr-performance-baseline-thresholds.md)** (reference)
@@ -2456,6 +2440,7 @@ Knowledge base artifacts grouped by topic.
 - **[Protocol Patterns](../architecture/omnibase-infra-protocol-patterns.md)** (architecture)
 - **[Protocol Architecture](../architecture/onex-protocol-architecture.md)** (architecture)
 - **[Validation Protocol Compliance](../architecture/onex-validation-protocol-compliance.md)** (architecture)
+- **[Connect your first service to OmniNode](../guides/build-an-extension-effect-node.md)** (guide)
 - **[Protocol Discovery Guide](../guides/onex-protocol-discovery.md)** (guide)
 - **[ADR: Protocol Design Guidelines](../reference/omnibase-infra-adr-protocol-design-guidelines.md)** (reference)
 
@@ -2699,9 +2684,7 @@ Knowledge base artifacts grouped by topic.
 - **[ADR-0008: Delegation Config Authority and Budget-Aware Tier Cost](../adrs/ADR-0008-delegation-config-authority-and-budget-aware-tier-cost.md)** (adr)
 - **[ADR-0009: Complexity-Aware Delegation Routing](../adrs/ADR-0009-complexity-aware-delegation-routing.md)** (adr)
 - **[Agent Routing Architecture](../architecture/agent-routing-architecture.md)** (architecture)
-- **[(historical) Event-Driven Agent Routing Proposal](../architecture/event-driven-routing-proposal.md)** (architecture)
 - **[Operation Routing Pattern](../architecture/omnibase-infra-operation-routing.md)** (architecture)
-- **[(historical) Agent Routing Before and After the Event-Driven Migration](../architecture/routing-architecture-comparison.md)** (architecture)
 - **[Canary-to-routing feedback loop](../plans/2026-05-11-canary-routing-feedback-loop.md)** (plan)
 
 ## rsd
@@ -2730,6 +2713,7 @@ Knowledge base artifacts grouped by topic.
 - **[ADR-0003: Registration Runtime / Registry Boundary](../adrs/ADR-0003-registration-runtime-registry-boundary.md)** (adr)
 - **[ONEX Architecture Overview](../architecture/onex-runtime-overview.md)** (architecture)
 - **[Repository Map and Runtime Concepts](../architecture/repository-map-and-runtime-concepts.md)** (architecture)
+- **[Local workflow runner: finishing RuntimeLocal so a workflow runs with no infrastructure](../plans/2026-04-04-local-workflow-runner.md)** (plan)
 - **[Fix onex run-node to publish to contract-declared topics](../plans/2026-05-02-run-node-contract-topic-resolution.md)** (plan)
 - **[Combining Deployment Tiers](../guides/combining-deployment-tiers.md)** (guide)
 - **[Building on the ONEX runtime](../guides/getting-started-local.md)** (guide)
@@ -2956,7 +2940,6 @@ Knowledge base artifacts grouped by topic.
 
 ## structure
 
-- **[ONEX Ecosystem Directory Structure](../architecture/onex-ecosystem-directory-structure.md)** (architecture)
 - **[Utility Directory Structure](../reference/omnibase-infra-utility-directory-structure.md)** (reference)
 
 ## subcontract
@@ -2997,8 +2980,6 @@ Knowledge base artifacts grouped by topic.
 
 ## templates
 
-- **[omnibase_spi Documentation Templates](../guides/omnibase-spi-documentation-templates.md)** (guide)
-- **[Agent Templates for ONEX Node Development](../guides/onex-node-building-10-agent-templates.md)** (guide)
 - **[ONEX Contract Model Docstring Templates](../reference/onex-docstring-templates.md)** (reference)
 
 ## tenant-isolation
@@ -3010,7 +2991,6 @@ Knowledge base artifacts grouped by topic.
 
 - **[Terminology Guide](../reference/omnibase-infra-terminology-guide.md)** (reference)
 - **[omnibase_spi Glossary](../reference/omnibase-spi-glossary.md)** (reference)
-- **[Terminology Guide](../reference/onex-terminology-guide.md)** (reference)
 - **[ONEX Core Terminology](../reference/onex-terminology.md)** (reference)
 
 ## test
@@ -3086,6 +3066,7 @@ Knowledge base artifacts grouped by topic.
 
 - **[ONEX Event Streaming Topics - Specification (v1)](../architecture/event-streaming-topics.md)** (architecture)
 - **[Fix onex run-node to publish to contract-declared topics](../plans/2026-05-02-run-node-contract-topic-resolution.md)** (plan)
+- **[Delegation thin-shim architecture: the delegate skill as a shim over one market node](../plans/2026-05-12-delegation-thin-shim-architecture.md)** (plan)
 
 ## tracing
 
@@ -3302,6 +3283,7 @@ Knowledge base artifacts grouped by topic.
 
 ## workflows
 
+- **[Local workflow runner: finishing RuntimeLocal so a workflow runs with no infrastructure](../plans/2026-04-04-local-workflow-runner.md)** (plan)
 - **[Connecting to the OmniNode Cloud](../guides/connecting-to-the-cloud.md)** (guide)
 
 ## wrappers

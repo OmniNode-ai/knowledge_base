@@ -12,8 +12,6 @@ refs: []
 
 <!-- Migrated from omnibase_core:docs/patterns/ANTI_PATTERNS.md on 2026-09-02 -->
 
-> **Note**: For authoritative coding standards, see CLAUDE.md.
-
 # ONEX Anti-Patterns Documentation
 
 This document catalogs prohibited patterns in the ONEX framework. Each anti-pattern includes a code example showing the violation, an explanation of why it is wrong, and the correct alternative.
@@ -158,10 +156,11 @@ from omnibase_core.enums.enum_node_kind import EnumNodeKind
 
 
 # This will raise ModelOnexError at construction time
-output = ModelHandlerOutput.for_orchestrator(
+output = ModelHandlerOutput(
     input_envelope_id=envelope_id,
     correlation_id=correlation_id,
     handler_id="workflow-handler",
+    node_kind=EnumNodeKind.ORCHESTRATOR,
     result={"status": "done"},  # WRONG: ORCHESTRATOR cannot set result
 )
 # Raises: ModelOnexError: ORCHESTRATOR cannot set result
@@ -279,6 +278,9 @@ for _ in range(4):
 
 REDUCER nodes are pure functions. They receive state and an event, compute a new state, and emit intents describing what side effects should happen. They never perform I/O, log directly, access databases, or call external APIs.
 
+The reducer examples in this section are illustrative pseudocode for the pure-function
+shape; the real `NodeReducer` entry point is `process(...)`.
+
 ### WRONG -- Reducer performs I/O
 
 ```python
@@ -312,6 +314,7 @@ class NodeBadReducer(NodeReducer):
 
 ```python
 from omnibase_core.models.reducer.model_intent import ModelIntent
+from omnibase_core.models.reducer.payloads import ModelPayloadPersistState
 
 
 class NodeGoodReducer(NodeReducer):
@@ -329,7 +332,10 @@ class NodeGoodReducer(NodeReducer):
             ModelIntent(
                 intent_type="persist_state",
                 target="database_service",
-                payload={"state": new_state.model_dump()},
+                payload=ModelPayloadPersistState(
+                    state_key="fsm:order:12345:state",
+                    state_data=new_state.model_dump(),
+                ),
                 priority=1,
             ),
         )
@@ -369,8 +375,8 @@ payment_node.client = stripe  # WRONG: manual injection
 ### CORRECT -- Resolution through container
 
 ```python
-# Register capability in container setup
-container.register_service("ProtocolPaymentGateway", stripe_client)
+# Register capability in container setup (after container.initialize_service_registry(...))
+await container.service_registry.register_instance(ProtocolPaymentGateway, stripe_client)
 
 # Node resolves its own dependencies from the container
 class NodePaymentEffect(NodeEffect):
@@ -468,7 +474,7 @@ version: "1.0.0"
 ### Why It Is Wrong
 
 - IDE autocomplete and mypy cannot validate string versions.
-- `ModelSemVer.parse("1.0.0.0")` fails at runtime; `ModelSemVer(1, 0, 0, 0)` fails at type check time.
+- A malformed version string such as `"1.0.0.0"` is only caught at runtime, when it is parsed; `ModelSemVer(major=1, minor=0, patch=0)` is checked statically.
 - Ambiguity between "1.0" and "1.0.0" is eliminated by structured versions.
 
 ### CORRECT -- Structured versions
@@ -558,11 +564,9 @@ class ModelConfig(BaseModel):
 
 ## Related Documentation
 
-- CLAUDE.md -- Authoritative coding standards
-- Node Archetypes Reference -- Node type specifications
-- Handler Contract Guide -- Handler contract authoring
-- Error Handling Best Practices -- Error patterns
-- Pydantic Best Practices -- Model standards
+- [ONEX Four-Node Architecture](onex-four-node-architecture.md) -- Node type specifications
+- [OmniNode Architecture Technical Design](omninode-architecture-technical-design.md) -- Node archetypes and handler output
+- [Handler Authoring Guide](../guides/handler-authoring-guide.md) -- Handler contract authoring
 
 ---
 

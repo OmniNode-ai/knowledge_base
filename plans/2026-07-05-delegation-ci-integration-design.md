@@ -10,7 +10,7 @@ topics: [delegation, ci, gates, model-tiering]
 
 **Author:** OmniNode Team.
 **Date:** 2026-07-05.
-**Status:** DESIGN — this document is the spec; no code lands from this PR (docs-only).
+**Status:** Design record, July 2026. Slice 0 (the deterministic PR-fix node) was already in place; Slice 1 later shipped in a narrower form: a docstring-and-comment-only classifier plus a document-class delegation runner and per-attempt acceptance telemetry, inside the same node. The provenance gate, the delegation ratchet file and Slices 2 to 5 described here were not built.
 **Driver:** the canonical rolling plan `ROLLING_SEVEN_DAY_PLAN.md` §2 WS-D/D4 (operator directive 2026-07-05) + §0 operating rules.
 **Product framing:** "delegation and the self-extending agent ARE the product." D4 is the point where delegation stops being a demo and starts doing the platform's own daily CI work — under the same gates a human contributor is held to, with no privileged merge path.
 

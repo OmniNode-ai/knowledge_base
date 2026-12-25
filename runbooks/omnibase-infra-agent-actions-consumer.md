@@ -33,18 +33,18 @@ Kafka (7 topics) --> AgentActionsConsumer --> WriterAgentActionsPostgres --> Pos
 **Endpoint**: `GET http://localhost:8087/health`
 
 **Response codes**:
-- `200` - HEALTHY
-- `503` - DEGRADED or UNHEALTHY
+- `200` - HEALTHY or DEGRADED (read `status` and `degraded_reason` in the body)
+- `503` - UNHEALTHY (consumer not running)
 
 **Status meanings**:
 - **HEALTHY**: Consumer running, circuit closed, recent successful writes
-- **DEGRADED**: Consumer running but circuit open/half-open, or stale polls/writes
-- **UNHEALTHY**: Consumer stopped or crashed
+- **DEGRADED**: Consumer running but unhealthy in one way named by `degraded_reason`: `circuit_open` (circuit open or half-open), `poll_stale` (no recent Kafka poll), `dlq_rate_exceeded` (too large a share of messages going to the DLQ), `write_pipeline_stale` (writes are stale with traffic that is not DLQ-explained), or `write_pipeline_failing` (no writes at all with such traffic)
+- **UNHEALTHY**: Consumer not running
 
 ## Circuit Breaker Recovery
 
 ### Symptoms
-- Health check returns `503` with `circuit_breaker_state: "open"`
+- Health check returns `200` with `status: "degraded"`, `degraded_reason: "circuit_open"` and `circuit_breaker_state: "open"` (or `half_open`)
 - Logs show repeated `InfraConnectionError` or `InfraTimeoutError`
 
 ### Recovery Steps
@@ -137,9 +137,6 @@ SELECT 'agent_status_events', MAX(created_at) FROM agent_status_events;
 ### Check consumer lag
 
 ```bash
-# Via Redpanda Console
-open http://localhost:8080
-
 # Via rpk
 docker exec omnibase-infra-redpanda rpk group describe agent-observability-postgres
 ```
@@ -157,8 +154,8 @@ curl -s http://localhost:8087/health | jq '{
 
 ## Topic Normalization Strategy
 
-Five legacy bare topic names were migrated to ONEX canonical format in
-an earlier normalization pass:
+Seven earlier topic names were migrated to ONEX canonical format; all seven
+subscribed topics now use `onex.evt.omniclaude.*.v1` names:
 
 | Legacy Name | ONEX Canonical Name |
 |---|---|
@@ -167,23 +164,21 @@ an earlier normalization pass:
 | `agent-transformation-events` | `onex.evt.omniclaude.agent-transformation.v1` |
 | `router-performance-metrics` | `onex.evt.omniclaude.performance-metrics.v1` |
 | `agent-detection-failures` | `onex.evt.omniclaude.detection-failure.v1` |
-
-Two topics are unchanged:
-- `agent-execution-logs` - Producer name unconfirmed, monitored via per-topic counter
-- `onex.evt.agent.status.v1` - Not omniclaude-produced
+| `agent-execution-logs` | `onex.evt.omniclaude.agent-execution-logs.v1` |
+| `onex.evt.agent.status.v1` | `onex.evt.omniclaude.agent-status.v1` |
 
 ## TTL Cleanup
 
 The TTL cleanup service runs every 10 minutes (configurable) and deletes
 rows older than 30 days (configurable). It uses batched DELETEs (1000 rows
-per batch) to avoid lock contention.
+per batch) to avoid lock contention. It runs inside the consumer process and is
+configured by `OMNIBASE_INFRA_TTL_CLEANUP_RETENTION_DAYS`,
+`OMNIBASE_INFRA_TTL_CLEANUP_INTERVAL_SECONDS` and `OMNIBASE_INFRA_TTL_CLEANUP_BATCH_SIZE`
+(defaults 30, 600 and 1000); the health response has no TTL-cleanup field.
 
 ### Check cleanup status
 
 ```bash
-# Via health endpoint (if integrated)
-curl -s http://localhost:8087/health | jq '.ttl_cleanup'
-
 # Via database
 SELECT COUNT(*) AS old_rows, 'agent_actions' AS table_name
 FROM agent_actions
@@ -201,7 +196,7 @@ All configuration is via environment variables with the
 
 | Variable | Default | Description |
 |---|---|---|
-| `KAFKA_BOOTSTRAP_SERVERS` | `localhost:19092` | Kafka bootstrap servers |
+| `KAFKA_BOOTSTRAP_SERVERS` | (required) | Kafka bootstrap servers |
 | `POSTGRES_DSN` | (required) | PostgreSQL connection string |
 | `BATCH_SIZE` | `100` | Max records per batch |
 | `BATCH_TIMEOUT_MS` | `1000` | Batch accumulation timeout |

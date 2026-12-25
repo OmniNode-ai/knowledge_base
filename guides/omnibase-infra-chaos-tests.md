@@ -34,6 +34,8 @@ This test suite validates ONEX infrastructure behavior under chaotic conditions 
 | **Circuit Breaker** | Circuit breaker state transitions | `chaos` |
 | **DLQ Recovery** | Dead letter queue processing | `chaos` |
 | **Data Integrity** | At-least-once, deduplication, correlation | `chaos` |
+| **Concurrent Scenarios** | Multiple simultaneous failures, cascading failures, race conditions | `chaos` |
+| **Production Failure Modes** | Kafka, Postgres and Vault failure behavior, handler continuous errors | `chaos` |
 
 ## Running Tests
 
@@ -84,6 +86,12 @@ pytest tests/chaos/test_recovery_restart_resume.py -v
 pytest tests/chaos/test_data_integrity_at_least_once.py -v
 pytest tests/chaos/test_data_integrity_deduplication.py -v
 pytest tests/chaos/test_data_integrity_correlation.py -v
+
+# Concurrent failure scenarios
+pytest tests/chaos/test_chaos_concurrent_scenarios.py -v
+
+# Production failure modes (Kafka, Postgres, Vault, handler errors)
+pytest tests/chaos/test_failure_modes_prod.py -v
 ```
 
 ## Execution Time Estimates
@@ -137,7 +145,7 @@ InfraUnavailableError: Circuit breaker open - service temporarily unavailable
 
 **Network Partition Failures**:
 ```
-InfraConnectionError: network partition active
+InfraConnectionError: Chaos injection: network partition active
 ```
 - Expected during partition simulation
 - Verify reconnection after partition heals
@@ -145,9 +153,9 @@ InfraConnectionError: network partition active
 
 **DLQ Test Failures**:
 ```
-DLQError: Message moved to DLQ after N retries
+ValueError: Message processing failed
 ```
-- Expected for permanently failing messages
+- Expected for permanently failing messages (the test handler raises on every attempt)
 - Verify DLQ entry contains original message and error context
 - Check correlation_id is preserved in DLQ entry
 
@@ -177,12 +185,11 @@ DLQError: Message moved to DLQ after N retries
 
 ## Related Documentation
 
-- Error Handling Patterns
-- Error Recovery Patterns
-- Circuit Breaker Implementation
-- Retry Backoff Compensation Strategy
+- [Circuit Breaker Implementation](omnibase-infra-circuit-breaker-implementation.md)
 
 ## CI Optimization
+
+Chaos and slow tests are excluded from the pull-request test job and run in the scheduled nightly workflow.
 
 Run only fast tests (excludes slow markers):
 

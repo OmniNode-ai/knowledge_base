@@ -26,7 +26,10 @@ Comprehensive testing strategies for protocol compliance and quality assurance.
 from omnibase_spi.protocols.container import ProtocolServiceRegistry
 from omnibase_spi.protocols.core import ProtocolLogger
 
-# Test protocol compliance
+# Test protocol compliance.
+# An isinstance check against a runtime-checkable Protocol only passes when the
+# mock defines every member of the protocol, so use a complete mock here
+# (the abbreviated MockServiceRegistry below shows only two methods).
 def test_protocol_compliance():
     registry = MockServiceRegistry()
     assert isinstance(registry, ProtocolServiceRegistry)
@@ -88,7 +91,7 @@ class MockServiceRegistry:
         for service_info in self.services.values():
             if service_info["interface"] == interface:
                 return service_info["implementation"]()
-        raise ServiceNotFoundError(f"Service {interface} not found")
+        raise LookupError(f"Service {interface} not found")
 ```
 
 ## Integration Testing
@@ -123,16 +126,22 @@ async def test_service_integration(service_registry, workflow_orchestrator):
     logger = await service_registry.resolve_service(ProtocolLogger)
     assert logger is not None
 
-    # Start workflow
-    workflow = await workflow_orchestrator.start_workflow(
-        workflow_type="test-workflow",
-        instance_id=UUID("123e4567-e89b-12d3-a456-426614174000"),
-        initial_data={"test": "data"}
+    # Orchestrate an operation (returns a ProtocolResult)
+    result = await workflow_orchestrator.orchestrate_operation(
+        operation_type="test-workflow",
+        scenario_id="test-scenario",
+        correlation_id=uuid4(),
+        parameters=test_parameters,  # a ProtocolWorkflowParameters test double
     )
-    assert workflow.current_state == "pending"
+    assert result is not None
 ```
 
 ### Event Bus Integration Tests
+
+The mock mirrors the `publish(event)` / `subscribe(handler)` shape of
+`ProtocolHttpEventBusAdapter`. `ProtocolEventMessage` is a protocol, so the test
+passes a test-local class that defines its members (`topic`, `key`, `value`,
+`headers`, `offset`, `partition`, and an `ack()` method).
 
 ```python
 async def test_event_bus_integration():
@@ -140,29 +149,27 @@ async def test_event_bus_integration():
     event_bus = MockEventBus()
 
     # Subscribe to events
-    subscription_id = await event_bus.subscribe_to_topic(
-        topic="test-events",
-        handler=test_event_handler
-    )
-    assert subscription_id is not None
+    subscribed = await event_bus.subscribe(handler=test_event_handler)
+    assert subscribed
 
-    # Publish event
-    await event_bus.publish_event(
-        topic="test-events",
-        message=ProtocolEventMessage(
+    # Publish event (TestEventMessage is a test-local class implementing
+    # ProtocolEventMessage)
+    published = await event_bus.publish(
+        TestEventMessage(
             topic="test-events",
             value=b'{"test": "data"}',
-            headers={"event_type": "test"}
         )
     )
+    assert published
 
     # Verify event was received
     assert len(event_bus.received_events) == 1
 
-async def test_event_handler(message: ProtocolEventMessage, context: dict[str, ContextValue]):
-    """Test event handler."""
+async def test_event_handler(message: ProtocolEventMessage) -> bool:
+    """Test event handler; return True to acknowledge."""
     assert message.topic == "test-events"
     assert message.value == b'{"test": "data"}'
+    return True
 ```
 
 ## Performance Testing
@@ -273,6 +280,10 @@ class TestHelpers:
 ```
 
 ### Test Fixtures
+
+The async fixtures in this guide use plain `@pytest.fixture`, which works when
+`asyncio_mode = "auto"` is set (as in `omnibase_spi` itself). In a project using
+pytest-asyncio's default strict mode, decorate them with `@pytest_asyncio.fixture`.
 
 ```python
 @pytest.fixture

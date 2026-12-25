@@ -243,21 +243,17 @@ Flags `aiokafka`, `kafka`, `confluent_kafka`. Respects:
 
 Tested in `tests/unit/test_validate_kafka_imports.py`.
 
-### 2. Transport Import Guard (`scripts/validate_no_transport_imports.py`)
+### 2. Transport Import Guard (omnibase_core validator)
 
-AST-based scanner covering a broader set of banned transport modules:
-`aiokafka`, `kafka`, `confluent_kafka`, `httpx`, `redis`, `asyncpg`, `grpc`,
-`websockets`, `requests`, `aiohttp`, `celery`. This list is not exhaustive —
-see the `omnimemory` repository's `docs/ci/CI_MONITORING_GUIDE.md` for the
-complete banned module table, which additionally covers `urllib3`, `aioredis`,
-`psycopg2`, `psycopg`, `aiomysql`, `pika`, `aio_pika`, `kombu`, and `wsproto`.
-Supports a YAML whitelist (`tests/audit/transport_import_whitelist.yaml`) for intentional exceptions.
+The CI job `transport-import-guard` runs
+`python -m omnibase_core.validation.validator_transport_import` over every
+Python file under `src/omnimemory` except `runtime/`. It is AST-based and bans
+HTTP, Kafka, Redis, database, async-file, message-queue, gRPC and WebSocket
+client modules; the authoritative list is `BANNED_MODULES` in omnibase_core. A
+line can be exempted with a `# transport-import-ok` marker.
 
-Tested in `tests/unit/test_validate_no_transport_imports.py`.
-
-For guidance on running these checks locally and triaging failures, see the
-`omnimemory` repository's `docs/ci/CI_MONITORING_GUIDE.md` (not yet migrated
-to this knowledge base).
+Run `python -m omnibase_core.validation.validator_transport_import <files>`
+locally to reproduce the CI job.
 
 ---
 
@@ -293,8 +289,14 @@ async def create_default_event_bus(
     This is the only place in omnimemory that may reference omnibase_infra.event_bus
     directly. All handler code receives the result as ProtocolEventBusPublish.
     """
-    from omnibase_infra.event_bus import EventBusKafka  # allowed in runtime only
-    bus = EventBusKafka(bootstrap_servers=bootstrap_servers)
-    await bus.start()
-    return bus
+    from omnibase_infra.event_bus.event_bus_kafka import EventBusKafka  # allowed in runtime only
+    from omnibase_infra.event_bus.models.config import ModelKafkaEventBusConfig
+
+    config = ModelKafkaEventBusConfig(bootstrap_servers=bootstrap_servers)
+    event_bus = EventBusKafka(config=config)
+    try:
+        await event_bus.start()
+    except Exception as e:
+        raise RuntimeError(f"Failed to initialize event bus: {e}") from e
+    return cast("ProtocolEventBusPublish", event_bus)
 ```

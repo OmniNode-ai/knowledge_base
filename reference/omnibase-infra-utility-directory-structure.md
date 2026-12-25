@@ -1,6 +1,6 @@
 ---
 type: reference
-status: current
+status: stale
 date: "2026-09-02"
 title: "Utility Directory Structure"
 topics: [omnibase-infra, utility, directory, structure]
@@ -10,6 +10,8 @@ refs: []
 <!-- Migrated from omnibase_infra:docs/patterns/utility_directory_structure.md on 2026-09-02. -->
 
 # Utility Directory Structure
+
+> **Stale: this page describes the `omnibase_infra` utility layout as it was, and is kept for reference.** It contradicts itself about `shared/utils/`, lists five of the utility modules and shows a node-local example that does not exist; the current modules are in `src/omnibase_infra/utils/` in the `omnibase_infra` repository.
 
 This document clarifies the distinction between `utils/` and `shared/utils/` directories in `omnibase_infra`.
 
@@ -193,6 +195,5 @@ from omnibase_infra.shared.utils import sanitize_error_message  # DEPRECATED
 
 ## Related
 
-- Error Sanitization Patterns (internal knowledge base) - Uses `util_error_sanitization`
 - Correlation ID Tracking (`../architecture/omnibase-infra-correlation-id-tracking.md`) - Uses `correlation.py`
 - Container Dependency Injection (`../architecture/omnibase-infra-container-dependency-injection.md`) - Service resolution patterns

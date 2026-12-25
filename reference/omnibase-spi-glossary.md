@@ -10,8 +10,6 @@ topics:
 refs: []
 ---
 
-<!-- Migrated from omnibase_spi:docs/GLOSSARY.md on 2026-09-01 -->
-
 # ONEX SPI Glossary
 
 This glossary provides definitions for key terms used throughout the ONEX Service Provider Interface (SPI) documentation. Terms are organized by category for easier navigation.
@@ -41,7 +39,7 @@ See: [Architecture Overview](../architecture/omnibase-spi-overview.md)
 
 ### SPI (Service Provider Interface)
 
-The Service Provider Interface package (`omnibase_spi`) that defines protocol-based contracts for the ONEX platform. SPI contains only Python `Protocol` definitions and exceptions with zero implementation dependencies. Implementations live in `omnibase_infra`.
+The Service Provider Interface package (`omnibase_spi`) that defines protocol-based contracts for the ONEX platform. SPI contains Python `Protocol` definitions, the SPI exception hierarchy and a small set of data-only wire contracts. It imports shared models and types from `omnibase_core` and never imports implementation packages. Implementations live in `omnibase_infra` and the product repositories.
 
 See: `README.md` (in the omnibase_spi repository)
 
@@ -79,8 +77,6 @@ class ProtocolExample(Protocol):
     def method(self) -> str:
         ...  # Ellipsis indicates abstract method
 ```
-
-See: `Python typing.Protocol documentation` (in the omnibase_spi repository)
 
 ### @runtime_checkable
 
@@ -153,7 +149,7 @@ See: `CONTRACTS.md - Architecture` (in the omnibase_spi repository)
 The state progression of a handler from creation through operation to cleanup: **Created** → **Initialized** → **Closed**. Handlers must be initialized before execution and properly shut down to release resources.
 
 ```python
-handler = HttpRestHandler()
+handler = HandlerHttpRest()
 await handler.initialize(config)  # Created → Initialized
 try:
     await handler.execute(request, config)  # Operations
@@ -177,7 +173,7 @@ See: `REGISTRY.md` (in the omnibase_spi repository)
 
 The core models package that contains Pydantic models, enums, and runtime type definitions shared across ONEX packages. SPI protocols reference Core models for type hints.
 
-**Contains**: `ModelComputeInput`, `ModelEffectOutput`, `ModelConnectionConfig`, etc.
+**Contains**: `ModelComputeInput`, `ModelEffectInput`, `ModelReducerInput`, `ModelOrchestratorInput`, etc.
 
 See: `CLAUDE.md - Architecture` (in the omnibase_spi repository)
 
@@ -185,7 +181,7 @@ See: `CLAUDE.md - Architecture` (in the omnibase_spi repository)
 
 The infrastructure package that contains concrete implementations of SPI protocols. Infra depends on both SPI (contracts) and Core (models).
 
-**Contains**: `HttpRestHandler`, `KafkaHandler`, `PostgresHandler`, etc.
+**Contains**: `HandlerHttpRest`, `HandlerDb`, etc.
 
 ### MCP (Model Context Protocol)
 
@@ -250,7 +246,7 @@ A node type (`ProtocolReducerNode`) that aggregates state from a stream of input
 - Maintains accumulated state
 - Processes streams of inputs
 - Produces reduced/aggregated outputs
-- Uses `ModelReductionInput` / `ModelReductionOutput`
+- Uses `ModelReducerInput` / `ModelReducerOutput`
 
 See: `NODES.md - ProtocolReducerNode` (in the omnibase_spi repository)
 
@@ -263,7 +259,7 @@ A node type (`ProtocolOrchestratorNode`) that coordinates the execution of other
 - Manages workflow state
 - Handles partial failures
 - May implement saga patterns
-- Uses `ModelOrchestrationInput` / `ModelOrchestrationOutput`
+- Uses `ModelOrchestratorInput` / `ModelOrchestratorOutput`
 
 See: `NODES.md - ProtocolOrchestratorNode` (in the omnibase_spi repository)
 
@@ -318,7 +314,7 @@ The boundary within which scoped instances are shared. ONEX supports: `request`,
 
 ### Circular Dependency
 
-A situation where two or more services depend on each other, creating a cycle that prevents resolution. ONEX's `ProtocolServiceRegistry` automatically detects and prevents circular dependencies.
+A situation where two or more services depend on each other, creating a cycle that prevents resolution. ONEX's `ProtocolServiceRegistry` defines how implementations detect and report circular dependencies (resolution status `circular_dependency`, `detect_circular_dependencies`); the detection itself is the implementation's job.
 
 See: `CONTAINER.md - Circular Dependency Detection` (in the omnibase_spi repository)
 
@@ -348,7 +344,7 @@ A unique identifier that links an event to the event that caused it. Combined wi
 
 ### Schema Registry
 
-A service (`ProtocolSchemaRegistry`) that manages schema versions for event validation. Supports JSON Schema, Avro, and Protobuf formats with compatibility checking.
+A service (`ProtocolSchemaRegistry`) that manages schema versions for event validation. Supports JSON Schema and Avro formats with compatibility checking.
 
 See: `EVENT-BUS.md - Schema Registry Protocol` (in the omnibase_spi repository)
 
@@ -373,7 +369,6 @@ See: `EVENT-BUS.md - Schema Registry Protocol` (in the omnibase_spi repository)
 ## See Also
 
 - **`Main README` (in the omnibase_spi repository)** - Repository overview and quick start
-- **`Documentation Hub` (in the omnibase_spi repository)** - Complete documentation overview
 - **[Architecture Overview](../architecture/omnibase-spi-overview.md)** - Design principles and patterns
 - **`API Reference` (in the omnibase_spi repository)** - Complete protocol documentation
 - **[Quick Start Guide](../guides/omnibase-spi-quick-start.md)** - Get up and running quickly

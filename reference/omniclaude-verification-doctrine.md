@@ -9,8 +9,6 @@ refs: []
 
 # Verification Doctrine
 
-> Source audit: `omni_home/docs/audits/2026-06-19-ratchet-enforcement-audit.md`.
-
 A claim about system state — "the node exists", "the check passed", "escalation
 never fires", "the PR is green" — is only true if it is verified against an
 **authoritative, live truth surface**. Local clones, ticket prose, and
@@ -25,16 +23,14 @@ exact commands to use. It is enforced by the `verification-evidence-lint` gate
 
 ## Why this exists (three observed failures, one session)
 
-Every rule below was written against a real failure on 2026-06-19, documented in
-the ratchet-enforcement audit:
+Every rule below was written against a real failure observed on 2026-06-19:
 
 1. **Stale local clone produced a false `node NOT_FOUND`.** A probe checked a
    local canonical clone that was behind `origin/dev`; the node existed on the
    live branch. The clone, not the platform, was wrong.
 2. **Stale ticket text said "escalation never fires."** The materialized
    projection `projection_delegation_model_routing.decision_traces` showed
-   escalation re-dispatching up-tier (corr `11880229` → `gemini-2.5-flash-lite`,
-   corr `31c0cf4e` → `glm-4.5`). The ticket prose was outdated narrative, not
+   escalation re-dispatching up-tier. The ticket prose was outdated narrative, not
    current truth.
 3. **`statusCheckRollup` reported `FAILURE` after passing reruns.** The rollup
    summary cached a stale terminal state; `gh pr checks` against the live run set
@@ -66,10 +62,10 @@ A stale local clone and an outdated ticket are neither.
 
 | Surface | Failure mode | Use it only for |
 |---------|-------------|-----------------|
-| **Local canonical clone** (`omni_home/<repo>/`) | Drifts behind `origin/dev` between `pull-all.sh` runs; "file/node missing" is usually "clone stale" | Reading code you then re-verify against `origin/dev`; never as proof a thing is absent |
+| **Local clone** (your checkout of the repository) | Drifts behind `origin/dev` between pulls; "file/node missing" is usually "clone stale" | Reading code you then re-verify against `origin/dev`; never as proof a thing is absent |
 | **Ticket text / prose** (Linear description, handoff narrative) | Frozen at write time; describes intent or a past state, not current truth | Intent and history; never as proof of current behavior |
 | **`statusCheckRollup`** (`gh pr view --json statusCheckRollup`) | Caches a stale terminal state; does not reflect reruns | A rough overview; never as the green/red verdict — use `gh pr checks` |
-| **An agent's self-report** ("done", "tests pass") | Agents claim success they did not achieve (CLAUDE.md Rule #3) | Nothing load-bearing; re-verify via `gh pr checks` |
+| **An agent's self-report** ("done", "tests pass") | Agents claim success they did not achieve | Nothing load-bearing; re-verify via `gh pr checks` |
 
 If the only evidence for a claim is one of these surfaces, the claim is
 **unverified**. State it as inference or speculation, or go get the
@@ -95,7 +91,7 @@ authoritative surface.
    required-checks disagree, the required-checks probe wins.
 5. **Verifier ≠ runner.** The agent that produced an artifact does not get to
    attest its own success. A separate probe, with `probe_stdout`, attests it
-   (CLAUDE.md Rule #3; memory `feedback_adversarial_receipts`).
+   (an agent's own report is never the verification).
 6. **Cite the command and its output, not a conclusion.** "CI is green" is a
    conclusion. `gh pr checks 1781 --repo OmniNode-ai/omniclaude` plus its output
    is evidence. Worker prompts and receipts must carry the command, not just the
@@ -130,14 +126,14 @@ rpk topic consume <topic>                # confirm lane/broker first
 
 ## Enforcement
 
-A pre-commit hook and CI gate (`verification-evidence-lint`) flag worker prompts,
+A pre-commit hook and a CI job (`verification-evidence-lint`) flag worker prompts,
 receipts, and handoff/evidence docs that cite a **local-clone path** or
 **ticket text** as proof of state, or that use `statusCheckRollup` as a PR
-verdict. The gate is blocking — advisory checks get ignored (CLAUDE.md Rule #5).
+verdict. The check is blocking when it runs (a red run fails CI Summary) — advisory checks get ignored.
 
 - Lint script: `scripts/lint_verification_evidence.py`
-- Pre-commit hook id: `lint-verification-evidence`
-- CI workflow: `.github/workflows/verification-evidence-lint.yml`
+- Pre-commit: `pr-failure-citations` runs the same script in `--pr-body` mode over `PR_BODY.md` files; the full document scan runs in CI
+- CI job: `Verification Evidence Lint` in `.github/workflows/ci.yml` (runs when in-scope documents or the lint script change)
 - Suppression (per line, with a real reason): `# verification-evidence-ok: <reason>`
 
 The lint does not (and cannot) verify that you actually *ran* the authoritative
@@ -145,14 +141,3 @@ command — that is a human/review judgment. What it mechanically prevents is th
 regression of writing "verified against the local clone" or "the ticket says X,
 so X" or "statusCheckRollup shows PASS" into a prompt or receipt as if it were
 proof.
-
----
-
-## References
-
-- Audit: `omni_home/docs/audits/2026-06-19-ratchet-enforcement-audit.md`
-- CLAUDE.md Rule #3 (verify via `gh pr checks`, never agent self-reports)
-- CLAUDE.md Rule #5 (enforcement, not detection)
-- OmniNode deterministic-truth doctrine (`omni_home/docs/standards/OMNINODE_DETERMINISTIC_TRUTH_DOCTRINE.md`)
-- Memory: `feedback_check_remote_before_stall`, `feedback_adversarial_receipts`,
-  `feedback_use_local_git_not_github_api`

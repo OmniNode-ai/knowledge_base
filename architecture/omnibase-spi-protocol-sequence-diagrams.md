@@ -15,7 +15,7 @@ refs: []
 
 # Protocol Interaction Patterns
 
-This document provides sequence diagrams showing the interaction patterns for key ONEX SPI protocols. These diagrams help developers understand the expected lifecycle and communication flows when implementing or using these protocols.
+This document provides sequence diagrams showing the interaction patterns for key ONEX SPI protocols. These diagrams help developers understand the expected lifecycle and communication flows when implementing or using these protocols. The diagrams are illustrative of expected behaviour; the protocols define only the method contracts.
 
 ## Handler Protocol Patterns
 
@@ -174,7 +174,7 @@ sequenceDiagram
 
     loop Message Processing
         Kafka->>EventBus: poll messages
-        EventBus->>EventBus: deserialize to ModelEventEnvelope
+        EventBus->>EventBus: deserialize to ModelEnvelope
         EventBus->>Handler: handler(envelope)
         Handler->>Handler: process envelope.payload
         Handler-->>EventBus: complete
@@ -182,10 +182,10 @@ sequenceDiagram
     end
 
     Note over Service,Handler: Shutdown
-    Service->>EventBus: shutdown
+    Service->>EventBus: stop_consuming()
     EventBus->>Kafka: leave consumer group
     Kafka-->>EventBus: left
-    EventBus-->>Service: shutdown complete
+    EventBus-->>Service: consumption stopped
 ```
 
 ### EventBus Service Lifecycle
@@ -268,7 +268,7 @@ sequenceDiagram
     App->>Provider: close_all(timeout_seconds=30)
     Provider->>Cache: get all instances
     loop For Each Instance
-        Provider->>EventBus: close()
+        Provider->>EventBus: close underlying bus (implementation detail)
         EventBus-->>Provider: closed
     end
     Provider->>Cache: clear
@@ -322,7 +322,7 @@ sequenceDiagram
 
 ## Key Protocol Differences
 
-| Aspect | ProtocolHandler | ProtocolEventBus |
+| Aspect | ProtocolHandler | ProtocolEventBusBase |
 |--------|-----------------|------------------|
 | **Pattern** | Request-Response | Publish-Subscribe |
 | **Communication** | Synchronous (awaited) | Asynchronous (fire-and-forget) |

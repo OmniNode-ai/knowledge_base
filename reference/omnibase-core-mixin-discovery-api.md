@@ -67,20 +67,20 @@ deps = discovery.get_mixin_dependencies("MixinRetry")
 
 ## API Reference
 
-### MixinInfo Model
+### ModelMixinInfo Model
 
 Pydantic model representing mixin metadata:
 
 ```
-class MixinInfo(BaseModel):
+class ModelMixinInfo(BaseModel):
     name: str                           # Mixin class name
     description: str                    # Human-readable description
-    version: str                        # Semantic version
+    version: ModelSemVer                # Semantic version
     category: str                       # Functional category
     requires: list[str]                 # Required dependencies
     compatible_with: list[str]          # Compatible mixins
     incompatible_with: list[str]        # Incompatible mixins
-    config_schema: dict[str, Any]       # Configuration schema
+    config_schema: ModelMixinConfigSchema  # Configuration schema
     usage_examples: list[str]           # Usage examples
 ```
 
@@ -98,7 +98,7 @@ discovery = MixinDiscovery(mixins_path: Path | None = None)
 
 #### Methods
 
-##### get_all_mixins() → list[MixinInfo]
+##### get_all_mixins() → list[ModelMixinInfo]
 
 Get all available mixins with metadata.
 
@@ -108,7 +108,7 @@ for mixin in all_mixins:
     print(f"{mixin.name}: {mixin.description}")
 ```
 
-##### get_mixins_by_category(category: str) → list[MixinInfo]
+##### get_mixins_by_category(category: str) → list[ModelMixinInfo]
 
 Get mixins filtered by category.
 
@@ -116,7 +116,7 @@ Get mixins filtered by category.
 caching_mixins = discovery.get_mixins_by_category("performance")
 ```
 
-##### get_mixin(name: str) → MixinInfo
+##### get_mixin(name: str) → ModelMixinInfo
 
 Get a specific mixin by name.
 
@@ -125,7 +125,7 @@ retry_mixin = discovery.get_mixin("MixinRetry")
 print(f"Version: {retry_mixin.version}")
 ```
 
-##### find_compatible_mixins(base_mixins: list[str]) → list[MixinInfo]
+##### find_compatible_mixins(base_mixins: list[str]) → list[ModelMixinInfo]
 
 Find mixins compatible with given base mixins.
 
@@ -166,6 +166,18 @@ Get all unique mixin categories.
 categories = discovery.get_categories()
 # Returns: ["flow_control", "monitoring", "performance", ...]
 ```
+
+##### reload() → None
+
+Clear the cache so the metadata file is re-read on next access. Use it when the metadata file has been updated externally.
+
+```
+discovery.reload()
+```
+
+##### MixinDiscovery.from_yaml_metadata(yaml_content: str)
+
+Static method that parses YAML metadata content and validates its structure.
 
 ## Usage Examples
 
@@ -261,7 +273,7 @@ Mixins are defined in `/src/omnibase_core/mixins/mixin_metadata.yaml`:
 mixin_retry:
   name: "MixinRetry"
   description: "Automatic retry logic with configurable backoff strategies"
-  version: "1.0.0"
+  version: {major: 1, minor: 0, patch: 0}
   category: "flow_control"
 
   requires:
@@ -296,15 +308,17 @@ Common mixin categories:
 - **performance**: Caching, connection pooling
 - **resilience**: Circuit breaker, fallback
 - **security**: Authentication, authorization, encryption
-- **data**: Serialization, validation, transformation
+- **data_management**: Serialization, validation, transformation
 - **communication**: Event bus, message queue integration
+
+The metadata file defines further categories, among them `contract`, `declarative_execution`, `discovery`, `event_driven`, `execution`, `infrastructure`, `integration`, `introspection`, `observability`, `orchestration`, `reliability`, `routing`, `service_discovery`, `state_management` and `validation`. Use `get_categories()` for the full list.
 
 ## Error Handling
 
 The API uses `ModelOnexError` for consistent error handling:
 
 ```
-from omnibase_core.models.errors.model_onex_error import ModelOnexError
+from omnibase_core.errors.model_onex_error import ModelOnexError
 from omnibase_core.mixins.mixin_discovery import MixinDiscovery
 
 discovery = MixinDiscovery()
@@ -325,9 +339,9 @@ Common errors:
 ## Performance
 
 - **Caching**: Metadata is cached after first load for improved performance
-- **Memory**: ~2-5KB per mixin in cache
-- **Load Time**: ~50-100ms initial load, <1ms cached queries
-- **Scalability**: Handles 100+ mixins efficiently
+- **Memory**: ~2-5KB per mixin in cache (estimate)
+- **Load Time**: ~50-100ms initial load, <1ms cached queries (estimate)
+- **Scalability**: Handles 100+ mixins efficiently (estimate)
 
 ## Testing
 
@@ -339,7 +353,7 @@ uv run pytest tests/unit/discovery/test_mixin_discovery.py -xvs
 
 Test coverage:
 
-- ✅ 23 unit tests (100% pass rate)
+- ✅ 30 unit tests
 - ✅ Model validation tests
 - ✅ Discovery and filtering tests
 - ✅ Compatibility checking tests
@@ -353,6 +367,7 @@ Test coverage:
 
 ```
 from omnibase_core.mixins.mixin_discovery import MixinDiscovery
+from omnibase_core.nodes.node_service_effect import ModelServiceEffect
 
 def generate_node_class(node_name: str, requirements: list[str]) -> str:
     discovery = MixinDiscovery()
@@ -393,6 +408,7 @@ discovery = MixinDiscovery()
 mixin = discovery.get_mixin("MixinRetry")
 
 # Generate code from template
+# (the generated class imports ModelServiceEffect from omnibase_core.nodes.node_service_effect)
 template = Template("""
 class {{ node_name }}(ModelServiceEffect, {{ mixin.name }}):
     \"\"\"{{ mixin.description }}\"\"\"
@@ -421,7 +437,7 @@ code = template.render(node_name="NodeApiClientEffect", mixin=mixin)
 
 - Mixin recommendation engine based on node type and requirements
 - Conflict resolution strategies for incompatible mixins
-- Automatic dependency installation via Poetry
+- Automatic dependency installation via uv
 - Mixin version compatibility checking
 - Code generation templates per mixin
 - Performance profiling for mixin compositions
@@ -447,4 +463,3 @@ For issues or questions:
 
 - Create an issue in the omnibase_core repository
 - Refer to ONEX documentation for mixin patterns
-- See examples in `/examples/mixin_discovery_usage.py`

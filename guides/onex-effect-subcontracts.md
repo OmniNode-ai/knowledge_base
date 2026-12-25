@@ -16,9 +16,8 @@ summary: "Explains effect subcontracts, Pydantic models that declaratively defin
 # Effect Subcontract Guide
 
 **Version**: 1.0.0
-**Correlation ID**: `effect-subcontract-guide-001`
 
-> **New in PR #139**: Effect subcontract models provide a declarative, type-safe way to define external I/O operations in ONEX's 4-node architecture. This guide shows how to adopt these models for HTTP, database, Kafka, and filesystem operations.
+> Effect subcontract models provide a declarative, type-safe way to define external I/O operations in ONEX's 4-node architecture. This guide shows how to adopt these models for HTTP, database, Kafka, and filesystem operations.
 
 ## Table of Contents
 
@@ -46,7 +45,7 @@ Effect subcontracts are Pydantic models that declaratively define external I/O o
 - **Idempotency-Aware Retries**: Automatic validation prevents retrying non-idempotent operations
 - **Transaction Boundaries**: DB-only transactions with isolation level control
 - **Circuit Breaker Protection**: Process-local circuit breaker configuration
-- **Template Variables**: `${input.*}` and `${env.*}` placeholders for dynamic values
+- **Template Variables**: `${input.*}`, `${env.*}` and `${secret.*}` placeholders for dynamic values
 
 ### Architecture Position
 
@@ -92,6 +91,8 @@ EFFECT nodes handle all external I/O: API calls, database operations, message qu
 - [Template Variables](#4-template-variables)
 - [Transaction Isolation Levels](#5-transaction-isolation-levels)
 
+> **Limitation (v1.0)**: `retry_policy`, `circuit_breaker` and `response_handling` set on an individual operation are validated (including the idempotency rules below) but only the subcontract-level `default_retry_policy` and `default_circuit_breaker` take effect at run time. Set the behavior you need at subcontract level. `NodeEffect` emits a `UserWarning` once per process for each kind of per-operation override it finds. Transaction settings are likewise validated, but `NodeEffect` does not open transaction boundaries automatically.
+
 ### 1. Discriminated Union IO Configs
 
 Each operation uses a handler-specific IO config validated at contract load time:
@@ -113,7 +114,7 @@ Operations have default idempotency based on handler and operation type:
 
 | Handler | Idempotent Operations | Non-Idempotent Operations |
 |---------|----------------------|--------------------------|
-| HTTP | GET, HEAD, OPTIONS, PUT, DELETE | POST, PATCH |
+| HTTP | GET, PUT, DELETE (HEAD and OPTIONS appear in the defaults table but are not accepted by `ModelHttpIOConfig.method`) | POST, PATCH |
 | DB | SELECT, UPDATE, DELETE, UPSERT | INSERT |
 | Kafka | - | produce (all messages) |
 | Filesystem | read, delete | write, move, copy |
@@ -129,7 +130,7 @@ Two execution semantics for multiple operations:
 
 ### 4. Template Variables
 
-Use `${input.*}` and `${env.*}` placeholders in templates:
+The resolver supports exactly three prefixes: `${input.*}`, `${env.*}` (with `${env.VAR:default}`) and `${secret.KEY}` (singular; resolved through the container's `ProtocolSecretService.get_secret(key)`). Other prefixes raise `ModelOnexError` ("Unknown template prefix"); outputs of earlier operations cannot be referenced.
 
 ```python
 url_template="https://api.example.com/users/${input.user_id}"
@@ -144,6 +145,7 @@ When using `ModelEffectTransactionConfig`, the `isolation_level` field controls 
 
 | Level | Use Case | Trade-off | SELECT Retry Allowed |
 |-------|----------|-----------|---------------------|
+| `read_uncommitted` | Rarely used; allows dirty reads | Lowest isolation; may see uncommitted changes | Yes |
 | `read_committed` | Most operations, general CRUD workflows | May see committed changes mid-transaction (non-repeatable reads) | Yes |
 | `repeatable_read` | Snapshot consistency needed, reporting queries | Cannot retry SELECT operations; higher lock contention | No |
 | `serializable` | Strict ordering required, financial transactions | Performance impact, retry restrictions, highest lock contention | No |
@@ -236,8 +238,12 @@ from omnibase_core.models.contracts.subcontracts import (
     ModelHttpIOConfig,
     ModelEffectRetryPolicy,
     ModelEffectCircuitBreaker,
+    ModelEffectObservability,
 )
 from omnibase_core.enums.enum_effect_handler_type import EnumEffectHandlerType
+from omnibase_core.enums.enum_effect_types import EnumEffectType
+from omnibase_core.models.effect import ModelEffectInput, ModelEffectOutput
+from omnibase_core.nodes import NodeEffect
 
 
 def create_user_api_subcontract(user_id: str) -> ModelEffectSubcontract:
@@ -265,7 +271,8 @@ def create_user_api_subcontract(user_id: str) -> ModelEffectSubcontract:
                     timeout_ms=5000,
                     verify_ssl=True,
                 ),
-                # Override default retry policy for this operation
+                # Per-operation retry settings are validated, but only the
+                # subcontract-level default_retry_policy applies at run time
                 retry_policy=ModelEffectRetryPolicy(
                     enabled=True,
                     max_retries=3,
@@ -287,7 +294,7 @@ def create_user_api_subcontract(user_id: str) -> ModelEffectSubcontract:
         # Observability
         observability=ModelEffectObservability(
             emit_metrics=True,
-            log_level="INFO",
+            log_response=False,
         ),
 
         correlation_id=uuid4(),
@@ -295,17 +302,17 @@ def create_user_api_subcontract(user_id: str) -> ModelEffectSubcontract:
 
 
 # Usage in an Effect node
-async def process_user_request(user_id: str) -> dict:
+async def process_user_request(node: NodeEffect, user_id: str) -> ModelEffectOutput:
     """Process user request using effect subcontract."""
-    subcontract = create_user_api_subcontract(user_id)
+    # NodeEffect.process() executes the operations in node.effect_subcontract
+    node.effect_subcontract = create_user_api_subcontract(user_id)
 
-    # Execute through effect runtime (implementation depends on your infrastructure)
-    result = await effect_runtime.execute(
-        subcontract,
-        input_data={"user_id": user_id, "correlation_id": str(uuid4())}
+    return await node.process(
+        ModelEffectInput(
+            effect_type=EnumEffectType.API_CALL,
+            operation_data={"user_id": user_id, "correlation_id": str(uuid4())},
+        )
     )
-
-    return result
 ```
 
 **Key Points**:
@@ -450,6 +457,7 @@ from omnibase_core.models.contracts.subcontracts import (
     ModelEffectSubcontract,
     ModelEffectOperation,
     ModelKafkaIOConfig,
+    ModelEffectRetryPolicy,
 )
 from omnibase_core.enums.enum_effect_handler_type import EnumEffectHandlerType
 
@@ -538,6 +546,8 @@ def create_metrics_publishing_subcontract() -> ModelEffectSubcontract:
                     compression="lz4",  # Fast compression for high throughput
                     timeout_ms=5000,
                 ),
+                # No retry for non-idempotent Kafka produce
+                retry_policy=ModelEffectRetryPolicy(enabled=False),
             ),
         ],
 
@@ -550,6 +560,7 @@ def create_metrics_publishing_subcontract() -> ModelEffectSubcontract:
 - `acks="0"` requires `acks_zero_acknowledged=True` (explicit opt-in)
 - Partition key ensures message ordering per key
 - Kafka produce is non-idempotent unless using idempotent producer config
+- Operations without their own `retry_policy` inherit `default_retry_policy`, which is enabled by default, so a non-idempotent operation must disable retry explicitly
 
 ---
 
@@ -658,7 +669,7 @@ def create_data_ingestion_subcontract() -> ModelEffectSubcontract:
                     query_params=[
                         "${input.data_id}",
                         "${input.source}",
-                        "${output.fetch_external_data.body}",  # Reference previous step
+                        "${input.raw_body}",
                     ],
                     timeout_ms=5000,
                 ),
@@ -698,8 +709,8 @@ def create_data_ingestion_subcontract() -> ModelEffectSubcontract:
 ```
 
 **Key Points**:
-- Default retry/circuit breaker inherited by operations unless overridden
-- Only HTTP GET uses retry (idempotent)
+- Default retry/circuit breaker inherited by operations unless overridden (per-operation overrides are validated but not yet applied at run time; see the v1.0 limitation under Core Concepts)
+- Only HTTP GET is configured to retry (idempotent)
 - Non-idempotent operations (write, insert, produce) have retry disabled
 - `sequential_abort` ensures no partial state on failure
 - Transaction disabled because operations span HTTP, filesystem, DB, and Kafka
@@ -760,21 +771,31 @@ ModelEffectSubcontract(
 
 ```python
 # INVALID - Retry enabled for non-idempotent POST
-ModelEffectOperation(
-    operation_name="create_resource",
-    io_config=ModelHttpIOConfig(method="POST", url_template="...", body_template="{}"),
-    retry_policy=ModelEffectRetryPolicy(enabled=True, max_retries=3),  # FAILS
+ModelEffectSubcontract(
+    subcontract_name="invalid_post_retry",
+    operations=[
+        ModelEffectOperation(
+            operation_name="create_resource",
+            io_config=ModelHttpIOConfig(method="POST", url_template="...", body_template="{}"),
+            retry_policy=ModelEffectRetryPolicy(enabled=True, max_retries=3),  # FAILS
+        ),
+    ],
 )
-# Error: "Operation 'create_resource' is not idempotent but has retry enabled"
+# Error (raised when the subcontract is constructed): "Operation 'create_resource' is not idempotent but has retry enabled"
 ```
 
 ```python
 # VALID - Explicitly mark as idempotent if you know it is
-ModelEffectOperation(
-    operation_name="upsert_resource",
-    idempotent=True,  # Override: this POST is actually idempotent (upsert)
-    io_config=ModelHttpIOConfig(method="POST", url_template="...", body_template="{}"),
-    retry_policy=ModelEffectRetryPolicy(enabled=True, max_retries=3),  # OK
+ModelEffectSubcontract(
+    subcontract_name="valid_post_upsert",
+    operations=[
+        ModelEffectOperation(
+            operation_name="upsert_resource",
+            idempotent=True,  # Override: this POST is actually idempotent (upsert)
+            io_config=ModelHttpIOConfig(method="POST", url_template="...", body_template="{}"),
+            retry_policy=ModelEffectRetryPolicy(enabled=True, max_retries=3),  # OK
+        ),
+    ],
 )
 ```
 
@@ -824,6 +845,7 @@ ModelEffectSubcontract(
                 query_template="CALL process_data($1)",
                 query_params=["${input.data_id}"],
             ),
+            retry_policy=ModelEffectRetryPolicy(enabled=False),  # raw is non-idempotent
         ),
     ],
     transaction=ModelEffectTransactionConfig(enabled=True),  # FAILS
@@ -858,6 +880,8 @@ ModelKafkaIOConfig(
 
 #### Before (Manual Implementation)
 
+The block below is illustrative pseudo-code of a hand-written effect node, not a runnable example.
+
 ```python
 from omnibase_core.nodes import NodeEffect, ModelEffectInput, ModelEffectOutput
 import httpx
@@ -886,7 +910,6 @@ class NodeUserServiceEffect(NodeEffect):
                 )
                 response.raise_for_status()
                 return ModelEffectOutput(
-                    success=True,
                     result=response.json(),
                 )
             except httpx.HTTPStatusError as e:
@@ -901,7 +924,7 @@ class NodeUserServiceEffect(NodeEffect):
                     continue
                 raise
 
-        return ModelEffectOutput(success=False, error="Max retries exceeded")
+        raise RuntimeError("Max retries exceeded")
 ```
 
 **Problems**:
@@ -957,7 +980,7 @@ class NodeUserServiceEffect(NodeEffect):
 
     async def process(self, input_data: ModelEffectInput) -> ModelEffectOutput:
         """Execute subcontract - runtime handles retry/circuit breaker."""
-        return await self.execute_subcontract(input_data)
+        return await super().process(input_data)
 ```
 
 **Benefits**:
@@ -1081,6 +1104,12 @@ query_template="SELECT * FROM t WHERE a = $1 AND b = $2 AND c = $3"
 query_params=["value1", "value2", "value3"]  # Must have exactly 3
 ```
 
+### Error: "Placeholders must be sequential starting from $1"
+
+**Cause**: `ModelDbIOConfig` requires the `$N` placeholders in `query_template` to run `$1`, `$2`, ... `$N` with no gaps.
+
+**Solution**: Renumber the placeholders without gaps and pass one `query_params` entry for each. (Separately, a `raw` operation's `query_template` must not contain `${input.*}`; use `$N` placeholders with `query_params`.)
+
 ### Warning: "verify_ssl=False disables SSL certificate validation"
 
 **Cause**: SSL verification disabled (security risk).
@@ -1131,10 +1160,11 @@ query_params=["value1", "value2", "value3"]  # Must have exactly 3
 
 ## Additional Resources
 
-- **Node Building Guide**: `docs/guides/node-building/04_EFFECT_NODE_TUTORIAL.md`
-- **ONEX Four-Node Architecture**: `docs/architecture/ONEX_FOUR_NODE_ARCHITECTURE.md`
-- **Migration to Declarative Nodes**: `docs/guides/MIGRATING_TO_DECLARATIVE_NODES.md`
-- **Error Handling Best Practices**: `docs/conventions/ERROR_HANDLING_BEST_PRACTICES.md`
+- [Effect node tutorial](onex-node-building-04-effect-node-tutorial.md)
+- [Four-node architecture](../architecture/onex-four-node-architecture.md)
+- [Error handling best practices](onex-error-handling-best-practices.md)
+- [Security considerations for effect contracts](onex-effect-contract-security.md)
+- Example effect contracts: `examples/contracts/effect/` in the omnibase_core repository
 
 ---
 

@@ -23,8 +23,9 @@ There are two ways to use it, and both use the same `onex` command-line tool:
 
 - **In a terminal**: `onex delegate "<your task>"`. Steps 1 to 5 set this up and prove it works.
 - **Inside Claude Code**: the `onex@omninode-tools` plugin adds `/onex:delegate`, which runs the
-  same command for you. Step 7 adds it. The plugin ships one skill, `/onex:delegate`, and nothing
-  else: no hooks, no agents.
+  same command for you. Step 7 adds it. (Step 8 is an optional path for people with gateway access.) The plugin ships one skill, `/onex:delegate`, and one prompt
+  hook. While the plugin is enabled and a model is set up, the hook answers your prompts with
+  your model instead of Claude; `onex delegation off` stops that (see step 7). It ships no agents.
 
 ---
 
@@ -32,8 +33,9 @@ There are two ways to use it, and both use the same `onex` command-line tool:
 
 | You need | How to get it |
 |----------|---------------|
-| A supported computer | Apple Silicon Mac or Linux (x86_64, arm64) installs from prebuilt wheels. **Intel Mac: supported by building from source**, which needs a few extra steps; read [Supported platforms](supported-platforms.md) before step 1. |
+| A supported computer | Apple Silicon Mac or Linux (x86_64, arm64) installs from prebuilt wheels. **Intel Mac: not supported yet**; run these steps inside a Linux container instead, as [Supported platforms](supported-platforms.md) explains. |
 | A terminal | macOS: the **Terminal** app (Applications → Utilities). Linux: any shell. |
+| `curl`, `ca-certificates` and `git` | A clean Ubuntu or Debian install has none of them, and the `uv` install line below fails with `curl: command not found`. Install them first: `sudo apt-get update && sudo apt-get install -y curl ca-certificates git` (as root, for example in a container, leave out `sudo`). macOS already has `curl`; `git` comes with Apple's developer tools. |
 | `uv` (it can install Python 3.12) | macOS and Linux: run `curl -LsSf https://astral.sh/uv/install.sh \| sh` (see [uv's install page](https://docs.astral.sh/uv/getting-started/installation/) for other systems). If you already use Homebrew, `brew install uv` also works, but on an older macOS it can try to build `uv` from source and stop on outdated Apple command line tools, so the curl installer is the safer first choice. |
 | A model to send work to | **Either** an account with a model provider and an API key from it (OpenRouter is the simplest: [openrouter.ai](https://openrouter.ai), and it has free models), **or** a model server you run yourself that speaks the OpenAI chat-completions API (llama.cpp, vLLM, or similar). |
 | Claude Code (only for step 7) | The [Claude Code CLI](https://claude.com/claude-code), signed in. Steps 1 to 6 do not need it. |
@@ -60,18 +62,16 @@ Check that `uv` is ready: `uv --version` prints a version number.
 
 ## Step 1 — Install the `onex` tool
 
-> **Intel Mac?** Run `uname -m`. If it prints `x86_64`, do the [Intel macOS from-source
-> setup](supported-platforms.md#intel-macos-build-from-source) first (three Homebrew packages
-> and one environment variable), then come back and run the command below. Skipping it makes the
-> install fail while compiling `cryptography`.
+> **Intel Mac?** Run `uname -m`. If it prints `x86_64`, the command below stops, because Intel
+> Macs are [not supported yet](supported-platforms.md#intel-macos-not-supported-yet). Run these
+> steps inside a Linux container instead.
 
 ```bash
-uv tool install --python 3.12 --with 'omnibase-infra>=0.38.67' --with 'omnimarket>=0.4.205' 'omnibase-core>=0.46.8'
+uv tool install --python 3.12 --no-build omninode-onex
 ```
 
-This downloads about 175 packages and takes a minute or two. It ends with a line starting
-`Installed` that lists the executables, and that list includes `onex`. The list also carries
-several `check-*` and `validate-*` helper programs; you do not need them.
+This downloads about 185 packages and takes about a minute (52 seconds on a clean Linux
+machine in our test on 2026-12-04). It ends with `Installed 1 executable: onex`.
 
 **If the output ends with a warning that `~/.local/bin` is not on your PATH** (on a new
 machine it usually does), run this once, then **close the terminal window and open a new one**:
@@ -86,21 +86,18 @@ Check it worked, in the new window:
 onex --version
 ```
 
-It prints `onex version 0.47.x` (or newer). **The first `onex` command can take up to a
-minute** while Python prepares itself (36 seconds on a fresh install in our own test); later ones start faster.
+It prints `onex version` and the version you installed, for example `onex version 0.0.3`. The
+first `onex` command can take longer while
+Python prepares itself; later ones start faster.
 
-What was installed: `omnibase-core` provides the `onex` command, `omnibase-infra` adds its
-`delegate` subcommand, and `omnimarket` provides the node that does the delegating. All three
-must be in the same environment, which is what the one line above does. There is no source
-checkout to clone and no workspace variable to set. The version floors are the oldest
-releases this guide supports; dependency resolution chooses compatible published releases.
-The [public proof index](../reference/public-proof-index.md#published-install-and-plugin) records
-the releases checked for this documentation. It does not pin this floating install command.
+What was installed: the `omninode-onex` package. It gives you the one `onex` command and keeps
+everything it needs in its own environment. There is no source checkout to clone and no
+workspace variable to set.
 
-To update later: `uv tool upgrade omnibase-core` (it keeps the other two packages).
+To update later, run `onex update`. It shows which packages change, asks before it changes
+anything (`--yes` skips the question), and keeps your settings and login. `onex update --check`
+shows the change and stops. The command came with 0.0.2, so an older install does not have it.
 
-If you use `pipx` instead of `uv`, the equivalent is
-`pipx install --python 3.12 'omnibase-core>=0.46.8' && pipx inject omnibase-core 'omnibase-infra>=0.38.67' 'omnimarket>=0.4.205'`.
 Do not use `uv run onex ...`: `uv run` uses the environment of whatever project folder you are
 in, so it only works by coincidence. Call the plain `onex` command.
 
@@ -196,14 +193,17 @@ environment-present refusal tests are linked in the [public proof index](../refe
 
 ### If you skip this step
 
-The first delegation refuses before it reaches any model, and says what to do:
+The first delegation refuses before it reaches any model, and says what to do. It prints one
+line, `No model answered: no model is set up. Add one with: onex models add <provider>.`, and
+exits with code 1. With `--verbose` it also prints the cause, shortened; the run's
+`receipt.json` (step 5) keeps the whole of it:
 
 ```
-[ONEX_CORE_041_INVALID_CONFIGURATION] No local model is declared on this machine: no local
+[ONEX_CORE_041_INVALID_CONFIGURATION] No local model is declared on this computer: no local
 rung (local-coder, local-heavy-reasoning) has an endpoint. Declare yours in
-/home/you/.omninode/delegation/bifrost_overrides.yaml, e.g. 'backends: [{backend_id:
+<your-home>/.omninode/delegation/bifrost_overrides.yaml, e.g. 'backends: [{backend_id:
 local-coder, endpoint_url: http://127.0.0.1:8000/v1/chat/completions, model_name: <served
-model id>}]', or register your own provider key on this machine, then retry.
+model id>}]', or register your own provider key on this computer, then retry.
 ```
 
 ---
@@ -217,16 +217,20 @@ it from (see step 5):
 onex delegate "say hello in one word"
 ```
 
-It takes from a few seconds to a minute. You will see a few status lines, then the model's
-answer as plain text, then one summary line starting `onex delegate: model <model>, cost
-<cost>, run <run id>, full receipt <path>/receipt.json`, then a last line starting
-`delegate artifacts:` that lists three files and ends with `state_root=<folder>`. **It worked
-if the answer printed and the command exited 0.** There is no JSON in the default output any more. If the run
-fails, you will see one plain line starting `onex delegate failed:` and the command exits
-non-zero; the `delegate artifacts:` line still lists the three files so you can find the
-receipt. To see the full receipt as JSON, pass `--json`. When the output goes to a file or a pipe
-instead of a terminal, the default is the same: standard output carries the answer and the
-`delegate artifacts:` line, and the status and summary lines go to standard error. See
+It takes from a few seconds to a minute. On a terminal you see a line that counts the seconds
+(`waiting for a model, 7s`) while it waits; it disappears when the answer arrives. Then the
+model's answer prints as plain text, and last comes one summary line, for example
+`onex delegate: model <model>, 6.2 s, cost $0.00, saved $0.00002`. It names the model, the
+time, the cost and the saving. A saving that could not be measured is left out of the line.
+**It worked if the answer printed and the command exited 0.** This is what `omninode-onex` 0.0.3
+prints. If the run fails, nothing is printed as an answer; you see one plain line saying what
+failed and what to do, for example
+`No model answered: no model is set up. Add one with: onex models add <provider>.`, and the
+command exits non-zero. When the output goes to a file or a pipe instead of a terminal, standard
+output carries only the answer and the summary line goes to standard error. The default output
+shows no run id and no file paths: the run's files are in the folder step 5 names. To see the run
+id, the full receipt path and what the run did while it worked, add `--verbose` (it is listed
+under `onex delegate --help-all`); to see the full receipt as JSON, pass `--json`. See
 [Troubleshooting](#troubleshooting).
 
 A receipt records the system's reported route and outcome; it does not guarantee the answer
@@ -238,14 +242,16 @@ and run task-specific tests. See [credentials and receipt limits](../reference/p
 ## Step 5 — Find the answer and the receipt
 
 Each run writes its own folder, `~/.onex_state/runs/<run id>/`, in your home folder, whichever
-folder you ran the command from. The last line of step 4's output names the three files:
+folder you ran the command from. The newest folder there is your last run. (With `--verbose`, a
+last line starting `delegate artifacts:` names the first three files.) The folder holds:
 
 | File | What it holds |
 |------|---------------|
 | `result.txt` | The model's answer. |
 | `receipt.json` | The proof of who answered: `backend_id` and `endpoint` name the provider or server, and `model` names the model. `status` is `success` or `failed`. |
 | `run.json` | What you asked for: the prompt and the settings the run used. |
-| `workflow_result.json` | The full result of the run as JSON. The run folder also holds this file, though step 4's last line does not list it. |
+| `workflow_result.json` | The full result of the run as JSON. The `delegate artifacts:` line that `--verbose` prints does not list this file. |
+| `diagnostics.log` | What the run printed while it worked, kept here instead of on your screen. A default run writes it; a `--verbose` run prints that text and does not write the file. |
 
 `.onex_state` is a hidden folder. `open ~/.onex_state/runs`
 shows it in Finder on macOS (in Finder, Cmd+Shift+. shows hidden folders anywhere). To read the
@@ -282,11 +288,23 @@ same records, so nothing leaves it.
 onex dashboard
 ```
 
-The command prints the address it is serving on, for example
-`onex dashboard: http://127.0.0.1:54321/?<token>=<value> (tenant <your tenant id>)`. Open that
-whole address, including the part after `?`, in a browser: it carries an access token minted
-for this start, and a request without it is refused. Each start prints a new one. Leave the command
-running while you use the page, and press Ctrl+C to stop it.
+The command stays in the foreground and prints one line, for example
+
+``onex dashboard: http://127.0.0.1:54321/ is serving and needs this start's token; to open the dashboard, press Enter in the TUI, use the Open button, or run `onex dashboard open`.``
+
+The port is chosen at each start. That address carries no token. A browser pointed at it shows
+only a short page telling you to run `onex dashboard open --local`, and any other request to it
+is refused with `401` and `token_required`. Leave the command running and, in a second terminal,
+run `onex dashboard open --local`: it opens the page in your browser with a one-time code for
+this start. After each new start, run it again. (`onex dashboard open` without `--local`, the
+form the printed line names, opens the hosted dashboard instead.) With `omninode-onex` 0.0.3,
+the release this was checked on, `onex dashboard open --local` first asks you to be signed in and
+otherwise stops with ``You are not signed in. Run `onex login` first.``, so on a machine with no
+OmniNode account the page cannot be opened from the command in this release. In a later release an
+API key stored by `onex login --api-key-stdin` (see step 8) counts as that sign-in, with no browser. The dashboard
+server itself runs without an account. Press Ctrl+C in the first terminal to stop the dashboard.
+To run it in the background instead, `onex dashboard start` prints `Dashboard running.` and
+returns, and `onex dashboard stop` prints `Dashboard stopped.`.
 
 The first run takes a few seconds longer than later ones: it downloads the dashboard's pages
 once and checks them against a checksum this release pins, then keeps them for next time. You
@@ -337,15 +355,95 @@ answer as it came back, with no summary added. The model that answered, the cost
 receipt are in the result files, written exactly as in step 5 under `~/.onex_state`, whichever
 folder Claude Code was started from, and `onex metering` and `onex dashboard` show them.
 
+The plugin also carries a prompt hook, and it is on as soon as the plugin is enabled. With a
+model set up, it sends every prompt to your model instead of Claude and shows the answer with the
+model and the run id. An empty prompt, a slash command, a prompt that starts with `@claude`, and
+a prompt onex marks as sensitive go to Claude unchanged, and with no model set up the hook
+changes nothing. `onex delegation status` says whether it is on. `onex delegation off` turns it
+off by disabling the plugin in Claude Code, so `/onex:delegate` goes too. `onex delegation on`
+turns it back on, and `onex delegation on --no-prompts` keeps `/onex:delegate` and stops the
+automatic answers. `onex delegation on` refuses with `No model can run tasks yet` until a model
+is added with `onex models add <provider>` (for a model server you run,
+`onex models add local --url <address> --model <model id>`); a model declared only in
+`bifrost_overrides.yaml` is not enough for that command, though the hook still uses it. The hook
+needs `omninode-onex` 0.0.3; if `onex --version` prints an older number, run `onex update` first.
+
 ---
 
-## The hosted service (not part of the beta)
+## Step 8 — Delegate through the OmniNode gateway (optional, by invitation)
 
-OmniNode also runs a hosted delegation service that uses a dashboard-issued `onxk_` key. It is
-not part of the beta, and nothing in this guide needs it. Its sign-up is a waitlist: signing up
-registers interest, and accounts are granted by the OmniNode team. Its production API does not
-yet list the delegation routes. [Connecting to the OmniNode Cloud](connecting-to-the-cloud.md)
-says which of its steps work today.
+Steps 1 to 7 are the beta and need no account, apart from opening the dashboard page in step 6.
+This step is a second path for someone the
+OmniNode team has given access to the hosted gateway; the hosted service is not yet open to
+outside users and its sign-up is a waitlist. The same `onex` tool you installed in step 1
+reaches it with `onex cloud`, so there is nothing more to install. [Connecting to the OmniNode
+Cloud](connecting-to-the-cloud.md) has the full reference and says which of its steps work today.
+
+You need three things from the OmniNode team, and `onex cloud login` needs all three:
+
+| You need | What it is and where it comes from |
+|----------|------------------------------------|
+| The gateway address | The origin of the gateway you were given, for example `https://dev.api.omninode.ai` for the Dev gateway. The tool has no built-in default, so it never sends your key to a host you did not name. |
+| Your tenant slug | The short name of your tenant (for example `acme`). The OmniNode team gives it to you with your account, and it is the tenant your key belongs to. `onex cloud login` stores it with the key as you give it and contacts nothing. |
+| An API key | A long string starting `onxk_`, issued for that tenant by the dashboard or by the OmniNode team. |
+
+Sign in with the key alone. No browser is opened or needed: an API key is a complete sign-in, over
+ssh, in a container and in CI. The key is read from standard input, never from an argument, so it
+does not land in your shell history; nothing shows while you paste it:
+
+```bash
+read -rs ONXK && printf '%s' "$ONXK" | onex login --api-key-stdin
+onex cloud status
+```
+
+`onex login --api-key-stdin` signs in to the environment `onex settings` shows (Dev by default),
+asks its gateway which tenant the key belongs to, and stores the key by reference only once the
+gateway has answered. On a server you can set `ONEX_API_KEY` instead and run `onex login`. This
+needs a release of `omninode-onex` after 0.0.4; with 0.0.4 `onex cloud login --api-key-stdin`
+stops with `Sign in first: run onex login.`, so run `onex update` first.
+
+To name the gateway and the tenant yourself, store them once with `onex cloud login`:
+
+```bash
+read -rs ONXK && printf '%s' "$ONXK" | \
+  onex cloud login --base-url https://dev.api.omninode.ai \
+    --tenant-slug <your tenant slug> --api-key-stdin
+onex cloud status
+```
+
+`onex cloud login` without `--tenant-slug` stops with `Missing option '--tenant-slug'`.
+`onex cloud status` prints the gateway address, your tenant slug and `api_key: stored by reference (not shown)`.
+
+`onex cloud delegate` then needs two settings, both of which `onex cloud login` has just
+stored: the gateway address (`--base-url`) and the key. It also needs the task class, which you
+pass on the command:
+
+```bash
+onex cloud delegate "say hello in one word" --task-type reasoning
+```
+
+It submits the task, waits for it to finish, prints the answer, and writes the receipt and result under
+`onex-delegations/<workflow id>/` in the folder you ran it from. To use another gateway or a key
+kept in a `0600` file (for a script), pass `--base-url <address>` or `--api-key-file <path>`.
+If the gateway answers `503`, it was unavailable and refused rather than guess; nothing ran.
+Retry in a minute.
+
+### The cloud smoke check
+
+OmniNode also publishes a smoke check, the node `node_cloud_smoke_check_effect` in the
+`omnimarket` package, that runs one delegation through a gateway and reads back the receipt
+for the model that answered. It takes the gateway address from `ONEX_API_BASE_URL` and the key
+from the file named by `ONEX_API_KEY_FILE`, and has no default for either. **No published `omnimarket` release carries it yet.** When this was written the node was on a
+branch of the `omnimarket` repository and not on its main branch, whose version was 0.4.329. It
+is carried by the first `omnimarket` release published after that branch merges, so a release
+newer than 0.4.329 that lists `node_cloud_smoke_check_effect`; until then, the `onex cloud
+delegate` command above is the check.
+
+---
+
+## Not part of the beta: the hosted service
+
+The gateway path in step 8 is by invitation. Its sign-up is a waitlist: signing up registers interest, and accounts are granted by the OmniNode team. Its production API does not yet list the delegation routes.
 
 Whichever way you run it, OmniNode does not sell inference. Your work goes to a model you run or
 to a provider on your own key, and you pay that provider directly.
@@ -366,15 +464,16 @@ registering your own provider key with `onex secret set`, a cloud model you pay 
 
 | What you see | What it means and what to do |
 |--------------|------------------------------|
+| `curl: command not found` (or an error about certificates) when installing `uv` | A clean Ubuntu or Debian has no `curl` or `ca-certificates`. Run `sudo apt-get update && sudo apt-get install -y curl ca-certificates git`, then run the `uv` install line again. |
 | `command not found: uv` | Install it with `curl -LsSf https://astral.sh/uv/install.sh \| sh`, then run `uv tool update-shell` and open a new terminal window. |
 | `command not found: onex` | The install folder is not on your PATH yet. Run `uv tool update-shell`, close the terminal window and open a new one. If that does not fix it, re-run the step 1 install command. |
 | The command in step 3 seems to hang | It is waiting for you to paste the key. Nothing shows while you paste; paste once and press Return. |
 | `error_message` contains `credential_rejected` and `Missing Authentication header` or `User not found` | The provider refused the key. The text you pasted was not a whole, current key (an OpenRouter key starts with `sk-or-v1-`). Copy it again from the provider's Keys page and re-run the step 3 command with `--force` added (`onex secret set llm.openrouter.api_key --force`); without `--force` it refuses to replace a key already stored. |
 | `error_message` mentions `429` or a rate limit | The provider is limiting how often you can call it (free models are limited). Wait a minute and try again, or add credit to your provider account. |
-| `No local model is declared on this machine` | You have neither registered a provider key nor declared a model server. Do step 3. |
+| `No model answered: no model is set up` (with `--verbose`: `No local model is declared on this computer`) | You have neither registered a provider key nor declared a model server. Do step 3. |
 | `this install has never minted a tenant identity` | Run `onex local init` once (step 2). |
-| `Error: No such command 'delegate'. Did you mean 'gate'?` | Only `omnibase-core` is installed. Re-run the step 1 install command exactly as written. |
-| `Error: Unknown node 'node_delegate_skill_orchestrator'` | `omnimarket` is missing from the environment. Re-run the step 1 install command exactly as written. |
+| `Error: No such command 'delegate'. Did you mean 'gate'?` | onex was installed with an older install line that left out delegation. Re-run the step 1 install command exactly as written. |
+| `Error: Unknown node 'node_delegate_skill_orchestrator'` | onex was installed with an older install line that left out delegation. Re-run the step 1 install command exactly as written. |
 | `claude plugin install` can't find `onex@omninode-tools` | The marketplace is not registered. Re-run `claude plugin marketplace add OmniNode-ai/omniclaude`; `claude plugin marketplace list` should show `omninode-tools`. |
 | A window asks to install "command line developer tools" | macOS needs Apple's developer tools for `git`, which step 7 uses. Click Install, wait for it to finish, and re-run the command. |
 

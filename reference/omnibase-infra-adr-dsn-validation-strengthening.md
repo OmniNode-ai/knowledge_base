@@ -36,7 +36,7 @@ Created new utility module: `src/omnibase_infra/utils/util_dsn_validation.py`
 
 **Key Functions:**
 
-1. **`parse_and_validate_dsn(dsn: object) -> dict[str, Any]`**
+1. **`parse_and_validate_dsn(dsn: object, *, correlation_id: UUID | None = None) -> ModelParsedDSN`**
    - Validates DSN structure using `urllib.parse.urlparse()`
    - Handles URL-encoded credentials with `urllib.parse.unquote()`
    - Validates port ranges (1-65535)
@@ -96,17 +96,17 @@ Created new utility module: `src/omnibase_infra/utils/util_dsn_validation.py`
 
 Created comprehensive test suite: `tests/unit/utils/test_util_dsn_validation.py`
 
-**29 test cases covering:**
-- 12 valid DSN formats (standard, IPv6, URL-encoded, query params, etc.)
-- 11 invalid DSN formats (missing scheme, invalid ports, etc.)
-- 4 edge cases (special characters, empty password, etc.)
-- 2 integration tests (config model acceptance/rejection)
+**90 test functions covering:**
+- Valid DSN formats (standard, IPv6, URL-encoded, query params, etc.)
+- Invalid DSN formats (missing scheme, invalid ports, etc.)
+- Edge cases (special characters, empty password, etc.)
+- Integration tests (config model acceptance/rejection)
 
 **Test Results:**
 ```
-tests/unit/utils/test_util_dsn_validation.py ............ 29 passed
-tests/unit/handlers/test_handler_db.py .................. 64 passed
-tests/unit/idempotency/test_store_postgres.py ........... 38 passed
+tests/unit/utils/test_util_dsn_validation.py ............ passed
+tests/unit/handlers/test_handler_db.py .................. passed
+tests/unit/idempotency/test_store_postgres.py ........... passed
 ```
 
 ### Circular Import Resolution
@@ -118,7 +118,11 @@ utils → errors → models → utils (for semver validation)
 
 **Solution:** Lazy imports inside functions:
 ```python
-def parse_and_validate_dsn(dsn: object) -> dict[str, Any]:
+def parse_and_validate_dsn(
+    dsn: object,
+    *,
+    correlation_id: UUID | None = None,
+) -> ModelParsedDSN:
     # Lazy imports to avoid circular dependency
     from omnibase_infra.enums import EnumInfraTransportType
     from omnibase_infra.errors import ModelInfraErrorContext, ProtocolConfigurationError
@@ -133,7 +137,7 @@ def parse_and_validate_dsn(dsn: object) -> dict[str, Any]:
 ✅ **Better security**: Credentials never leaked in errors or logs
 ✅ **Better error messages**: Clear, specific validation errors
 ✅ **Better maintainability**: Standard library `urllib.parse` instead of fragile regex
-✅ **Better testing**: 29 test cases documenting all edge cases
+✅ **Better testing**: dedicated test cases documenting all edge cases
 ✅ **Better type safety**: Proper URL decoding with `unquote()`
 
 ### Negative
@@ -177,7 +181,6 @@ def parse_and_validate_dsn(dsn: object) -> dict[str, Any]:
 ## References
 
 - **PR**: #103 (review comment requesting DSN strengthening)
-- **Related Security Pattern**: `docs/patterns/security_patterns.md#input-validation`
 - **PostgreSQL DSN Format**: https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNSTRING
 - **Python `urllib.parse`**: https://docs.python.org/3/library/urllib.parse.html
 
@@ -195,5 +198,5 @@ def parse_and_validate_dsn(dsn: object) -> dict[str, Any]:
 - `src/omnibase_infra/dlq/models/model_dlq_tracking_config.py`
 
 **Test Coverage:**
-- **New tests**: 29 comprehensive DSN validation tests
-- **Existing tests**: All 64 handler tests + 38 idempotency tests pass unchanged
+- **New tests**: comprehensive DSN validation tests (`tests/unit/utils/test_util_dsn_validation.py`)
+- **Existing tests**: All handler tests and idempotency tests pass unchanged

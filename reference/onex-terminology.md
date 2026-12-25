@@ -24,6 +24,8 @@ concepts that form the foundation of the ONEX architecture.
 - **Declarative Configuration**: YAML contracts define behavior without custom code
 - **Purity Preservation**: reducers emit Intents instead of performing side effects
 
+Allowed outputs per archetype in current core (the handler output rule): ORCHESTRATOR `events` and `intents`; REDUCER `projections`; EFFECT `events`; COMPUTE `result`. `NodeReducer` still returns `intents` on `ModelReducerOutput` for the legacy FSM node class, and the Intent and Reducer text below describes that node-class contract.
+
 > **Python Version**: 3.12+. Code examples use modern Python features including `datetime.UTC` and PEP 604 union syntax (`X | None`).
 
 ---
@@ -251,26 +253,7 @@ database access, API calls, file operations, and event emission.
 **Key Features**: external I/O execution, transaction support with rollback, retry policies
 with exponential backoff, circuit-breaker integration, Intent execution.
 
-```python
-from omnibase_core.nodes import NodeEffect, ModelEffectInput, ModelEffectOutput
-from omnibase_core.models.container.model_onex_container import ModelONEXContainer
-
-class NodeDatabaseWriterEffect(NodeEffect):
-    def __init__(self, container: ModelONEXContainer) -> None:
-        super().__init__(container)
-        self.db_pool = container.get_service("ProtocolDatabasePool")
-
-    async def execute_effect(self, input_data: ModelEffectInput) -> ModelEffectOutput:
-        async with self.transaction_context() as tx:
-            result = await self.db_pool.execute(
-                input_data.operation_config.query,
-                input_data.operation_config.parameters,
-            )
-            tx.add_operation("write", input_data.operation_config, rollback_fn=lambda: self.db_pool.rollback())
-        return ModelEffectOutput(
-            correlation_id=input_data.correlation_id, operation_result=result, success=True,
-        )
-```
+`NodeEffect` is contract-driven: the node class is a thin declarative shell, the I/O operations are declared in the YAML contract, and the handler owns the logic, so there is no custom `execute_effect` override to write.
 
 ---
 
@@ -280,11 +263,11 @@ class NodeDatabaseWriterEffect(NodeEffect):
 > interface at `protocols/runtime/protocol_handler.py`, routed by a `RuntimeMessageDispatch`
 > class. Neither exists in omnibase_core@dev — verified by a repo-wide search. The section
 > below is rewritten against the real, currently-defined protocol. This is a genuine
-> architectural rename/evolution, not a cosmetic path fix: see also the omnibase_core
-> `CLAUDE.md` "Compute is a `NodeCompute` archetype" section, which documents that the
-> pre-canonical envelope-in/envelope-out handler signature this section describes is distinct
-> from (and not to be confused with) the canonical def-B `handle(request) -> response` signature
-> used by COMPUTE-node handlers.
+> architectural rename/evolution, not a cosmetic path fix: see also
+> [Repository map and runtime concepts](../architecture/repository-map-and-runtime-concepts.md),
+> Concept 3, which documents that the pre-canonical envelope-in/envelope-out handler signature
+> this section describes is distinct from (and not to be confused with) the canonical
+> `handle(request: ModelX) -> ModelY` signature.
 
 **Formal Definition**: An execution unit classified by message category (EVENT, COMMAND,
 INTENT) and node kind (REDUCER, ORCHESTRATOR, EFFECT), implementing the `ProtocolMessageHandler`
@@ -328,9 +311,8 @@ class UserEventHandler:
 ```
 
 For the separate, canonical **COMPUTE**-node handler signature (`handle(request: ModelX) ->
-ModelY`, no envelope, no `ModelHandlerOutput`), see the omnibase_core `CLAUDE.md` "Compute is
-a `NodeCompute` archetype" section — that signature is not the one this HANDLER concept
-describes.
+ModelY`, no envelope), see [Repository map and runtime concepts](../architecture/repository-map-and-runtime-concepts.md),
+Concept 3 — that signature is not the one this HANDLER concept describes.
 
 ---
 
@@ -395,7 +377,7 @@ a specific class name, and was not falsified):
 
 | Type | Description | Characteristics |
 |------|-------------|-----------------|
-| **NodeRuntime** (Core) | Pure runtime logic | No event loop, deterministic |
+| **RuntimeLocal** (Core) | Local in-process runtime | No broker |
 | **RuntimeHostProcess** (Infrastructure) | Process with event loop | Manages lifecycle, I/O multiplexing |
 
 For the exact dispatch entry points and the runtime-synthesized-terminal-event behavior, see
@@ -474,8 +456,7 @@ describing what an Action represents. Always use "Action" in code and formal doc
 | **Event Handler** | `MixinEventHandler` | Pub/sub event processing |
 | **CLI Handler** | `MixinCLIHandler` | Command-line processing |
 
-**Runtime Variations**: `NodeRuntime` (Core — pure, no event loop, for logic testing and
-deterministic execution) vs. `RuntimeHostProcess` (Infrastructure — event loop, lifecycle
+**Runtime Variations**: `RuntimeLocal` (Core — local in-process runtime, no broker) vs. `RuntimeHostProcess` (Infrastructure — event loop, lifecycle
 management, production deployment).
 
 ---
@@ -495,13 +476,12 @@ against protocols instead of relying on structural/duck typing.
 
 ## Related Documentation
 
-Cross-references in the original document point to omnibase_core-internal paths
-(`docs/architecture/ONEX_FOUR_NODE_ARCHITECTURE.md`, `docs/architecture/MODEL_INTENT_ARCHITECTURE.md`,
-`docs/architecture/MODEL_ACTION_ARCHITECTURE.md`, `docs/guides/node-building/README.md`,
-`docs/patterns/PURE_FSM_REDUCER_PATTERN.md`, `docs/patterns/LEASE_MANAGEMENT_PATTERN.md`,
-`docs/guides/THREADING.md`) that were not individually migrated as part of this pass — they
-remain in the omnibase_core repository. Consult that repository's `docs/INDEX.md` for current
-locations.
+- [ONEX Four-Node Architecture](../architecture/onex-four-node-architecture.md)
+- [Model Intent Architecture](../architecture/onex-model-intent-architecture.md)
+- [Model Action Architecture](../architecture/onex-model-action-architecture.md)
+- [Pure FSM Reducer Pattern](../architecture/onex-pure-fsm-reducer-pattern.md)
+- [Node Building Overview](../guides/onex-node-building-overview.md)
+- [Threading](../guides/onex-threading.md)
 
 ---
 

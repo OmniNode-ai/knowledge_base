@@ -24,7 +24,7 @@ A receipt binds to **one `dod_evidence` item**, not the whole contract file.
 `omnibase_core.validation.validator_receipt_gate.compute_contract_entry_sha256`
 computes a canonical hash over:
 
-- an immutable header subset — `ticket_id` + `schema_version` only, and
+- an immutable header subset — `ticket_id` + `schema_version` only (for a repository-owned goal contract the header is `repository`, `goal_id`, `contract_revision` and `schema_version`), and
 - the parsed `dod_evidence` item itself (id + description + source + status +
   all `checks[]`).
 
@@ -83,7 +83,9 @@ drift/dod_receipts/<TICKET>/<EVIDENCE_ITEM>/<CHECK_TYPE>.yaml               # ba
 drift/dod_receipts/<TICKET>/<EVIDENCE_ITEM>/<CHECK_TYPE>.supersede.<NNNN>.yaml   # append-only chain
 ```
 
-The highest `NNNN` record is authoritative (`ModelReceiptSupersession`):
+Resolution has two tiers (`ModelReceiptSupersession`). When the caller knows the pull request, the record whose replacement targets that PR (or a tombstone) wins, latest `created_at` first. Otherwise the record with the highest `NNNN` suffix wins. Attempt-scoped records `<CHECK_TYPE>.supersede.<PR>.<NNNN>.yaml` are allowed. A PASS supersedes an earlier FAIL only if it is an independent observation (different tree, or a changed check definition) and was produced by the receipt runner; otherwise the FAIL stands.
+
+The record that wins resolves as follows:
 
 - **tombstone** (`tombstone: true`, no `replacement`) → the key has no active
   receipt (invalidation).
@@ -95,15 +97,11 @@ A later record can un-tombstone a key by supplying a replacement at a higher
 
 - `validator_occ_merge_eligibility` and the receipt gate (via
   `validator_receipt_supersession.resolve_supersession`), and
-- omnimarket `DurableEvidenceGate` (via `apply_supersessions`, ordered by
-  `created_at` since payloads carry no filename), so a re-bound / invalidated PR
-  citation no longer feeds the MERGED-PR check.
+- omnimarket `DurableEvidenceGate` (via `apply_supersessions`, ordered by the
+  `.supersede.<token>.yaml` filename ordinal; `created_at` is only a tiebreak for
+  payloads with no filename ordinal, because it is not trusted), so a re-bound /
+  invalidated PR citation no longer feeds the MERGED-PR check.
 
 ## 5. dod_verify dev-resolution rider
 
-OCC governance is dev-first (contracts/receipts land on `dev`, batch to `main`
-later), but the canonical clones track `main`. `EvidenceCollector` therefore
-materialises an `origin/dev` worktree of the OCC repo when a contract is absent
-from the working tree, and runs both the contract load and the receipt greps
-inside it. An override environment variable lets the resolution target a
-different ref when needed.
+dod_verify reads the governing contract from the product repository's merged pull request (`contracts/<TICKET>.yaml`). If no product repository carries one it reports CONTRACT_MISSING; it does not consult `onex_change_control` and does not create a worktree of it.

@@ -164,7 +164,7 @@ The `from_attributes=True` config option allows Pydantic to create models from a
 
 ```python
 class ModelServiceMetadata(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(from_attributes=True, extra="forbid")
 
     name: str
     version: str
@@ -207,7 +207,7 @@ class ModelContractFingerprint(BaseModel):
 ```python
 # CAUTION: Mutable object with from_attributes
 class ModelMutableConfig(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(from_attributes=True, extra="forbid")
 
     timeout: int
     retries: int
@@ -294,7 +294,7 @@ class ModelServiceMetadata(BaseModel):
         2. If mutable, ensure single-writer access during model creation
         3. The created Pydantic model is independent of the source object
     """
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(from_attributes=True, extra="forbid")
 
     service_id: UUID
     service_name: str
@@ -317,7 +317,7 @@ class ModelContractFingerprint(BaseModel):
     model_config = ConfigDict(
         frozen=True,
         extra="forbid",
-        validate_assignment=True,
+        from_attributes=True,
     )
 
     version: ModelContractVersion
@@ -345,7 +345,7 @@ class ModelContractFingerprint(BaseModel):
 from pydantic import BaseModel, ConfigDict
 
 class ModelImmutableConfig(BaseModel):
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     name: str
     value: int
@@ -370,14 +370,14 @@ config.name = "new"  # Raises ValidationError
 # Cannot modify after creation
 config.name = "new"  # ValidationError!
 
-# Cannot use mutable defaults
+# Prefer default_factory for mutable defaults
 class ModelBadDefault(BaseModel):
-    model_config = ConfigDict(frozen=True)
-    items: list[str] = []  # WARNING: shared mutable default
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    items: list[str] = []  # Pydantic copies this per instance, but the intent is implicit
 
-# Correct: use default_factory
+# Preferred: use default_factory
 class ModelGoodDefault(BaseModel):
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, extra="forbid")
     items: list[str] = Field(default_factory=list)
 ```
 
@@ -423,7 +423,7 @@ field: str | None = None
 
 ### Mutable Defaults
 
-Always use `default_factory` for mutable types to avoid shared state bugs:
+Prefer `default_factory` for mutable types. Pydantic copies a literal `[]` for each instance, but `default_factory` makes the intent explicit, is what the repo's linters expect, and avoids the shared-state bug in plain classes and dataclasses:
 
 ```python
 # CORRECT - Each instance gets its own list/dict
@@ -431,22 +431,24 @@ items: list[str] = Field(default_factory=list)
 config: dict[str, Any] = Field(default_factory=dict)
 tags: set[str] = Field(default_factory=set)
 
-# WRONG - Creates shared mutable state across all instances!
+# AVOID - Implicit default; Pydantic copies it per instance, plain classes and dataclasses would share it
 items: list[str] = []
 config: dict[str, Any] = {}
 tags: set[str] = set()
 ```
 
-**The bug with mutable defaults:**
+**The bug with mutable defaults (plain classes and dataclasses):**
 ```python
-class BadModel(BaseModel):
+class BadClass:
     items: list[str] = []  # Shared across ALL instances!
 
-m1 = BadModel()
-m2 = BadModel()
+m1 = BadClass()
+m2 = BadClass()
 m1.items.append("hello")
 print(m2.items)  # ["hello"] - SURPRISE! m2 was affected!
 ```
+
+A `BaseModel` does not behave this way: Pydantic v2 copies the default for each instance, so `m2.items` stays `[]`.
 
 ### Required vs Optional Fields
 
@@ -522,7 +524,7 @@ class ModelRetryConfig(BaseModel):
 ### Custom Error Messages
 
 ```python
-from omnibase_core.models.errors.model_onex_error import ModelOnexError
+from omnibase_core.errors.model_onex_error import ModelOnexError
 from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
 
 @field_validator("channel_name")
@@ -548,7 +550,7 @@ def validate_channel_name(cls, v: str) -> str:
 Always use `ModelOnexError` instead of generic exceptions:
 
 ```python
-from omnibase_core.models.errors.model_onex_error import ModelOnexError
+from omnibase_core.errors.model_onex_error import ModelOnexError
 from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
 
 class ModelContractFingerprint(BaseModel):
@@ -594,12 +596,12 @@ def validate_configuration(self) -> "ModelConfig":
 | Fingerprint | `True` | `"forbid"` | `True` (required) | `True` |
 | Envelope | `True` | `"forbid"` | `True` (required) | `True` |
 | Value Object | `True` | `"forbid"` | `True` (required) | `True` |
-| Contract | `False` | `"ignore"` | Optional | `True` |
+| Contract | `False` | `"forbid"` | Optional | `True` |
 | Internal Model | `False` | `"forbid"` | `True` | Optional |
 | Metadata | `False` | `"forbid"` | `True` (ORM) | Optional |
 
 **Note**: All frozen models MUST have `from_attributes=True` for pytest-xdist compatibility.
-Internal models use `extra="forbid"` to catch unexpected fields during development.
+All models use `extra="forbid"`.
 
 ### Safety Decision Tree
 
@@ -615,11 +617,11 @@ Need from_attributes?
 
 ## Related Documentation
 
-- **Naming Conventions**: `docs/conventions/NAMING_CONVENTIONS.md`
-- **Error Handling**: `docs/conventions/ERROR_HANDLING_BEST_PRACTICES.md`
-- **Threading Guide**: `docs/guides/THREADING.md`
-- **Contract System**: `docs/architecture/CONTRACT_SYSTEM.md`
+- **Naming Conventions**: [onex-naming-conventions.md](../reference/onex-naming-conventions.md)
+- **Error Handling**: [onex-error-handling-best-practices.md](onex-error-handling-best-practices.md)
+- **Threading Guide**: [onex-threading.md](onex-threading.md)
+- **Contract System**: [onex-contract-system.md](../architecture/onex-contract-system.md)
 
 ---
 
-**Project**: omnibase_core v0.6.6
+**Project**: omnibase_core

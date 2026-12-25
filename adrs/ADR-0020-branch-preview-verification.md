@@ -1,6 +1,6 @@
 ---
 type: adr
-status: proposed
+status: deprecated
 date: "2026-07-06"
 title: "ADR-0020: Branch-Preview Verification (proof_class=branch-preview)"
 adr_id: ADR-0020
@@ -11,6 +11,8 @@ superseded_by: []
 ---
 
 # ADR-0020: Branch-Preview Verification (proof_class=branch-preview)
+
+> **Deprecated.** `branch-preview` was not adopted as a `proof_class` value. Pre-merge verification is now done in isolated, slot-numbered verify slots (`scripts/runtime_build/prepr_verify_lane.sh` in `omnibase_infra`), which refuse to build a branch into a shared lane. No later decision record replaces this one.
 
 ## Context
 

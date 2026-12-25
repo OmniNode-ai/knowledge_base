@@ -1,6 +1,6 @@
 ---
 type: reference
-status: current
+status: stale
 date: "2026-09-02"
 title: "Models API Reference - omnibase_core"
 topics:
@@ -13,6 +13,8 @@ refs: []
 <!-- Migrated from omnibase_core:docs/reference/api/models.md on 2026-09-02 -->
 
 # Models API Reference - omnibase_core
+
+> **Stale: this page describes the `omnibase_core` models as they were, and is kept for reference.** Most of its examples no longer construct valid objects because fields, import paths and method names have changed; the current models are in the `omnibase_core.models` package of the `omnibase_core` repository.
 
 **Status**: ✅ Complete
 

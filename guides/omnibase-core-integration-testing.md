@@ -15,7 +15,6 @@ refs: []
 # Integration Testing Guide - omnibase_core
 
 **Status**: Complete
-**Version**: 0.4.0
 
 ## Overview
 
@@ -27,7 +26,7 @@ Integration tests validate the interaction between multiple components working t
 - Error propagation across component boundaries
 - Real-world usage patterns without mocking (where possible)
 
-In omnibase_core, integration tests complement the 12,000+ unit tests by ensuring that components work correctly together in production-like scenarios.
+In omnibase_core, integration tests complement the tens of thousands of unit tests by ensuring that components work correctly together in production-like scenarios.
 
 ## Test Philosophy
 
@@ -57,13 +56,14 @@ Write integration tests when verifying:
 
 ### Directory Organization
 
+The listing below is illustrative; see `tests/integration/` for the current files.
+
 ```text
 tests/integration/
 ├── __init__.py
 ├── conftest.py                              # Shared fixtures for integration tests
 ├── test_cache_config_integration.py         # Cache configuration tests
 ├── test_compute_pipeline_integration.py     # Full compute pipeline scenarios
-├── test_intent_publisher_integration.py     # Kafka intent publishing workflow
 ├── test_multi_module_workflows.py           # Cross-module coordination
 ├── test_reducer_integration.py              # NodeReducer FSM state transitions
 ├── test_service_orchestration.py            # Service lifecycle management
@@ -339,7 +339,7 @@ def compute_execution_context_factory() -> ComputeContextFactory:
 ```python
 import pytest
 
-@pytest.mark.integration  # Required - classifies test as integration
+@pytest.mark.integration  # Classifies the test as integration (registered in pyproject.toml)
 @pytest.mark.timeout(60)   # Recommended - CI protection against hangs
 class TestMyFeatureIntegration:
     """Integration tests for my feature."""
@@ -736,23 +736,24 @@ For the complete test suite with multi-step workflows, event-driven patterns, an
 
 ### How Integration Tests Run in CI
 
-Integration tests are included in the standard CI pipeline alongside unit tests:
+Integration tests run in their own CI job (`tests-integration`) in 4 splits with a 120-second per-test timeout; the unit matrix excludes `tests/integration`.
 
-1. **Parallel Execution**: Tests run across 20 parallel splits
-2. **Timeout Protection**: 60-second per-test timeout prevents hangs
-3. **Marker Filtering**: Use `@pytest.mark.integration` for classification
-4. **Coverage**: Included in coverage metrics (60% minimum)
+1. **Parallel Execution**: Tests run across 4 parallel splits
+2. **Timeout Protection**: 120-second per-test timeout prevents hangs
+3. **Selection by path**: The job selects `tests/integration/` by path, not by marker; `@pytest.mark.integration` is for classification
+4. **Coverage**: CI does not collect coverage
 
 ### CI Configuration
 
 From `.github/workflows/ci.yml`:
 
 ```yaml
-- name: Run Tests (Split ${{ matrix.split }})
+- name: Run integration tests (split ${{ matrix.split }}/4)
   run: |
-    uv run pytest tests/ \
-      --splits 20 --group ${{ matrix.split }} \
-      -n auto --timeout=60 --tb=short
+    uv run pytest tests/integration/ \
+      --splits 4 --group ${{ matrix.split }} \
+      -n "$PYTEST_XDIST_WORKERS" --timeout=120 --tb=short \
+      --junitxml=junit-int-${{ matrix.split }}.xml
 ```
 
 ### Split Timing Expectations
@@ -762,8 +763,6 @@ Integration tests typically run in the same 2-4 minute splits as unit tests. Mon
 - **Normal**: 2m30s - 3m30s per split
 - **Warning**: 3m30s - 4m30s (review slow tests)
 - **Critical**: > 4m30s (investigate immediately)
-
-See CI Monitoring Guide for detailed monitoring procedures.
 
 ## Troubleshooting
 
@@ -853,12 +852,10 @@ def test_workflow_debug(self, capfd):
 
 ## Related Documentation
 
-- Testing Guide - Comprehensive testing strategies
-- Parallel Testing - Parallel test execution
-- CI Monitoring Guide - CI performance monitoring
+- [Testing Guide](omnibase-core-testing.md) - Comprehensive testing strategies
+- [Parallel Testing](omnibase-core-parallel-testing.md) - Parallel test execution
 - Error Handling - Error handling patterns
 
 ---
 
 **Documentation Version**: 1.0.0
-**Framework Version**: omnibase_core 0.4.0

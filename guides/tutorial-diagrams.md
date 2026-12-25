@@ -39,7 +39,7 @@ Each section gives the diagram, then the steps of the tour in plain words.
 
 The only part allowed to touch the outside world.
 
-Tutorial file: [`docs/tutorials/node-effect.exhibit.html`](../docs/tutorials/node-effect.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/node-effect.html`](../docs/tutorials/node-effect.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
@@ -99,30 +99,30 @@ The tour, step by step:
 
 Tuning behavior by layering settings, with no code change.
 
-Tutorial file: [`docs/tutorials/overlays.exhibit.html`](../docs/tutorials/overlays.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/overlays.html`](../docs/tutorials/overlays.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
   subgraph z0["Developer Laptop / Installer"]
-    n0["bifrost_overrides.yaml<br/>Per-machine endpoint overlay (gitignored)"]
+    n0["bifrost_overrides.yaml<br/>Per-machine endpoint overlay in your home directory..."]
   end
   subgraph z1["Build / Deploy Lane"]
-    n1["bifrost_delegation.yaml<br/>Committed base config — endpoint_url: null"]
+    n1["bifrost_delegation.yaml<br/>Committed base config — local rungs endpoint_url: null..."]
     n2["contract.yaml<br/>Declares BIFROST_CONTRACT_PATH / BIFROST_OVERLAY_PATH as..."]
-    n3["dev.bifrost.yaml<br/>Committed per-lane endpoint overlay → .env sidecar"]
-    n8["render_bifrost_delegation_contract<br/>Re-seeds deployed contract from packaged source on every..."]
+    n3["lane overlay (bifrost_lane_overlay.v3)<br/>Typed per-lane overlay: each backend's complete URL and..."]
+    n8["render_bifrost_delegation_contract<br/>Container start: renders the deployed contract from the..."]
   end
   subgraph z2["In-Process Runtime Resolution"]
-    n4["delegation_config_provenance<br/>Single env-read surface — logs CONTRACT_OVERLAY_ENV vs..."]
+    n4["delegation_config_provenance<br/>The env-read surface for delegation path config — logs..."]
     n5["load_bifrost_delegation_config<br/>Reads base + overlay files, drives deep-merge, then..."]
     n6["deep_merge_bifrost_delegation_config<br/>Pure-compute recursive merge — overlay wins, lists merge by..."]
-    n7["_load_bifrost_endpoints<br/>@lru_cache(maxsize=1) — restart to clear"]
+    n7["_load_bifrost_endpoints<br/>@lru_cache(maxsize=1) — rebuilt when the config bindings..."]
     n9["EnumOverlayScope + SCOPE_ORDER<br/>Six-tier precedence ladder BASE(0)→SESSION(5)"]
     n10["ContractMergeEngine<br/>Applies ordered ModelOverlayStackEntry patches sorted by..."]
-    n11["Config Authority Doctrine<br/>Contracts own structure, secrets manager owns secret..."]
+    n11["Config authority rule<br/>Contracts own structure, the secret store owns secret..."]
   end
-  subgraph z3["secrets manager Secret Store"]
-    n12["secrets manager<br/>Secret values resolve here at the effect boundary — never..."]
+  subgraph z3["Secret Store"]
+    n12["Secret store<br/>Secret values resolve here at the effect boundary — never..."]
   end
   n1 -->|"2"| n5
   n2 -->|"3"| n7
@@ -133,8 +133,8 @@ flowchart LR
   n6 -.->|"6"| n5
   n3 -->|"9"| n8
   n8 -.->|"10"| n1
-  n9 -->|"12"| n10
-  n11 -.->|"16"| n12
+  n9 -->|"11"| n10
+  n11 -.->|"13"| n12
 ```
 
 The tour, step by step:
@@ -146,44 +146,41 @@ The tour, step by step:
 5. Read both, then check the combined result
 6. The note wins, and lists merge by name
 7. Make sure everything still points somewhere real
-8. Build the lookup once, then reuse it
+8. Cached routing table
 9. A per-location address card, kept on the record
 10. Refresh from the master copy on every restart
-11. A second use: a locked door that stays shut by default
-12. The permission slip points the way
-13. Check the seal before the door opens
-14. A clear order of who overrides whom
-15. A reusable, sealed form for personal settings
-16. Who is allowed to own what
+11. A clear order of who overrides whom
+12. A sealed form for a settings file
+13. Who is allowed to own what
 
 ### Projections & the dashboard
 
 How results become something you can see.
 
-Tutorial file: [`docs/tutorials/projections-dashboard.exhibit.html`](../docs/tutorials/projections-dashboard.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/projections-dashboard.html`](../docs/tutorials/projections-dashboard.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
   subgraph z0["Browser / Omnidash UI"]
-    n0["the control-plane page<br/>Submits tasks, polls projection rows, renders the pipeline..."]
-    n1["useProjectionQuery / HttpSnapshotSource<br/>React-Query hook + HTTP data-source adapter, polls GET..."]
+    n0["the Agent Workbench page<br/>Generate panel posts the task, the node generations panel..."]
+    n1["useNodeGenerations / readProjection<br/>React Query hook + projection reader, GET..."]
   end
-  subgraph z1["Kafka / Redpanda Bus"]
-    n2(("Kafka / Redpanda Bus"))
+  subgraph z1["Event Bus"]
+    n2(("Event Bus"))
   end
-  subgraph z2["projection-api FastAPI"]
-    n3["generation_publisher<br/>Thin publisher behind POST /api/generate. Mints..."]
-    n9["projection-api (FastAPI)<br/>GET /projection/(topic) — looks up startup-pinned topic..."]
-    n10["build_projection_topic_map<br/>Scans all omnimarket contract.yaml files for projection_api..."]
+  subgraph z2["Server Edge: Dashboard Server + Projection API"]
+    n3["POST /api/sea/generate<br/>Dashboard server route: mints a correlation_id and invokes..."]
+    n9["projection-api (FastAPI)<br/>GET /projection/(topic): read_projection_page over the..."]
+    n10["build_projection_topic_map<br/>Reads each node contract.yaml in the installed package for..."]
   end
-  subgraph z3["Projection Consumer"]
-    n4["HandlerGenerationConsumer<br/>Consumes node-generation-requested, runs LLM generation +..."]
-    n5["DelegationProjectionRunner<br/>Extends BaseProjectionRunner. Consumes terminal event..."]
-    n6["unwrap_envelope<br/>Strips the outer payload/data wrapper from raw Kafka bytes..."]
+  subgraph z3["Nodes in the Runtime"]
+    n4["HandlerGenerationConsumer<br/>Orchestrator node: consumes node-generation-requested..."]
+    n5["DelegationProjectionWriter<br/>Runtime-hosted writer for node_projection_delegation..."]
+    n6["RuntimeProjectionWriter<br/>Applies one runtime delivery at a time: topic, partition..."]
   end
-  subgraph z4["omnidash_analytics Postgres"]
-    n7["omnidash_analytics Postgres<br/>Materialized read-model store. Holds generation_events..."]
-    n8["node_projection_delegation contract<br/>Declares subscribe_topics, db_io (omnidash_analytics), and..."]
+  subgraph z4["Projection Postgres"]
+    n7["Projection Postgres<br/>Materialized read-model store. Holds generation_events..."]
+    n8["node_projection_delegation contract<br/>Declares handler routing, db_io (generation_events) and..."]
   end
   n0 -->|"2"| n3
   n3 -->|"3"| n4
@@ -201,16 +198,16 @@ flowchart LR
 The tour, step by step:
 
 1. Someone places an order
-2. The order is written on a ticket and posted
+2. The order is written on a ticket and handed in
 3. The kitchen does the real cooking
 4. The finished plate is set out for pickup
 5. A record-keeper hears the order is ready
-6. They open the package to see what's inside
+6. They read the label on the package
 7. The order is written into the order book
-8. A bookmark is moved and a note posted
-9. The front screen learns which book to read
-10. It checks every book actually exists
-11. The screen checks the book every few seconds
+8. Applied event
+9. The back room learns which book holds what
+10. It says plainly which books it can open
+11. The screen checks the book on a steady rhythm
 12. It asks the back room for the latest page
 13. The back room hands back the current page
 14. The result appears on the customer's screen
@@ -219,12 +216,12 @@ The tour, step by step:
 
 Cheapest-first: try local, escalate only when needed.
 
-Tutorial file: [`docs/tutorials/model-routing-delegation.exhibit.html`](../docs/tutorials/model-routing-delegation.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/model-routing-delegation.html`](../docs/tutorials/model-routing-delegation.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
   subgraph z0["Caller / Entry"]
-    n0["node_delegate_skill_orchestrator<br/>Entry-point. /delegate skill dispatches this, publishes..."]
+    n0["node_delegate_skill_orchestrator<br/>Entry-point. The /onex:delegate skill dispatches this, it..."]
   end
   subgraph z1["Kafka / Redpanda Bus"]
     n1(("Kafka / Redpanda Bus"))
@@ -232,17 +229,17 @@ flowchart LR
   subgraph z2["Delegation Node Mesh"]
     n2["HandlerDelegationWorkflow<br/>Orchestrator FSM. Drives correlation_id-keyed state machine..."]
     n3["node_delegation_routing_reducer<br/>Pure REDUCER. delta picks cheapest capable tier, emits..."]
-    n4["HandlerInferenceIntent<br/>EFFECT. Only node that performs outbound HTTP. Resolves..."]
+    n4["HandlerInferenceIntent<br/>EFFECT. Only node on this inference path that performs..."]
     n5["node_delegation_quality_gate_reducer<br/>Pure REDUCER. Scores inference output, returns passed..."]
   end
   subgraph z3["Routing Config + Secrets"]
-    n6["routing_tiers.yaml<br/>Tier ladder: local → cheap_cloud → cheap_frontier → claude."]
+    n6["routing_tiers.yaml<br/>Tier ladder: local → cheap_cloud → cheap_frontier → claude..."]
     n7["bifrost_delegation.yaml + overlay<br/>Backend endpoint map. Repo sets endpoint_url: null for..."]
     n8["secret_store_resolver<br/>Resolves api_key_ref → SecretStr at effect boundary..."]
   end
   subgraph z4["LLM Endpoints"]
-    n9["Local vLLM<br/>Qwen3.6-35B-A3B and DS-V4-Flash served locally. Zero..."]
-    n10["Cloud LLM Providers<br/>OpenRouter GLM, z.ai, Gemini/Vertex, Anthropic Claude. Used..."]
+    n9["Local vLLM<br/>The Qwen3.8-27B coding and reasoning rungs, served locally..."]
+    n10["Cloud LLM Providers<br/>Cloud providers named by the ladder and your own overlay..."]
   end
   n0 -->|"1"| n1
   n1 -->|"2"| n2
@@ -287,30 +284,30 @@ The tour, step by step:
 
 Rules enforced automatically, not by good intentions.
 
-Tutorial file: [`docs/tutorials/validators-gates.exhibit.html`](../docs/tutorials/validators-gates.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/validators-gates.html`](../docs/tutorials/validators-gates.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
   subgraph z0["Validator Library (omnibase_core)"]
-    n0["contract_config_compliance.py<br/>AST-scans handlers for bare os.environ reads outside..."]
-    n1["transport_mock_lint.py<br/>Detects unspec'd AsyncMock on bus surfaces, ratchet mode..."]
+    n0["contract_config_compliance.py<br/>AST-scans handler files for env reads outside..."]
+    n1["transport_mock_lint.py<br/>Flags AsyncMock/MagicMock without spec= on bus and..."]
   end
   subgraph z1["Pre-Commit Layer (local gate)"]
-    n2[".pre-commit-config.yaml<br/>50+ hooks, fail_fast: false, ratchet baselines..."]
+    n2[".pre-commit-config.yaml<br/>176 hooks (December 2026), fail_fast: false, shrink-only..."]
     n3["reject-deploy-gate-skip-token.sh<br/>Reads staged blobs via git show :$file, rejects any..."]
   end
   subgraph z2["Spec Propagation (architecture-handshakes)"]
-    n4["validator-requirements.yaml<br/>Single source of truth: which validators are required on..."]
-    n5["validator_requirements_consumer.py<br/>Meta-validator: cross-references spec vs..."]
+    n4["validator-requirements.yaml<br/>Single source of truth: which validators every governed..."]
+    n5["validator_requirements_consumer.py<br/>Meta-validator: cross-references the spec against..."]
   end
   subgraph z3["CI Gate Layer (GitHub Actions)"]
-    n6["deploy-gate.yml<br/>Requires deploy evidence for runtime-change PRs, skips on..."]
-    n7["reject-deploy-gate-skip.yml<br/>Scans 5 surfaces for bypass tokens, validates escape hatch..."]
-    n8["receipt-gate.yml<br/>Checks out onex_change_control at pinned Evidence-Source..."]
+    n6["deploy-gate.yml<br/>Runtime-change PRs must cite a ticket with deploy evidence,..."]
+    n7["reject-deploy-gate-skip.yml<br/>Scans 5 surfaces for bypass tokens, no escape hatch"]
+    n8["receipt-gate.yml<br/>Reusable workflow behind repo-evidence / dod-verify, runs a..."]
   end
   subgraph z4["Receipt and DoD Proof"]
     n9["ModelDodReceipt<br/>Frozen Pydantic model, enforce_adversarial_invariants..."]
-    n10["onex_change_control (pinned SHA)<br/>drift/dod_receipts/ loaded at exact Evidence-Source SHA —..."]
+    n10["contracts/#lt;ticket#gt;.yaml<br/>The cited ticket's contract, in the PR's own repository at..."]
   end
   n0 -->|"3"| n2
   n1 -->|"3"| n2
@@ -331,25 +328,25 @@ The tour, step by step:
 
 1. Someone writes a flawed part
 2. The part is dropped on the conveyor belt
-3. First the part gets cleaned up
+3. First the part is checked for tidiness
 4. The inspector spots the cut corner
 5. The part is sent back at the door
 6. The builder fixes it the right way
 7. A second guard checks for forged passes
 8. Everything passes — the part ships out
-9. At the shipping dock, five guards check at once
-10. A guard pins the paperwork to a fixed moment
+9. At the shipping dock, the guards check at once
+10. A guard reads the proof the change brought with it
 11. The proof has to survive a suspicious auditor
 12. The forged-pass guard searches everywhere
-13. A new rule rolls out to every workshop at once
-14. For old messes, the count can only shrink
-15. One last full check before it enters the warehouse
+13. A new rule is checked in every workshop
+14. For old messes, the pile can only shrink
+15. One last check before it enters the warehouse
 
 ### From package to running node
 
 How a definition on disk becomes a live, listening service.
 
-Tutorial file: [`docs/tutorials/runtime-wiring-onex-run-node.exhibit.html`](../docs/tutorials/runtime-wiring-onex-run-node.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/runtime-wiring-onex-run-node.html`](../docs/tutorials/runtime-wiring-onex-run-node.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
@@ -359,7 +356,7 @@ flowchart LR
   end
   subgraph z1["Auto-Discovery"]
     n2["discover_contracts<br/>discovery — pure YAML scan, no Kafka"]
-    n3["_resolve_contract_path<br/>discovery — 4-strategy resolver"]
+    n3["resolve_contract_path<br/>package announcer — 4-strategy resolver"]
   end
   subgraph z2["Handler Wiring"]
     n4["wire_from_manifest<br/>handler wiring — DI resolve, DispatcherFunc build"]
@@ -413,32 +410,32 @@ The tour, step by step:
 
 How a model name turns into a real address and key.
 
-Tutorial file: [`docs/tutorials/endpoint-resolution-bifrost.exhibit.html`](../docs/tutorials/endpoint-resolution-bifrost.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/endpoint-resolution-bifrost.html`](../docs/tutorials/endpoint-resolution-bifrost.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
   subgraph z0["Contract Zone"]
-    n0["routing_tiers.yaml<br/>Cost-ordered tier ladder: local → cheap_cloud → claude"]
-    n1["bifrost_delegation.yaml<br/>Source-of-truth contract: backends, secret_refs..."]
-    n2["task_class_contracts.v1.yaml<br/>Per-task-class policy: cloud_routing_policy..."]
+    n0["routing_tiers.yaml<br/>Tier ladder: local → cheap_cloud → cheap_frontier → claude..."]
+    n1["bifrost_delegation.yaml<br/>Packaged backend contract: backends, secret_refs..."]
+    n2["task_class_contracts.v1.yaml<br/>Per-task-class policy: cloud_routing_policy, pricing..."]
   end
   subgraph z1["Overlay / Render Zone"]
-    n3["render_bifrost_delegation_contract<br/>Container startup: reads source contract, fills null..."]
-    n4["Deployed Contract<br/>Fully-resolved contract on disk — local endpoints..."]
+    n3["render_bifrost_delegation_contract<br/>Container start: merges the base contract with the lane's..."]
+    n4["Deployed Contract<br/>Rendered contract on disk: every bound endpoint complete..."]
   end
   subgraph z2["Routing-Reducer Zone"]
-    n5["delegation_config_provenance.py<br/>Provenance surface: every config path read is logged as..."]
-    n6["load_bifrost_delegation_config<br/>Loads deployed contract + optional overlay, deep-merges on..."]
-    n7["delta — NodeDelegationRoutingReducer<br/>Pure REDUCER: iterates tiers, applies task-class..."]
+    n5["delegation_config_provenance.py<br/>Provenance surface: each config path read is logged as..."]
+    n6["load_bifrost_delegation_config<br/>Loads the contract plus an overlay, merges on backend_id /..."]
+    n7["delta — NodeDelegationRoutingReducer<br/>The routing reducer: walks the tiers, applies task-class..."]
   end
   subgraph z3["Secret-Resolution Zone"]
     n8(("the Event Bus"))
-    n9["secret_store_resolver.py<br/>Probe (required=False) at routing time, resolve..."]
-    n10["secrets-manager store / AdapterEnvSecretStore<br/>ProtocolSecretStore implementation: secrets manager in..."]
+    n9["secret_store_resolver.py<br/>Probe at routing time (api_key_ref_available), resolve at..."]
+    n10["Secret store (ProtocolSecretStore)<br/>On your machine: the local secret store, filled with onex..."]
   end
-  subgraph z4["Gateway / Execution Zone"]
-    n11["HandlerBifrostGateway<br/>Evaluates routing rules, attempts backends with circuit..."]
-    n12["Provider HTTP Endpoint<br/>e.g. https://api.anthropic.com/v1/chat/completions —..."]
+  subgraph z4["Call Effect Zone"]
+    n11["HandlerInferenceIntent<br/>node_llm_delegation_call_effect: resolves the key, posts..."]
+    n12["Provider HTTP Endpoint<br/>Receives the complete URL verbatim, no path construction..."]
   end
   n2 -->|"2"| n7
   n5 -->|"3"| n6
@@ -466,22 +463,22 @@ The tour, step by step:
 6. Filling in the blanks at startup
 7. A quick lookup table in memory
 8. Do we even have the key for this?
-9. Picking the cheapest one that fits
+9. Picking the first option that fits
 10. A sealed instruction with a key tag, not the key
-11. The key leaves the vault only at the last moment
+11. The key leaves the vault
 12. Calling the exact address, as written
 
 ### The event envelope
 
 The wrapper that lets any run be traced and replayed.
 
-Tutorial file: [`docs/tutorials/event-envelope-correlation.exhibit.html`](../docs/tutorials/event-envelope-correlation.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/event-envelope-correlation.html`](../docs/tutorials/event-envelope-correlation.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
   subgraph z0["Envelope Layer"]
     n0["ModelEventEnvelope(T)<br/>envelope_id · correlation_id · event_type · payload_type"]
-    n1["causation_id<br/>links an event to the event that caused it"]
+    n1["parent_envelope_id<br/>links an event to the event that caused it"]
   end
   subgraph z1["Kafka Bus"]
     n2(("Kafka Bus"))
@@ -540,7 +537,7 @@ The tour, step by step:
 
 How the platform writes new pieces of itself — held to the same rules.
 
-Tutorial file: [`docs/tutorials/node-generation-sea.exhibit.html`](../docs/tutorials/node-generation-sea.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/node-generation-sea.html`](../docs/tutorials/node-generation-sea.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
@@ -551,10 +548,10 @@ flowchart LR
     n1(("Kafka Event Bus"))
     n2["Bifrost Routing Authority<br/>resolve_generation_endpoint → ModelResolvedEndpoint"]
     n3["HandlerGenerationConsumer<br/>ORCHESTRATOR — LLM loop, retry, escalation"]
-    n4["LLM Endpoint<br/>Qwen3.6-35B-A3B · POST /v1/chat/completions"]
+    n4["LLM Endpoint<br/>Qwen3.8-27B · POST /v1/chat/completions"]
   end
   subgraph z2["Validation Gate"]
-    n5["_validate_generation<br/>5 deterministic checks — no LLM involved"]
+    n5["_validate_generation<br/>4 deterministic checks — no LLM involved"]
   end
   subgraph z3["Sandbox Deploy and Execute"]
     n6["HandlerGeneratedExecutor<br/>EFFECT — write files, importlib load, execute"]
@@ -600,69 +597,64 @@ The tour, step by step:
 
 The boundary where a command becomes real work.
 
-Tutorial file: [`docs/tutorials/skills-and-hooks.exhibit.html`](../docs/tutorials/skills-and-hooks.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/skills-and-hooks.html`](../docs/tutorials/skills-and-hooks.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
   subgraph z0["Plugin Manifest"]
-    n0["hooks.json<br/>Plugin manifest v1.3.0 — single source of truth for all..."]
+    n0["hooks/hooks.json<br/>Each plugin registers its hooks in its own hooks file"]
   end
   subgraph z1["UserPromptSubmit"]
-    n1["user-prompt-submit.sh<br/>UserPromptSubmit handler — slash-detect, route, context..."]
-    n2["Emit Daemon<br/>Unix-socket forwarder — decouples hooks from Kafka"]
+    n1["onex delegation-hook<br/>The prompt hook command; prints the hook's output or..."]
+    n2["node_hook_delegate_effect<br/>omnimarket EFFECT — switch, sensitivity gate, classifier..."]
   end
   subgraph z2["Node Dispatch"]
-    n3(("Kafka Bus"))
-    n6["cli_delegate.py<br/>omnibase_infra CLI — classifies task, writes payload..."]
+    n3(("Event bus"))
+    n6["onex delegate<br/>omnibase_infra CLI — resolves the task class, writes the..."]
     n7["node_delegate_skill_orchestrator<br/>omnimarket ORCHESTRATOR — validates task_type..."]
   end
-  subgraph z3["Skill Enforcement"]
-    n4["post-skill-delegation-enforcer.sh<br/>PostToolUse/Skill — reads SKILL.md frontmatter, enforces..."]
-    n5["delegate/SKILL.md<br/>skill_kind: dispatch — exempts from delegation enforcer"]
+  subgraph z3["The Skill"]
+    n4["delegate/prompt.md<br/>The skill's procedure: one onex delegate call, then how..."]
+    n5["delegate/SKILL.md<br/>skill_kind: dispatch — a dispatch skill is one CLI call"]
   end
   subgraph z4["Enforcement Gates"]
-    n8["reject-deploy-gate-skip-token.sh<br/>Pre-commit gate — blocks (skip-*) tokens without receipt..."]
-    n9["pre_tool_use_dispatch_guard_ticket_evidence.sh<br/>PreToolUse/Agent+Task gate — requires a ticket reference +..."]
-    n10["pre_tool_use_convention_injector.sh<br/>PreToolUse/Edit+Write — injects domain conventions before..."]
+    n8["reject-deploy-gate-skip-token.sh<br/>Pre-commit gate — blocks (skip-*) tokens, with no escape..."]
+    n9["hook_inventory.yaml<br/>Typed inventory of every registered and every deliberately..."]
+    n10["hook-inventory-gate<br/>CI check — fails closed when hooks.json, the inventory and..."]
   end
   n0 -->|"2"| n1
-  n1 -->|"4"| n2
-  n2 -->|"4"| n3
-  n0 -->|"6"| n4
-  n4 -->|"6"| n5
-  n5 -->|"9"| n6
-  n6 -->|"9"| n6
-  n6 -->|"10"| n3
+  n1 -->|"3"| n2
+  n1 -->|"5"| n5
+  n5 -->|"6"| n4
+  n4 -->|"8"| n6
+  n6 -->|"9"| n3
   n3 -->|"10"| n7
-  n3 -.->|"12"| n6
-  n0 -->|"13"| n8
-  n0 -->|"14"| n10
-  n10 -->|"14"| n2
-  n0 --> n9
+  n3 -.->|"11"| n6
+  n0 -->|"13"| n10
+  n9 -->|"13"| n10
 ```
 
 The tour, step by step:
 
 1. You press Enter
-2. A directory points to the right inspector
-3. The inspector spots the shortcut
-4. A note goes out, the line keeps moving (topic: `onex.evt.omniclaude.prompt-submitted.v1 — 100-char preview only; full prompt goes to onex.cmd.omniintelligence.claude-hook-event.v1`)
-5. The assistant gets a helpful heads-up
+2. One list says who answers the door
+3. The helper checks a few things first
+4. Commands go straight through
+5. A ready answer can come back
 6. The instructions get pulled out
-7. The inspector checks the fine print
-8. Cleared — handled on the spot
-9. The errand is run
-10. The request is sent to the back office
-11. The back office double-checks and forwards
-12. The answer comes back to you
-13. A gatekeeper guards every save
-14. Helpful house rules arrive just in time
+7. The card says what to say back
+8. The errand is run
+9. The request goes to the back office (topic: `onex.cmd.omnimarket.delegate-skill.v1`)
+10. The back office double-checks and runs it
+11. The answer comes back to you (topic: `onex.evt.omnimarket.delegate-skill-completed.v1`)
+12. A gatekeeper guards every save
+13. A checklist of every helper
 
 ### Sweeps & golden chains
 
 How the system proves, end to end, that it still works.
 
-Tutorial file: [`docs/tutorials/sweeps-and-golden-chains.exhibit.html`](../docs/tutorials/sweeps-and-golden-chains.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/sweeps-and-golden-chains.html`](../docs/tutorials/sweeps-and-golden-chains.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
@@ -676,7 +668,7 @@ flowchart LR
   end
   subgraph z2["Golden Chain Layer"]
     n4(("Kafka Event Bus"))
-    n5["golden_chains.yaml<br/>Registry: 5 primary + 8 regression-guard chains ·..."]
+    n5["golden_chains.yaml<br/>Registry: 5 primary + 9 further chains · head_topic +..."]
     n6["node_golden_chain_generator<br/>COMPUTE · contract.yaml + AST → chain_hash (deterministic)"]
     n7["node_golden_chain_sweep<br/>COMPUTE · pure · validates pre-collected projected_rows →..."]
   end
@@ -686,7 +678,7 @@ flowchart LR
     n10["docs/evidence/<br/>Durable artifact store · chain-evidence.md ·..."]
   end
   subgraph z4["Skill Dispatch Shims"]
-    n11["CI Gate Scripts<br/>check_golden_chain_coverage.py + run_runtime_sweep.py ·..."]
+    n11["CI Gate Scripts<br/>check_golden_chain_coverage.py + node_runtime_sweep..."]
     n12["compliance_sweep skill<br/>Thin shim · omniclaude · onex skill compliance_sweep"]
     n13["golden_chain_sweep skill<br/>Thin shim · omniclaude · onex node node_golden_chain_sweep"]
   end
@@ -733,7 +725,7 @@ The tour, step by step:
 
 How a customer's own runtime turns a stored credential into a cloud session — and refuses when it can't prove it should.
 
-Tutorial file: [`docs/tutorials/gateway.exhibit.html`](../docs/tutorials/gateway.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/gateway.html`](../docs/tutorials/gateway.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
@@ -811,7 +803,7 @@ The tour, step by step:
 
 Who a request is for, and what stops one tenant's rows reaching another.
 
-Tutorial file: [`docs/tutorials/tenants-and-identity.exhibit.html`](../docs/tutorials/tenants-and-identity.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/tenants-and-identity.html`](../docs/tutorials/tenants-and-identity.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
@@ -881,15 +873,15 @@ The tour, step by step:
 
 ### Delegation as a Product
 
-How a developer buys and uses delegation — two entry surfaces, one evidence trail.
+Two ways to hand off one task: onex delegate on your own machine, and onex cloud delegate through an invited gateway. What each one records, and the receipt it leaves.
 
-Tutorial file: [`docs/tutorials/delegation-as-a-product.exhibit.html`](../docs/tutorials/delegation-as-a-product.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/delegation-as-a-product.html`](../docs/tutorials/delegation-as-a-product.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
   subgraph z0["Developer Terminal"]
-    n0["onex delegate<br/>the internal path — no credential, a bus or in-process..."]
-    n1["onex cloud delegate<br/>the tenant path — one dashboard key, one gateway origin, no..."]
+    n0["onex delegate<br/>the internal path — no account and no credential, runs the..."]
+    n1["onex cloud delegate<br/>the tenant path — one dashboard key, one gateway origin..."]
     n2["Credential Store<br/>config keeps the origin and a reference, an owner-only file..."]
   end
   subgraph z1["Tenant Gateway"]
@@ -955,7 +947,7 @@ The tour, step by step:
 
 A customer's API key becomes an opaque reference the moment it enters the platform.
 
-Tutorial file: [`docs/tutorials/provider-keys-by-reference.exhibit.html`](../docs/tutorials/provider-keys-by-reference.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/provider-keys-by-reference.html`](../docs/tutorials/provider-keys-by-reference.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
@@ -1024,11 +1016,13 @@ The tour, step by step:
 15. Removing a key stops your work, rather than silently switching it (topic: `onex.evt.omnimarket.credential-revoked.v1`)
 16. Someone actually runs all of this, end to end, and grades it
 
-### onex-api: Reader & Writer
+### History: the retired HTTP boundary, Reader & Writer
 
 How the HTTP boundary reads a projection and writes a command — never a row.
 
-Tutorial file: [`docs/tutorials/onex-api-projection-reader.exhibit.html`](../docs/tutorials/onex-api-projection-reader.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+As of 2026-11-22 the HTTP boundary this diagram shows is retired and the runtime is one runtime. This diagram was drawn for the pre-retirement runtime and is kept as a record of that design, not as the current path.
+
+Tutorial file: [`docs/tutorials/onex-api-projection-reader.html`](../docs/tutorials/onex-api-projection-reader.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
@@ -1106,7 +1100,7 @@ The tour, step by step:
 
 How a merged commit becomes running software, gated by a sha-keyed lab-pass receipt.
 
-Tutorial file: [`docs/tutorials/delivery-chain-lab-to-prod.exhibit.html`](../docs/tutorials/delivery-chain-lab-to-prod.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/delivery-chain-lab-to-prod.html`](../docs/tutorials/delivery-chain-lab-to-prod.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
@@ -1178,60 +1172,64 @@ What the tutorial says is not built:
 
 How a ticket is proven complete by machine, not by a checked box.
 
-Tutorial file: [`docs/tutorials/change-control-end-to-end.exhibit.html`](../docs/tutorials/change-control-end-to-end.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/change-control-end-to-end.html`](../docs/tutorials/change-control-end-to-end.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
   subgraph z0["The Ticket"]
-    n0["Labelled criteria<br/>Each criterion declares its own falsifier. That declaration..."]
-    n1["The creation revision<br/>The text of the ticket as it stood when it was created..."]
-    n2["The criterion hash<br/>A full digest over the RAW text of one criterion. It..."]
+    n0["Labelled criteria<br/>Each criterion carries a label (AC1, AC2 …) and the check..."]
+    n1["The criteria revision<br/>The criteria as the ticket reads now. A verdict names the..."]
+    n2["The criterion hash<br/>sha256 over one criterion's text, whitespace collapsed. It..."]
   end
   subgraph z1["The Product Change"]
-    n3["The product change<br/>A pull request citing a ticket. It carries the code, it..."]
-    n4["The autobind publisher<br/>Publishes one command asking for an evidence companion..."]
-    n5["The evidence-source stamp<br/>Patched back onto the product change, naming where its..."]
+    n3["The product change<br/>A pull request whose title cites its ticket. It carries the..."]
+    n4["The ticket contract<br/>contracts/#lt;ticket#gt;.yaml in the product repository, at the..."]
+    n5["A binding record<br/>One criterion label, the hash it was pinned to, and who..."]
   end
-  subgraph z2["The Bus"]
-    n6(("The Bus"))
+  subgraph z2["The Receipt Gate"]
+    n6["repo-evidence / dod-verify<br/>The required check that carries the evidence verdict on..."]
+    n7["The pinned verifier<br/>omnimarket's node_dod_verify, installed from a dev-merge..."]
+    n8["The must-fail control<br/>The bound checks again, at the merge base with the change's..."]
   end
-  subgraph z3["The Evidence Companion"]
-    n7["The per-ticket contract<br/>One file per ticket in a separate governance repository..."]
-    n8["An evidence item<br/>Names a source, the checks to execute, and the criteria it..."]
-    n9["A binding record<br/>One criterion, the revision it was pinned to, and who..."]
+  subgraph z3["Evidence and Receipts"]
+    n9["An evidence item<br/>Names a source, the checks to execute, and the criteria it..."]
+    n10["Falsifier checks<br/>Each accepted criterion whose falsifier names a test..."]
+    n11["A receipt<br/>What was proved, when, by whom, with what output. Four..."]
   end
-  subgraph z4["Gates and The Closer"]
-    n10["The binding gate<br/>Two severities: a refusal fails, a hold reports. Exactly..."]
-    n11["Eligibility and receipts<br/>Both resolve evidence at a PINNED governance commit. A..."]
-    n12["The closer<br/>Reads the verdict, walks three guards, and either flips the..."]
+  subgraph z4["The Closer"]
+    n12["The closer<br/>Re-runs the verifier for merged work, then flips the ticket..."]
+    n13["The Done-write gate<br/>One rule for every writer of a Done state: a PASS verdict..."]
+    n14["The durable-evidence gate<br/>Re-checks the trail at the moment of the transition. One..."]
   end
   n0 -->|"1"| n1
-  n3 -->|"2"| n4
-  n4 -->|"2"| n6
-  n6 -->|"3"| n7
-  n7 -.->|"3"| n5
-  n2 -->|"4"| n9
-  n1 -->|"5"| n2
-  n7 -->|"6"| n8
-  n9 -.->|"7"| n10
-  n8 -->|"8"| n9
-  n7 -.->|"9"| n11
-  n11 -->|"11"| n12
-  n12 -->|"13"| n0
+  n1 -->|"2"| n2
+  n3 -->|"3"| n4
+  n2 -->|"4"| n5
+  n4 -->|"5"| n9
+  n5 -.->|"6"| n10
+  n9 -->|"6"| n10
+  n3 -->|"7"| n6
+  n6 -->|"7"| n7
+  n7 -->|"8"| n8
+  n7 -->|"9"| n11
+  n11 -->|"10"| n12
+  n12 -->|"12"| n13
+  n13 -->|"13"| n14
+  n14 -.->|"13"| n0
 ```
 
 The tour, step by step:
 
 1. Say up front what would prove you wrong
-2. The change requests its own paperwork (topic: `onex.cmd.omnimarket.occ-autobind.v1`)
-3. The paperwork is created automatically
-4. The record copies the author, it does not decide
-5. A fingerprint of the exact wording
-6. Each piece of proof says how to test it
-7. Some problems stop you, others are just noted
-8. The tests are run, not just listed
+2. A fingerprint of the exact wording
+3. The paperwork travels with the change
+4. A proposal is not an acceptance
+5. Each piece of proof says how to test it
+6. The promised tests are run, not just listed
+7. A guard checks the paperwork before anything lands
+8. A test that always passes proves nothing
 9. Every test needs a signed result on file
-10. The paperwork lands before the change
+10. The paperwork and the change arrive together
 11. A separate process decides what is finished
 12. A full set of ticks is still not enough
 13. One final check before anything is marked done
@@ -1242,7 +1240,7 @@ The tour, step by step:
 
 How a node gets its URLs, config and keys when none of them live in the environment.
 
-Tutorial file: [`docs/tutorials/secrets-and-configuration.exhibit.html`](../docs/tutorials/secrets-and-configuration.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/secrets-and-configuration.html`](../docs/tutorials/secrets-and-configuration.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
@@ -1312,7 +1310,7 @@ The tour, step by step:
 
 How a pushed branch's checks land on a machine, and which contexts can actually block a merge.
 
-Tutorial file: [`docs/tutorials/ci-on-the-fleet.exhibit.html`](../docs/tutorials/ci-on-the-fleet.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/ci-on-the-fleet.html`](../docs/tutorials/ci-on-the-fleet.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
@@ -1339,7 +1337,7 @@ flowchart LR
   end
   subgraph z4["Landing"]
     n13["required contexts<br/>The first enforcement surface. Read required as can block..."]
-    n14["the bulk throttle<br/>Waves many pull requests in batches against a queue-depth..."]
+    n14["the bulk throttle<br/>Waves many pull requests in batches, waits for idle runner..."]
   end
   n0 -->|"1"| n1
   n1 -->|"2"| n2
@@ -1375,84 +1373,11 @@ The tour, step by step:
 13. Two different ways a check can stop you
 14. Merging, and not all at once
 
-### The Ledger and the Lanes
-
-How dozens of concurrent agent lanes claim, place and commit work without colliding.
-
-Tutorial file: [`docs/tutorials/ledger-and-lanes.exhibit.html`](../docs/tutorials/ledger-and-lanes.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
-
-```mermaid
-flowchart LR
-  subgraph z0["The Lane"]
-    n0["the lane rules block<br/>A scope, a ticket, and the standing rules — repeated per..."]
-    n1["a lane<br/>An independent agent. No shared memory with any peer, no..."]
-  end
-  subgraph z1["The Ledger"]
-    n2["the rolling work ledger<br/>Append-only coordination state. Thousands of rows, with..."]
-    n3["the append tool<br/>The only sanctioned writer. Takes a mutex, validates..."]
-    n4["the directory mutex<br/>An atomic directory creation, because this platform has no..."]
-    n5["the row guards<br/>Refuse a malformed or unaccompanied row before it lands..."]
-  end
-  subgraph z2["Placement"]
-    n6["the placement guard<br/>Inspects a checkout command before it runs and refuses one..."]
-    n7["a per-ticket checkout<br/>The normal case. One checkout per ticket means two lanes..."]
-    n8["the one shared tree<br/>The exception: the coordination surfaces themselves..."]
-  end
-  subgraph z3["The Commit Mutex"]
-    n9["the commit wrapper<br/>One exclusive lock across the WHOLE stage-and-commit..."]
-    n10["the shared index<br/>Collision class one: two lanes race it, and the loser..."]
-    n11["the check-only hooks<br/>Collision class two lives here. Every hook in this..."]
-    n12["the two refusals<br/>A split path, and foreign staged paths. Both are a peer's..."]
-  end
-  subgraph z4["Admission and Close"]
-    n13["the admission guard<br/>A lane cannot mint its own backlog: no orphan tickets."]
-    n14["the closing row<br/>Closes the claim, naming the lane, the claim, the ticket..."]
-  end
-  n0 -->|"1"| n1
-  n1 -.->|"2"| n2
-  n1 -->|"3"| n3
-  n3 -->|"4"| n4
-  n3 -->|"5"| n5
-  n3 -->|"5"| n2
-  n5 -->|"6"| n6
-  n6 -->|"6"| n7
-  n6 -->|"8"| n8
-  n9 -->|"9"| n10
-  n9 -->|"10"| n11
-  n8 -->|"12"| n9
-  n9 -->|"13"| n12
-  n12 -->|"14"| n13
-  n13 -->|"15"| n14
-  n14 -.->|"15"| n2
-```
-
-The tour, step by step:
-
-1. One worker starts, alone
-2. Check whether someone is already on it
-3. Say what you are doing, and what you are not
-4. One writer at a time
-5. The notebook has rules about what you may write
-6. Each job gets its own copy of the code
-7. Stopped before the mistake, not after
-8. Except for one shared place
-9. Two workers reach for the same drawer
-10. Automatic tidying that tidies the wrong desk
-11. Accidentally filing somebody else's paperwork
-12. Take the whole desk, not just the drawer
-13. When in doubt, stop and ask
-14. You cannot give yourself more work
-15. Sign off, and admit what is still unsolved
-
-What the tutorial says is not built:
-
-- what would close it: per-file edit leases — a follow-up, not built
-
 ### Evals & the Context Service
 
-How the platform judges a cheaper model's work — and the context layer that isn't wired yet.
+How the platform judges a cheaper model's work, and where the context layer stands.
 
-Tutorial file: [`docs/tutorials/evals-and-context-service.exhibit.html`](../docs/tutorials/evals-and-context-service.exhibit.html) (GitHub shows its source; open it in a browser from a clone to run it)
+Tutorial file: [`docs/tutorials/evals-and-context-service.html`](../docs/tutorials/evals-and-context-service.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart LR
@@ -1471,12 +1396,12 @@ flowchart LR
     n7["the inference call<br/>The one node touching a provider. Health cache..."]
   end
   subgraph z3["Judgement"]
-    n8["the quality gate<br/>Four fields, not a verdict: passed, a score, the reasons..."]
+    n8["the quality gate<br/>Not a verdict: passed, a score, the reasons, and whether to..."]
     n9["the grounding check<br/>Were the identifiers the model cited actually in the prompt..."]
     n10["the escalation decision<br/>Escalate or stop, as its own node with typed inputs and its..."]
   end
   subgraph z4["Measurement"]
-    n11["the task bundles<br/>Twenty-eight committed tasks across seven rungs. Fixed..."]
+    n11["the task bundles<br/>Over two hundred committed task bundles across seven rungs..."]
     n12["the ladder runner<br/>TWO ARMS, NEITHER IS CONTEXT. No arm, variant or condition..."]
     n13["the context experiment<br/>BUILT, NEVER RUN. Three nodes, zero recorded results.<br/>NOT BUILT OR NOT WIRED"]
     n14["the two plan documents<br/>PROPOSED. Each labels its own status in its own header...<br/>NOT BUILT OR NOT WIRED"]
@@ -1603,14 +1528,14 @@ Each repository tour is a guided walk through what one repository contains. The 
 
 ### OmniNode Knowledge Base
 
-Public, validation-gated architectural provenance repo: doctrine, ADRs, TDDs, pivots, deep-dives, experiments, evidence and plans, with a Pydantic frontmatter schema and a sanitization gate keeping the public record clean.
+Public, validation-gated documentation and architectural-provenance repository: guides, reference and runbooks for people using OmniNode, plus doctrine, ADRs, technical designs, pivots, experiments and plans recording why it is shaped this way, with a Pydantic frontmatter schema and a sanitization gate keeping the public record clean.
 
 Tour file: [`docs/tutorials/knowledge-base.html`](../docs/tutorials/knowledge-base.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart TB
   root["OmniNode Knowledge Base"]
-  n0["1 Validator CLI<br/>runs the five artifact checks"]
+  n0["1 Validator CLI<br/>runs the eight artifact checks"]
   root --> n0
   n1["2 Forbidden-pattern source<br/>shared private-content regex list"]
   root --> n1
@@ -1618,7 +1543,7 @@ flowchart TB
   root --> n2
   n3["4 Index generator<br/>regenerates the artifact indexes"]
   root --> n3
-  n4["5 Architecture TDD<br/>the accepted platform design"]
+  n4["5 Architecture TDD<br/>an accepted platform design"]
   root --> n4
   n5["6 CI workflow<br/>validate + sanitize-text jobs"]
   root --> n5
@@ -1710,7 +1635,7 @@ flowchart TB
   root --> n5
   n6["7 Config discovery + secrets manager prefetch<br/>resolves secrets and config at startup"]
   root --> n6
-  n7["8 Service catalog + onex CLI<br/>declares services and the operator command line"]
+  n7["8 Service catalog + catalog CLI<br/>declares services and the operator command line"]
   root --> n7
   n8["9 Error hierarchy<br/>typed, sanitized errors for every transport"]
   root --> n8
@@ -1732,7 +1657,7 @@ The tour, step by step:
 
 ### omnibase_spi — the protocol boundary layer
 
-Service Provider Interface package: 231 runtime-checkable Python Protocol contracts across 39 domains plus narrow data-only wire contracts that implementation repos (omnibase_infra, product repos) satisfy, while importing shared models from omnibase_core.
+Service Provider Interface package: 249 runtime-checkable Python Protocol files across 40 domains plus narrow data-only wire contracts that implementation repos (omnibase_infra, product repos) satisfy, while importing shared models from omnibase_core.
 
 Tour file: [`docs/tutorials/omnibase_spi.html`](../docs/tutorials/omnibase_spi.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
@@ -1772,14 +1697,14 @@ The tour, step by step:
 
 ### omniclaude — Claude Code plugin layer for the platform
 
-Thin Claude Code plugin (hooks, agent routing, skill/agent definitions, hook payload models) that connects Claude Code sessions to the Runtime, all business logic lives in omnimarket nodes.
+The Claude Code plugins for the platform: a one-skill customer plugin that sends your tasks to your own models through onex, and a development plugin of hooks, skills and agent definitions, backed by the omniclaude Python package. A skill holds no orchestration logic; it dispatches to a node.
 
 Tour file: [`docs/tutorials/omniclaude.html`](../docs/tutorials/omniclaude.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart TB
   root["omniclaude — Claude Code plugin layer for the platform"]
-  n0["1 Lifecycle hooks<br/>hook registration manifest"]
+  n0["1 Lifecycle hooks<br/>one registration file per plugin"]
   root --> n0
   n1["2 Hook scripts<br/>per-event shell entrypoints"]
   root --> n1
@@ -1791,9 +1716,9 @@ flowchart TB
   root --> n4
   n5["6 Agent definitions<br/>per-domain agent configs"]
   root --> n5
-  n6["7 Skills<br/>thin UX dispatch triggers"]
+  n6["7 Skills<br/>thin dispatch triggers"]
   root --> n6
-  n7["8 Nodes<br/>node dirs holding skill logic"]
+  n7["8 Nodes<br/>node directories, skill nodes among them"]
   root --> n7
   n8["9 Contracts<br/>per-ticket contract declarations"]
   root --> n8
@@ -1805,7 +1730,7 @@ The tour, step by step:
 
 1. The kit of parts
 2. Tripwires that notice what you do
-3. The quick doorbell press
+3. The doorbell press
 4. The brains behind the tripwires
 5. Fixed forms for the notes it sends
 6. The official address book
@@ -1867,14 +1792,14 @@ The tour, step by step:
 
 ### OmniIntelligence: the Intelligence Platform
 
-Pattern learning, code-quality scoring, intent classification, evaluation, and Claude Code hook processing delivered as 59 first-class Nodes (thin-shell node.py + handler modules) wired onto Kafka by a contract-driven dispatch engine.
+Pattern learning, code-quality scoring, intent classification, evaluation, and Claude Code hook processing delivered as 57 registered Nodes (thin-shell node.py + handler modules) wired onto Kafka by a contract-driven dispatch engine.
 
 Tour file: [`docs/tutorials/omniintelligence.html`](../docs/tutorials/omniintelligence.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart TB
   root["OmniIntelligence: the Intelligence Platform"]
-  n0["1 Node registry (59 entry points)<br/>package entry-point manifest"]
+  n0["1 Node registry (57 entry points)<br/>package entry-point manifest"]
   root --> n0
   n1["2 PluginIntelligence<br/>domain plugin bootstrap sequence"]
   root --> n1
@@ -1904,7 +1829,7 @@ The tour, step by step:
 
 ### OmniMemory: Memory Persistence and Retrieval Domain
 
-The domain repo owning memory persistence, semantic recall, and intent-graph retrieval via four-archetype nodes (EFFECT/COMPUTE/REDUCER/ORCHESTRATOR) over Qdrant, Memgraph, Valkey, and Kreuzberg.
+The domain repo owning memory persistence, semantic recall, and intent-graph retrieval via four-archetype nodes (EFFECT/COMPUTE/REDUCER/ORCHESTRATOR) over Qdrant, Memgraph, PostgreSQL, Valkey, and Kreuzberg.
 
 Tour file: [`docs/tutorials/omnimemory.html`](../docs/tutorials/omnimemory.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
@@ -1923,7 +1848,7 @@ flowchart TB
   root --> n4
   n5["6 Memory-data services<br/>the storage substrate this domain owns"]
   root --> n5
-  n6["7 Memory topic registry<br/>canonical command and event topic enums"]
+  n6["7 Contract-declared memory topics<br/>command and event topics from node contracts"]
   root --> n6
   n7["8 Archetype base classes<br/>shared base each node subclasses"]
   root --> n7
@@ -1942,91 +1867,36 @@ The tour, step by step:
 9. The shared staff handbook
 10. How it all flows — and what to watch
 
-### onex_change_control: Governance and Drift-Control Hub
-
-The canonical governance library for the platform: versioned Pydantic contract/day-close schemas, 22 CLI enforcement validators, 4 contract-drift Nodes, and doc-freshness/promotion tooling that downstream repos run as CI gates to prove contract compliance and...
-
-Tour file: [`docs/tutorials/onex_change_control.html`](../docs/tutorials/onex_change_control.html) (GitHub shows its source; open it in a browser from a clone to run it)
-
-```mermaid
-flowchart TB
-  root["onex_change_control: Governance and Drift-Control Hub"]
-  n0["1 models/<br/>versioned Pydantic contract schemas"]
-  root --> n0
-  n1["2 enums/<br/>shared enum types for the schemas"]
-  root --> n1
-  n2["3 scripts/ + (project.scripts)<br/>registered CLI enforcement entry points"]
-  root --> n2
-  n3["4 nodes/<br/>the four contract-drift node archetypes"]
-  root --> n3
-  n4["5 overseer/<br/>worker/session governance models"]
-  root --> n4
-  n5["6 scanners/<br/>doc-freshness and compliance scanners"]
-  root --> n5
-  n6["7 promotion/<br/>dev-to-main cutover tooling"]
-  root --> n6
-  n7["8 kafka/<br/>governance event transport"]
-  root --> n7
-  n8["9 eval/<br/>A/B evaluation framework"]
-  root --> n8
-  n9["10 doctrine/<br/>authoritative policy loader"]
-  root --> n9
-  n10["11 boundaries/ + allowlists/<br/>drift policy inputs"]
-  root --> n10
-  n11["12 validators/<br/>architectural coherence validators"]
-  root --> n11
-  n12["13 templates/<br/>YAML artifact templates"]
-  root --> n12
-```
-
-The tour, step by step:
-
-1. The rulebook everyone builds to
-2. The acceptance forms
-3. The shared vocabulary
-4. The inspectors
-5. The drift-watchers
-6. The people-and-tasks ledger
-7. The freshness checkers
-8. Moving work to the finished side
-9. The announcement system
-10. The side-by-side comparison kit
-11. The official policy book
-12. What counts as out-of-bounds
-13. The consistency checkers
-14. The starter forms
-15. How it all works together
-
 ### omnimarket — the node corpus
 
-The repository that owns the runtime node corpus every other tutorial in this gallery walks through: ~392 node directories (contract.yaml + handler), model routing and LLM delegation, contract-assembly codegen, and the def-B canon-shape ratchet that tracks...
+The repository that owns the runtime node corpus every other tutorial in this gallery walks through: over a thousand node directories (contract.yaml + handler), model routing and LLM delegation, contract-assembly codegen, and the def-B canon-shape ratchet that tracks...
 
 Tour file: [`docs/tutorials/omnimarket.html`](../docs/tutorials/omnimarket.html) (GitHub shows its source; open it in a browser from a clone to run it)
 
 ```mermaid
 flowchart TB
   root["omnimarket — the node corpus"]
-  n0["1 node corpus<br/>~392 node directories"]
+  n0["1 node corpus<br/>1378 node directories"]
   root --> n0
-  n1["2 COMPUTE archetype<br/>86 node directories"]
+  n1["2 COMPUTE archetype<br/>460 node directories"]
   root --> n1
-  n2["3 EFFECT archetype<br/>85 node directories"]
+  n2["3 EFFECT archetype<br/>566 node directories"]
   root --> n2
-  n3["4 REDUCER archetype<br/>21 node directories"]
+  n3["4 REDUCER archetype<br/>43 node directories"]
   root --> n3
-  n4["5 ORCHESTRATOR archetype<br/>59 node directories"]
+  n4["5 ORCHESTRATOR archetype<br/>99 node directories"]
   root --> n4
-  n5["6 canon-shape ratchet<br/>95 nodes non-canonical (2026-08-28)"]
+  n5["6 canon-shape ratchet<br/>85 nodes non-canonical"]
   root --> n5
   n6["7 contract_assembly<br/>SEA node-generation codegen"]
   root --> n6
   n7["8 delegation + routing<br/>LLM routing and escalation"]
   root --> n7
-  n8["9 registry<br/>node/package index"]
+  n8["9 registry<br/>capability catalogue"]
   root --> n8
-  n9["10 runtime + seams<br/>in-process wiring, seam boundaries"]
+  n9["10 runtime + seams<br/>seam-graph extraction, version handshake"]
   root --> n9
-  n10["11 layering position<br/>depends on core → spi"]
+  n10["11 layering position<br/>depends on core, spi, infra"]
   root --> n10
 ```
 
@@ -2040,6 +1910,6 @@ The tour, step by step:
 6. The shrinking to-do list
 7. The contract-writing machine
 8. Picking which brain answers
-9. The table of contents
+9. A short menu
 10. The local wiring closet
 11. Built on the shared shelf, not part of it

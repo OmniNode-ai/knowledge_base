@@ -9,13 +9,13 @@ refs: []
 
 <!-- Migrated from omniclaude:docs/proposals/FUZZY_MATCHER_IMPROVEMENTS.md on 2026-09-01 -->
 
-> Despite its filename, this is the live scoring-semantics contract for `agent_router.py`'s `TriggerMatcher` — cited normatively by `plugins/onex/hooks/lib/agent_router.py` (Determinism Guarantees section, code-review requirement).
+> Despite its filename, this is the live scoring-semantics contract for `agent_router.py`'s `TriggerMatcher` — cited normatively by `plugins/onex/hooks/lib/agent_router.py` (Determinism Guarantees section, code-review requirement). A `TriggerMatcher` is also defined in `src/omniclaude/lib/core/trigger_matcher.py`.
 
 # Proposal: Fuzzy Matcher Improvements for Agent Routing
 
 **Date**: 2026-02-06
 **Branch**: `feat/polymorphic-agent-restoration`
-**Status**: Proposal (reviewed, ready for implementation)
+**Status**: Fixes 1, 3 and 6 are implemented in the router; fixes 2, 4 and 5, shared trigger normalisation and cluster detection are not implemented. The scoring-semantics and determinism sections are the contract.
 
 ---
 
@@ -34,7 +34,6 @@ Scores produced by `TriggerMatcher` are **relative ranking signals only**.
 |-----------|---------|----------|
 | `hard_floor` (0.55) | Minimum for inclusion in candidate list | Below this, the match is noise |
 | `fuzzy_threshold` (tiered) | Minimum SequenceMatcher similarity to count as fuzzy match | Prevents character-level false positives |
-| `dispatch_threshold` (0.7) | Minimum for automatic agent dispatch (legacy) | Phase 1 bypasses this — Claude picks regardless |
 
 ---
 
@@ -66,7 +65,7 @@ The following are explicitly **out of scope** for `TriggerMatcher`:
 
 **Architectural guardrail**: `TriggerMatcher` MUST NOT incorporate semantic embeddings or LLM calls. This layer is a cheap, deterministic filter — not a decision-maker. Semantic matching belongs exclusively in:
 - Phase 1: Claude as selector (current)
-- Phase 2: Local Qwen 14B as selector (future)
+- Phase 2: Local Qwen 14B as selector (a design note; no selector of this kind exists in the router source)
 
 Without this guardrail, this code will inevitably accrete "just one embedding call" and destroy both latency (<100ms budget) and debuggability (deterministic replay).
 
@@ -186,7 +185,7 @@ for trigger in triggers:
         # Monotonic transform, capped: log(1)=0, log(2)=0.035, log(3)=0.055
         # Cap at 0.08 to prevent pathological long triggers from dominating similarity
         specificity_bonus = min(math.log(word_count) * 0.05, 0.08) if word_count > 1 else 0.0
-        rank_score = similarity + specificity_bonus
+        rank_score = similarity * 0.9 + specificity_bonus
 
         scores.append((rank_score, f"Fuzzy match: '{trigger}' ({similarity:.0%})"))
 ```

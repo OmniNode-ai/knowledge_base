@@ -1,6 +1,6 @@
 ---
 type: reference
-status: current
+status: stale
 date: "2026-09-02"
 title: "Contract.yaml Reference"
 topics:
@@ -14,6 +14,8 @@ refs: []
 > **Note**: For authoritative coding rules, see CLAUDE.md.
 
 # Contract.yaml Reference
+
+> **Stale: this page describes the `omnibase_core` contract format as it was, and is kept for reference.** Its field table and most example blocks no longer validate, since model references are now dotted strings and versions are structured mappings; the current shape of a compute node's contract is shown in [Build Your First Node](../guides/omnibase-core-first-node.md), and contracts are defined by `ModelContractBase` in the `omnibase_core` repository.
 
 This reference documents the complete structure of ONEX contract files as defined by omnibase_core.
 

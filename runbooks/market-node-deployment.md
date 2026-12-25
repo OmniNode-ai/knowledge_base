@@ -1,6 +1,6 @@
 ---
 type: runbook
-status: current
+status: stale
 date: "2026-07-30"
 title: "Market Node Deployment Runbook"
 topics: [omnibase-infra, market, node, deployment]
@@ -8,6 +8,8 @@ refs: []
 ---
 
 # Market Node Deployment Runbook
+
+> **Stale: this page describes how a merged market node reached the runtime, as the path stood in early 2026, and is kept for reference.** The merge target, rebuild trigger, deploy steps and node discovery have all changed since; the current path starts at `.github/workflows/runtime-rebuild-trigger.yml` in the `omnimarket` repository and continues in the deploy agent under `scripts/deploy-agent/` in the `omnibase_infra` repository.
 
 **Status:** documents current ad-hoc path as of 2026-04-25; gaps identified for closure
 **Source plan:** docs/plans/2026-04-25-platform-hardening-and-correctness.md (Track F/F2)
@@ -65,7 +67,7 @@ runtime repository, gated by `if: github.event.pull_request.merged == true`.
 - Decision script: `scripts/trigger_rebuild_on_merge.py`
 - Broker authority: `omnimarket/config/ci_bus_lanes.yaml`
 - Topic published: `onex.cmd.omnimarket.redeploy-start.v1`
-- Required GitHub secrets: none for the development control bus
+- Required GitHub secrets: `KAFKA_SASL_USERNAME` and `KAFKA_SASL_PASSWORD` (the development control bus requires SASL/SCRAM authentication)
 
 **Trigger conditions** (`trigger_rebuild_on_merge.py::should_trigger`):
 - PR had the `runtime_change` label, **OR**
@@ -83,7 +85,7 @@ Both `runtime-effects` and `deploy-agent.service` receive that secret from the
 runtime host environment; the deploy agent verifies it on receipt.
 
 **Control-bus routing:** trusted self-hosted CI selects the checked-in `dev` lane
-and publishes over the local plaintext Redpanda listener. The selected broker is
+and publishes over the transport that lane declares (the dev listener requires SASL/SCRAM-SHA-256 over a plaintext connection, so it is authenticated but not encrypted). The selected broker is
 reviewable configuration, not a secret; any injected broker value is accepted only
 when it exactly matches the overlay. The deploy agent separately consumes the
 downstream signed command on the target lane selected by the orchestrator.

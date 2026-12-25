@@ -224,7 +224,7 @@ const DATA={
  zones:[
   {id:"ticket",label:"ticket & done contract",x:40,y:92,w:360,h:300},
   {id:"product",label:"implementation",x:430,y:92,w:360,h:300},
-  {id:"occ",label:"evidence (OCC)",x:820,y:92,w:360,h:300},
+  {id:"occ",label:"evidence (contract & receipt)",x:820,y:92,w:360,h:300},
   {id:"gate",label:"gates & merge",x:1210,y:92,w:350,h:300},
   {id:"sea",label:"generating capabilities",x:40,y:430,w:720,h:258},
   {id:"runtime",label:"runtime truth",x:800,y:430,w:760,h:258}
@@ -276,10 +276,10 @@ const DATA={
    edges:["e1"],
    copy:[
     "Our task: every delegated job reported zero cost, so the savings number the platform showed was meaningless. A ticket names the change, and it lives in Linear, our ticket tracker.",
-    "Before any code, someone writes a contract: a short file, one per ticket, that says exactly what proof will count as done. Here it is literal — a test must show a paid job now reports real cost above zero, and a free job still reports zero."
+    "Before any code, someone writes a contract: a short file in the repository the change lands in, one per ticket, that says exactly what proof will count as done. Here it is literal — a test must show a paid job now reports real cost above zero, and a free job still reports zero."
    ],
    callout:["the rule","If you can't write the proof down as a check, the work isn't specified yet — it's only described."],
-   hood:[["ticket","names the change, in Linear"],["contract","one per ticket, in change-control"],["declares","each check, as a command that must print PASS"]]
+   hood:[["ticket","names the change, in Linear"],["contract","one per ticket, in the repository the change lands in"],["declares","each check, as a command that must print PASS"]]
   },
   {
    short:"Build",
@@ -305,7 +305,7 @@ const DATA={
     "It prints '3 passed.' That output is the point. Proof isn't 'I wrote a test' — it's the result you can see when the test actually runs."
    ],
    callout:["what counts","A check is real when running it produces output anyone can re-run and see — not when the author says it passed."],
-   hood:[["the check","uv run pytest test_terminal_path_cost_usd.py -q"],["the output","3 passed in 0.35s"],["also run","the full suite (7824 passed) and strict type-checking"]]
+   hood:[["the check","a focused test file, run with uv run pytest -q"],["the output","one recorded run: 3 passed in 0.35s"],["also run","the full suite (7824 passed in that run) and strict type-checking"]]
   },
   {
    short:"Receipt",
@@ -315,10 +315,10 @@ const DATA={
    edges:["e5","e6"],
    copy:[
     "That test output is captured in a receipt: a small structured file recording what ran, the exact result, the commit it ran against, who ran it, and who verified it.",
-    "Why save it? Because a gate — an automated check we meet next — can re-read this receipt long after the terminal that ran the test is closed. The receipt is durable; the moment it was created is not."
+    "Why save it? Because the receipt is a durable record: later readers, such as the ticket closer, can re-read it long after the terminal that ran the test is closed. The receipt is durable; the moment it was created is not."
    ],
    callout:["not a screenshot","A receipt is a record a machine can re-check. The runner and the verifier are different, so it isn't self-marked homework."],
-   hood:[["records","ticket, command, result, commit, runner, verifier"],["says","status: PASS, with the real output attached"],["here","runner: claude-code, verifier: claude-code-review"]]
+   hood:[["records","ticket, command, result, commit, runner, verifier"],["says","status: PASS, with the real output attached"],["one recorded example","runner: claude-code, verifier: claude-code-review"]]
   },
   {
    short:"PR",
@@ -340,11 +340,11 @@ const DATA={
    focus:["prBody","receiptGate","receipt"],
    edges:["e8","e9"],
    copy:[
-    "Now the gate. The Receipt Gate reads the pull request, finds the ticket it cites, opens that ticket's contract, and checks that the matching receipts actually say PASS.",
-    "It refuses if the contract is missing, the receipt is missing, the receipt didn't pass, or the proof has no real output. The promise in the pull request and the automated gate read the exact same evidence."
+    "Now the gate. The Receipt Gate reads the pull request, finds the ticket it cites, opens that ticket's contract from the pull request's own head, and runs the checks the change adds or edits. It also runs a control of them on the merge base, which must fail, so a check that passes without the change proves nothing.",
+    "It refuses if the contract is missing, a check doesn't pass, or the proof has no real output. The promise in the pull request and the automated gate read the exact same evidence."
    ],
    callout:["no bypass","You don't turn the gate green with a skip token — a tag that asks a gate to stand down. You turn it green by producing the proof."],
-   hood:[["reads","the PR body, then the cited ticket's contract"],["verifies","the paired receipts passed"],["blocks","missing, advisory-only, or output-free proof"]]
+   hood:[["reads","the PR body, then the cited ticket's contract"],["verifies","the changed checks pass at the head, and their control fails at the merge base"],["blocks","missing, advisory-only, or output-free proof"]]
   },
   {
    short:"Close",
@@ -396,7 +396,7 @@ const DATA={
     "Reducers fold those events into a projection: a plain table of current state. Correlation IDs tie one job's events together so the whole run can be replayed."
    ],
    callout:["truth lives here","Truth is the contract, the event log, and the projection — not a running process's scratch memory."],
-   hood:[["emits","the corrected cost on the task-delegated event"],["folded into","the delegation_events projection table"],["replayable","correlation IDs link command, event, and projection"]]
+   hood:[["emits","the corrected cost on the delegation terminal event (delegation-completed)"],["folded into","the delegation_events projection table"],["replayable","correlation IDs link command, event, and projection"]]
   },
   {
    short:"Surface",

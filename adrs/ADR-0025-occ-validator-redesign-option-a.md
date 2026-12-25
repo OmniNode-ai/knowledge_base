@@ -1,6 +1,6 @@
 ---
 type: adr
-status: proposed
+status: accepted
 date: "2026-07-03"
 title: "ADR-0025: OCC Validator Redesign = Option A (Per-Entry Hashing + Append-Only + Supersession/Tombstones)"
 adr_id: ADR-0025
@@ -11,6 +11,8 @@ superseded_by: []
 ---
 
 # ADR-0025: OCC Validator Redesign = Option A (Per-Entry Hashing + Append-Only + Supersession/Tombstones)
+
+> **Status note.** Implemented; see [receipt hashing and supersession](../reference/receipt-hashing-and-supersession.md). Where the repository-owned evidence gate reads `contracts/<ticket>.yaml` at the pull request head, the evidence-resolution part of this record no longer applies.
 
 ## Context
 

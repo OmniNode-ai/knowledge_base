@@ -37,9 +37,9 @@ runtime-owned Codex request adapter path. No business logic lives in the skill.
 |------|---------|
 | `template.md` | Generic Codex `SKILL.md` template |
 | `skills/<skill-slug>/SKILL.md` | Generated Codex skill shim |
-| `runtime_client.py` | Stdlib-friendly Codex runtime request adapter |
-| `../../../../scripts/run_codex_runtime_request.py` | Repo-local request wrapper that bootstraps `src/` import resolution |
-| `../../../../plugins/onex/.codex-plugin/plugin.json` | Repo-local Codex plugin manifest |
+| `runtime_client.py` | Codex runtime request adapter (CLI entry `main()`); needs `omnibase_core` and `omnibase_infra` installed |
+| `scripts/run_codex_runtime_request.py` (repo root) | Repo-local request wrapper that bootstraps `src/` import resolution |
+| `plugins/onex/.codex-plugin/plugin.json` (repo root) | Repo-local Codex plugin manifest |
 
 The repo-local plugin mirrors the Claude Code `onex` plugin surface while using
 Codex-native plugin and skill metadata.
@@ -96,7 +96,7 @@ uv run python scripts/install_codex_skills.py --source marketplace --force
    implementation in the skill layer.
 4. **Runtime targeting** - Preserve an optional `runtime://...` address on the
    adapter command so the runtime layer can route work to a concrete runtime
-   without treating a lane such as stability-test as a special flag.
+   without treating a verification lane as a special flag.
 5. **Response handling** - Prefer `output_payloads[0]` for the business result
    and fall back to `dispatch_result` when the handler did not emit a typed
    output payload.

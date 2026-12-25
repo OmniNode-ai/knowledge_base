@@ -16,10 +16,6 @@ refs: []
 
 # Declarative Node Import Rules
 
-**Version**: 1.0.0
-**Last Updated**: 2025-12-12
-**Related Issue**: AST-based purity linter for declarative nodes
-
 ## Overview
 
 Declarative nodes (`NodeCompute`, `NodeReducer`) must remain **pure** to guarantee determinism, testability, and architectural consistency. This document defines which imports are allowed and which are disallowed, along with the rationale for each restriction.
@@ -158,7 +154,6 @@ from omnibase_core.mixins.mixin_event_bus import MixinEventBus
 ```python
 # BLOCKED - Event bus protocols
 from omnibase_core.protocols import ProtocolEventBus
-from omnibase_core.protocols import ProtocolEventBusRegistry
 
 # BLOCKED - Event models (for publishing)
 from omnibase_core.models.events import ModelEventEnvelope
@@ -273,7 +268,7 @@ Pure nodes often need to read configuration files, schemas, or static data files
        """
    ```
 
-**See Also**: `scripts/check_node_purity.py` `_is_write_mode_open()` for implementation details.
+**See Also**: `scripts/check_node_purity.py` `_is_write_mode_open()` in the omnibase_core repository for implementation details.
 
 ### 5. Non-Deterministic Operations
 
@@ -362,8 +357,7 @@ from omnibase_core.models.compute.model_compute_input import ModelComputeInput
 from omnibase_core.models.compute.model_compute_output import ModelComputeOutput
 from omnibase_core.models.reducer.model_reducer_input import ModelReducerInput
 from omnibase_core.models.reducer.model_reducer_output import ModelReducerOutput
-from omnibase_core.models.core import ModelTypedMapping
-from omnibase_core.models.common import ModelMetadata
+from omnibase_core.models.common import ModelTypedMapping
 
 # Enums - pure value types
 from omnibase_core.enums import EnumNodeKind, EnumNodeType
@@ -378,10 +372,6 @@ from omnibase_core.models.container.model_onex_container import ModelONEXContain
 
 # Infrastructure base class
 from omnibase_core.infrastructure.node_core_base import NodeCoreBase
-
-# Pure utility functions
-from omnibase_core.utils.validation import validate_input
-from omnibase_core.utils.hashing import compute_deterministic_hash
 ```
 
 ### Allowed Mixins (Pure)
@@ -415,19 +405,14 @@ from omnibase_core.mixins import MixinSerializable
 from omnibase_core.mixins import MixinDiscoveryResponder  # ✅ Read-only metadata
 ```
 
-### Third-Party Libraries (Pure)
+### Third-Party Libraries
 
 ```python
 # Pydantic - data validation
 from pydantic import BaseModel, Field, field_validator
-
-# NumPy/Pandas - numerical computation (if installed)
-import numpy as np
-import pandas as pd
-
-# Other pure libraries
-import orjson  # Fast JSON parsing
 ```
+
+Pydantic and `omnibase_core` / `omnibase_spi` imports are allowed. Any other third-party import produces a warning, and an error under `--strict`.
 
 ---
 
@@ -441,11 +426,7 @@ Use sparingly for legacy code or genuinely dynamic data with documented justific
 from omnibase_core.decorators import allow_dict_any
 
 class NodeLegacyProcessor(NodeCompute):
-    @allow_dict_any(
-        reason="External API returns untyped JSON",
-        ticket="YOUR-TICKET",
-        migration_plan="Convert to typed model in v0.5.0"
-    )
+    @allow_dict_any(reason="External API returns untyped JSON")
     def parse_external_response(self, response: dict[str, Any]) -> ModelParsedResponse:
         """
         Parse response from legacy external API.
@@ -459,10 +440,7 @@ class NodeLegacyProcessor(NodeCompute):
         ...
 ```
 
-**Requirements for `@allow_dict_any`**:
-- `reason`: Clear explanation why typing is impossible
-- `ticket`: Linear ticket tracking the technical debt
-- `migration_plan`: How and when this will be resolved
+`reason` is optional but expected: give a clear explanation why typing is impossible. Record the follow-up (ticket, target version) in the docstring, not as decorator arguments. The linter also honours `allow_dict_str_any`.
 
 ### `# ONEX_EXCLUDE` Comment
 
@@ -470,9 +448,9 @@ For legacy code during migration:
 
 ```python
 # ONEX_EXCLUDE: Legacy bridge code, migration tracked in YOUR-TICKET
-from typing import Any  # noqa: ONEX001
+from typing import Any
 
-def legacy_bridge(data: Any) -> Any:  # noqa: ONEX001
+def legacy_bridge(data: Any) -> Any:
     """Bridge to legacy system - will be removed in v0.5.0."""
     ...
 ```
@@ -509,29 +487,28 @@ The linter runs in CI via GitHub Actions:
 
 ```yaml
 # .github/workflows/ci.yml (excerpt)
-- name: Run purity linter
-  run: uv run python scripts/check_node_purity.py --verbose
+- name: Run Node Purity Check
+  run: python3 scripts/check_node_purity.py --verbose
 ```
 
-### Error Codes
+### Violation Types
 
-| Code | Description | Severity |
-|------|-------------|----------|
-| `ONEX001` | `typing.Any` usage detected | ERROR |
-| `ONEX002` | `Dict[str, Any]` usage detected | ERROR |
-| `ONEX003` | Blocked mixin import | ERROR |
-| `ONEX004` | Event bus import in pure node | ERROR |
-| `ONEX005` | Direct I/O operation detected | ERROR |
-| `ONEX006` | Non-deterministic operation | WARNING |
+| Violation type | Description | Severity |
+|----------------|-------------|----------|
+| `any_import` | `typing.Any` imported | ERROR |
+| `any_type_hint` | `Any` in a type hint | ERROR |
+| `dict_any_type_hint` | `Dict[str, Any]` / `dict[str, Any]` hint | ERROR |
+| `legacy_mixin_import` | Blocked mixin | ERROR |
+| `event_bus_import` | Event bus component | ERROR |
+| `open_call` | `open()` in write mode | ERROR |
+| `forbidden_import` | Module outside the allowed list | WARNING (shown, and fails the run, only with `--strict`) |
 
 ### Example Linter Output
 
 ```text
-src/nodes/node_my_processor_compute.py:15:1: ONEX001 Disallowed import: 'typing.Any' in pure node
-src/nodes/node_my_processor_compute.py:23:5: ONEX002 Disallowed type: 'Dict[str, Any]' - use typed alternative
-src/nodes/node_my_processor_compute.py:45:1: ONEX003 Blocked mixin 'MixinEventBus' in pure node - use NodeEffect for event operations
-
-Found 3 purity violations in 1 file.
+[ERROR] src/nodes/node_my_processor_compute.py:15:1
+  any_import: Importing 'Any' from typing is forbidden in declarative nodes
+  Suggestion: Use specific types, TypedDict, or Pydantic models instead
 ```
 
 ---
@@ -620,7 +597,7 @@ class NodeDataProcessorEvents(NodeEffect):
     def process(self, input_data: ModelEffectInput) -> ModelEffectOutput:
         # Side effect is explicit and expected here
         self.publish_event("data.processed", input_data.operation_data)
-        return ModelEffectOutput(success=True)
+        return ...  # build and return a ModelEffectOutput
 ```
 
 ### Replace Event Mixins With Intents
@@ -641,21 +618,27 @@ class NodeMetricsReducer(NodeReducer, MixinEventBus):
 
 **After** (compliant - Intent pattern):
 ```python
-from omnibase_core.mixins import MixinIntentPublisher
+from omnibase_core.models.reducer import ModelIntent
+from omnibase_core.models.reducer.payloads import ModelPayloadMetric
 
-class NodeMetricsReducer(NodeReducer, MixinIntentPublisher):
+class NodeMetricsReducer(NodeReducer):
     def process(self, input_data: ModelReducerInput) -> ModelReducerOutput:
         aggregated = self._aggregate(input_data.data)
 
-        # Emit intent - actual event publishing happens externally
-        intent = self.create_intent(
-            intent_type="publish_metrics",
-            payload={"metrics": aggregated}
+        # Emit intent - actual recording happens in an Effect node
+        intent = ModelIntent(
+            intent_type="record_metric",
+            target="metrics",
+            payload=ModelPayloadMetric(
+                name="metrics.aggregated",
+                value=float(len(input_data.data)),
+            ),
         )
 
         return ModelReducerOutput(
             result=aggregated,
-            intents=[intent]  # Intents processed by orchestrator
+            intents=(intent,),  # Intents are executed by an Effect node
+            # ... plus the other required fields (operation_id, reduction_type, ...)
         )
 ```
 
@@ -678,11 +661,11 @@ uv run mypy src/omnibase_core/nodes/
 
 ## Related Documentation
 
-- Node Building Guide - How to build nodes
-- ONEX Four-Node Architecture - Architecture overview
-- Migrating to Declarative Nodes - v0.4.0 migration
-- Threading Guide - Thread safety considerations
-- Mixin Subcontract Mapping - Which mixins to use where
+- [Node Building Guide](onex-node-building-overview.md) - How to build nodes
+- [ONEX Four-Node Architecture](../architecture/onex-four-node-architecture.md) - Architecture overview
+- [Threading Guide](onex-threading.md) - Thread safety considerations
+- [Mixin Subcontract Mapping](onex-mixin-subcontract-mapping.md) - Which mixins to use where
+- [Node Purity Guarantees](../architecture/onex-node-purity-guarantees.md) - What purity means and why
 
 ---
 

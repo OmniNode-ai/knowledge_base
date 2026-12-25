@@ -12,7 +12,7 @@ superseded_by: []
 
 # ADR-0038: CI Workflow Modification Risk (Transport Import Branch Protection)
 
-**Status**: Mitigated
+**Status**: Accepted (mitigated)
 **Date**: 2025-12-10
 **Related**: [ADR-0034](ADR-0034-core-infra-dependency-boundary.md) — Core-Infra Dependency Boundary
 **Source**: omnibase_core `docs/decisions/RISK-009-ci-workflow-modification-risk.md`
@@ -20,6 +20,8 @@ superseded_by: []
 > Filed in omnibase_core as a risk record (`RISK-009`) rather than a numbered ADR; migrated
 > here as an ADR-shaped record because its content — a decision to protect a specific piece
 > of CI logic via CODEOWNERS — is a decision record, not a dated snapshot.
+
+> **Status note.** The `CODEOWNERS` entry now names `@OmniNode-ai/platform`. The workflow comment now points at this record rather than at a file in the `omnibase_core` tree, and that file has been removed. The workflow's protected-branch list still names `main` and `develop`, while the default branch is `dev`.
 
 ---
 

@@ -13,8 +13,11 @@ refs: []
 
 Agents are YAML files in `plugins/onex/agents/configs/`. They define a
 named agent with activation patterns that the routing system uses to match
-user prompts. When a prompt matches, the agent's YAML is injected into
-Claude's context so it can apply the agent's domain expertise.
+user prompts. Agent YAMLs are read by the agent router
+(`plugins/onex/hooks/lib/agent_router.py`, `route_via_events_wrapper.py`) and
+by the plugin's agent tooling. The `UserPromptSubmit` routing hook is not
+registered in `hooks.json`, so a new agent is not injected into prompts
+automatically; use it by dispatching the agent explicitly.
 
 ---
 
@@ -25,6 +28,11 @@ Create `plugins/onex/agents/configs/my-agent.yaml`:
 ```yaml
 schema_version: "1.0.0"
 agent_type: "my_agent"
+
+model: sonnet
+disallowedTools: []
+domain: my_domain
+purpose: "What this agent is for, in at least 20 characters"
 
 agent_identity:
   name: "agent-my-agent"
@@ -40,16 +48,24 @@ activation_patterns:
     - "another contextual phrase"
 ```
 
-**Required fields:**
+**Required fields** (the CI contract, `ModelAgentContract` in
+`plugins/onex/hooks/lib/agent_contract_model.py`):
 
 | Field | Description |
 |-------|-------------|
-| `schema_version` | Always `"1.0.0"` |
-| `agent_type` | Snake-case identifier (e.g., `api_architect`) |
-| `agent_identity.name` | Kebab-case with `agent-` prefix (e.g., `agent-api-architect`) |
-| `agent_identity.description` | One-line description shown in candidate list |
-| `activation_patterns.explicit_triggers` | Exact keywords/phrases in user prompts |
-| `activation_patterns.context_triggers` | Contextual phrases that imply this domain |
+| `agent_identity.name` | Kebab-case with `agent-` prefix, matching `^agent-[a-z][a-z0-9-]+$` (e.g., `agent-api-architect`) |
+| `agent_identity.description` | Description shown in candidate list, at least 20 characters |
+| `model` | `opus` or `sonnet` |
+| `activation_patterns.explicit_triggers` | Exact keywords/phrases in user prompts; at least one trigger is required (the validator also reads `primary_triggers`, `automatic_triggers` and `triggers`), unless the agent sets `is_orchestrator: true` |
+| `disallowedTools` | List of tools the agent must not use (may be `[]`) |
+| `domain` | Domain classification (e.g., `api_design`) |
+| `purpose` | Why the agent exists, at least 20 characters |
+
+Nearly every shipped config also carries `schema_version: "1.0.0"`, `agent_type` (a
+snake-case identifier such as `api_architect`, which the routing input model
+requires) and `context_triggers`; the CI contract does not check them. Run
+`bash plugins/onex/scripts/validate-all-agents.sh` to check your file against
+the contract.
 
 **Optional fields** (add as needed):
 
@@ -58,10 +74,13 @@ agent_identity:
   color: "blue"          # Display color in UI (optional)
 
 capabilities:
-  - "capability description one"
-  - "capability description two"
+  primary:
+    - "capability description one"
+    - "capability description two"
+  secondary:
+    - "capability description three"
 
-constraints:
+constraints:            # free-form; no shipped config uses it
   - "what this agent does NOT do"
 ```
 
@@ -111,25 +130,35 @@ uv run python plugins/onex/hooks/lib/route_via_events_wrapper.py \
   "test-correlation-id"
 ```
 
-The output is a JSON object containing `candidates` (all matched agents) and
-`best` (the top-scoring match). Your agent should appear in `candidates` for
-prompts that match its triggers.
+The output is a JSON object containing `selected_agent` (the router's pick),
+`confidence`, and `candidates` (the top matches sorted by score, each with
+`name`, `score`, `description` and `reason`), plus `reasoning`,
+`routing_method`, `routing_policy`, `routing_path`, `latency_ms`, `domain`,
+`purpose` and `event_attempted`. Your agent should appear in `candidates` for
+prompts that match its triggers. Scores are ranking signals within one call, not
+probabilities; see [Agent Routing Score Semantics](../reference/agent-routing-score-semantics.md).
 
 ```json
 {
+  "selected_agent": "agent-my-agent",
+  "confidence": 0.92,
   "candidates": [
-    {"name": "agent-my-agent", "score": 0.92},
-    {"name": "agent-polymorphic", "score": 0.45}
+    {"name": "agent-my-agent", "score": 0.92, "description": "...", "reason": "Exact match: 'keyword one'"},
+    {"name": "agent-debug", "score": 0.45, "description": "...", "reason": "..."}
   ],
-  "best": "agent-my-agent"
+  "reasoning": "...",
+  "routing_method": "local",
+  "routing_policy": "trigger_match"
 }
 ```
+
+The sample is abbreviated; the remaining keys are listed above.
 
 If your agent does not appear, check:
 
 1. Trigger phrases are present verbatim in the test prompt.
-2. YAML syntax is valid (`jq . plugins/onex/agents/configs/my-agent.yaml`
-   will error on invalid YAML — use a YAML linter).
+2. YAML syntax and required fields are valid
+   (`bash plugins/onex/scripts/validate-all-agents.sh` lists every failure).
 3. The file is in `plugins/onex/agents/configs/` (not a subdirectory).
 
 ---
@@ -139,7 +168,7 @@ If your agent does not appear, check:
 The routing system returns a ranked candidate list that Claude uses to select
 the active agent. Confirm your agent:
 
-- Scores higher than `general-purpose` for its domain prompts.
+- Scores higher than the next candidate for its domain prompts.
 - Does not appear as top candidate for unrelated prompts (false positives
   reduce routing accuracy).
 
@@ -150,19 +179,18 @@ higher than generic single words.
 
 ## Deploy
 
-Deploy via the Claude Code plugin marketplace:
+Deploy via the dev plugin marketplace. Agents live in the full plugin
+`plugins/onex`, which loads only from the dev marketplace `omninode-tools-dev`;
+the public `onex@omninode-tools` plugin ships only `/onex:delegate` and no agents.
 
 ```bash
-claude plugin marketplace update omninode-tools
-claude plugin uninstall onex@omninode-tools && claude plugin install onex@omninode-tools
+claude plugin marketplace add plugins/onex-dev-marketplace   # first time only
+claude plugin marketplace update omninode-tools-dev
+claude plugin uninstall onex@omninode-tools-dev && claude plugin install onex@omninode-tools-dev
 ```
 
-Start a new Claude Code session and try a prompt that should trigger your
-agent. The routing log shows which agent was selected:
-
-```bash
-tail -f ~/.claude/hooks.log | grep "agent"
-```
+Start a new Claude Code session and dispatch your agent explicitly. To see how
+a prompt routes, run the routing command from the Test Routing section.
 
 ---
 
@@ -170,6 +198,8 @@ tail -f ~/.claude/hooks.log | grep "agent"
 
 - Agent configs: `plugins/onex/agents/configs/*.yaml`
 - Routing handler: `plugins/onex/hooks/lib/route_via_events_wrapper.py`
-- Agent YAML schema: `docs/reference/AGENT_YAML_SCHEMA.md`
-- Routing architecture: `docs/architecture/EVENT_DRIVEN_ROUTING_PROPOSAL.md`
-- Routing comparison: `docs/architecture/ROUTING_ARCHITECTURE_COMPARISON.md`
+- Agent YAML contract: `plugins/onex/hooks/lib/agent_contract_model.py`
+- Contract check: `plugins/onex/scripts/validate-all-agents.sh`
+- Routing input model: `src/omniclaude/nodes/node_agent_routing_compute/models/model_agent_definition.py`
+- Agent template: [AGENT.md Template](../reference/agent-md-template.md)
+- Score semantics: [Agent Routing Score Semantics](../reference/agent-routing-score-semantics.md)

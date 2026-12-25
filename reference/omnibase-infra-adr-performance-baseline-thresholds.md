@@ -21,7 +21,7 @@ Accepted
 
 ## Context
 
-The ONEX 2-way registration pattern E2E tests require performance threshold assertions to ensure the registration flow meets latency requirements. These tests run against remote infrastructure at remote infrastructure server, which introduces network latency that differs significantly from local development environments.
+The ONEX 2-way registration pattern E2E tests require performance threshold assertions to ensure the registration flow meets latency requirements. These tests run against a remote test environment, which introduces network latency that differs significantly from local development environments.
 
 **Problem Statement**: Without documented performance baselines:
 
@@ -30,7 +30,7 @@ The ONEX 2-way registration pattern E2E tests require performance threshold asse
 3. **Unclear expectations**: Developers don't know if a threshold violation indicates a real problem
 4. **Maintenance burden**: No guidance on when or how to recalibrate thresholds
 
-The original  requirements assumed local infrastructure with minimal latency. When tests were implemented against production-like remote infrastructure, the thresholds needed recalibration.
+The original requirements assumed local infrastructure with minimal latency. When tests were implemented against production-like remote infrastructure, the thresholds needed recalibration.
 
 ## Decision
 
@@ -38,10 +38,11 @@ We established empirically-calibrated performance thresholds with documented rat
 
 ### 1. Target Infrastructure
 
-All thresholds are calibrated for remote services at remote infrastructure server:
+All thresholds are calibrated for remote services in a remote test environment:
 - **Redpanda (Kafka)**: Port 19092 (external) / 9092 (Docker internal)
 - **PostgreSQL**: Port 5436
-- **Consul**: Port 28500
+
+The original calibration also included a Consul service (port 28500), which has since been removed from the platform.
 
 ### 2. Network Characteristics (Measured)
 
@@ -66,8 +67,8 @@ Where:
 
 | Operation | Threshold | Breakdown |
 |-----------|-----------|-----------|
-| Introspection Broadcast | 200ms | (10ms serialize + 40ms Kafka + 25ms network) * 2 |
-| Registry Processing | 300ms | (30ms consume + 50ms DB + 20ms logic + 25ms network) * 2 |
+| Introspection Broadcast | 200ms | (10ms serialize + 40ms Kafka + 25ms network) * 2 = 150ms, rounded to 200ms |
+| Registry Processing | 300ms | (30ms consume + 50ms DB + 20ms logic + 25ms network) * 2 = 250ms, rounded to 300ms |
 | Dual Registration | 1000ms | Full flow with aggressive target |
 | Heartbeat Overhead | 150ms | (10ms serialize + 40ms Kafka + 25ms network) * 2 |
 | Heartbeat Interval | 30s | Industry-standard balance of freshness vs overhead |
@@ -115,13 +116,13 @@ Documented conditions requiring recalibration:
 - **Clear expectations**: Developers understand what each threshold means and why
 - **Maintainability**: Documented recalibration process for future changes
 - **Environment awareness**: Guidance for adjusting thresholds per environment
-- **Traceability**: Linked to  and calibration date for context
+- **Traceability**: Linked to a calibration date for context
 
 ### Negative
 
 - **Documentation overhead**: Thresholds require documentation updates when recalibrated
 - **Potentially loose thresholds**: 2x safety margin may mask some regressions
-- **Remote infrastructure dependency**: Tests require access to remote infrastructure server
+- **Remote infrastructure dependency**: Tests require access to a remote test environment
 
 ### Neutral
 
@@ -167,7 +168,7 @@ Documented conditions requiring recalibration:
 ### Key Files
 
 - `tests/integration/registration/e2e/performance_utils.py`: Threshold definitions and utilities
-- `tests/integration/registration/e2e/test_registration_flow_e2e.py`: E2E tests using thresholds
+- `tests/integration/registration/e2e/test_two_way_registration_e2e.py`: E2E tests using thresholds
 
 ### Usage Example
 
@@ -195,6 +196,5 @@ collector.print_summary()
 
 ## References
 
-- **PR #101**: Implementation pull request
-- **CLAUDE.md (shared)**: Infrastructure topology and service endpoints
+- **omnibase_infra PR #101**: Implementation pull request
 - `performance_utils.py`: Full threshold documentation and utilities

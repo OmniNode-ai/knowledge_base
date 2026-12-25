@@ -11,11 +11,11 @@ refs: []
 
 # Policy Registry Trust Model
 
-This document describes the trust model and security considerations for `PolicyRegistry`, which manages policy plugin registration in ONEX infrastructure.
+This document describes the trust model and security considerations for `RegistryPolicy` (in `omnibase_infra.runtime.registry_policy`), which manages policy plugin registration in ONEX infrastructure.
 
 ## Overview
 
-PolicyRegistry accepts arbitrary policy classes for registration. This document clarifies:
+RegistryPolicy accepts arbitrary policy classes for registration. This document clarifies:
 - What validation the registry performs
 - What the registry does NOT validate
 - Trust assumptions policy authors must understand
@@ -23,21 +23,22 @@ PolicyRegistry accepts arbitrary policy classes for registration. This document 
 
 ## Validation Summary
 
-### What PolicyRegistry VALIDATES
+### What RegistryPolicy VALIDATES
 
 | Validation | Method | Error Type |
 |------------|--------|------------|
 | Async method detection | `_validate_sync_enforcement()` | `PolicyRegistryError` |
 | Policy type (enum value) | `_normalize_policy_type()` | `PolicyRegistryError` |
 | Version format (semver) | `_parse_semver()` | `ProtocolConfigurationError` |
+| Shallow protocol check | `_validate_protocol_implementation()` | `PolicyRegistryError` |
 | Non-empty policy_id | `ModelPolicyRegistration` | `ValidationError` |
 | Thread-safe registration | `threading.Lock` | N/A (implicit) |
 
-### What PolicyRegistry Does NOT Validate
+### What RegistryPolicy Does NOT Validate
 
 | Aspect | Risk | Caller Responsibility |
 |--------|------|----------------------|
-| Protocol conformance | Runtime failures when invoking missing methods | Verify class implements ProtocolPolicy |
+| Protocol conformance beyond a shallow check | The registry checks only that the class exposes `policy_id`, `policy_type` and a callable `evaluate()`; it does not check signatures, return types or behaviour | Type-check against `ProtocolPolicy`; test the policy |
 | Code safety | Malicious code executes with host privileges | Code review, static analysis |
 | Behavior correctness | Incorrect decisions, non-determinism | Testing, monitoring |
 | Import side effects | Resource exhaustion, network calls on import | Vet dependencies |
@@ -46,7 +47,7 @@ PolicyRegistry accepts arbitrary policy classes for registration. This document 
 
 ## Trust Assumptions
 
-PolicyRegistry operates under the following trust assumptions:
+RegistryPolicy operates under the following trust assumptions:
 
 ### 1. Trusted Source Assumption
 
@@ -100,11 +101,11 @@ Policy instances must stay within trust boundaries:
 
 ```python
 # CORRECT: Single-tenant registry
-tenant_registry = PolicyRegistry()
+tenant_registry = RegistryPolicy()
 tenant_registry.register(tenant_policy)
 
 # INCORRECT: Shared registry across tenants (security risk)
-shared_registry = PolicyRegistry()
+shared_registry = RegistryPolicy()
 shared_registry.register(tenant_a_policy)
 shared_registry.register(tenant_b_policy)  # Can tenant B access tenant A's logic?
 ```
@@ -145,83 +146,15 @@ class ImpurePolicy:
 
 ### Policy Registry Error Class
 
-Following ONEX error conventions, `PolicyRegistryError` extends `RuntimeHostError` to integrate with the standard error handling infrastructure:
+Following ONEX error conventions, `PolicyRegistryError` extends `RuntimeHostError` to integrate with the standard error handling infrastructure. It is defined in `omnibase_infra.errors` (`error_policy_registry.py`) and is used here by reference:
 
 ```python
-from omnibase_infra.errors import RuntimeHostError, ModelInfraErrorContext
-from omnibase_infra.enums import EnumPolicyType, EnumInfraTransportType
-
-
-class PolicyRegistryError(RuntimeHostError):
-    """Raised when policy registration or execution fails.
-
-    Extends RuntimeHostError to integrate with ONEX error handling.
-    Provides policy-specific context for debugging and monitoring.
-
-    Error Codes (POLICY_REG domain):
-        POLICY_REG_001: Policy not registered (lookup failure)
-            - Use when: get() called for unregistered policy_id
-            - Context: Include policy_id in error
-        POLICY_REG_002: Policy has async methods (sync enforcement violation)
-            - Use when: policy class has async methods but allow_async=False
-            - Context: Include policy_id and method names
-        POLICY_REG_003: Invalid policy type identifier
-            - Use when: policy_type not in EnumPolicyType
-            - Context: Include provided policy_type value
-        POLICY_REG_004: Policy protocol not implemented
-            - Use when: policy class missing required ProtocolPolicy methods
-            - Context: Include policy class name and missing methods
-        POLICY_REG_005: Policy registration limit exceeded
-            - Use when: registry capacity exceeded (if limits configured)
-            - Context: Include current count and limit
-        POLICY_REG_006: Code review not approved
-            - Use when: ReviewedPolicyRegistry rejects unreviewed policy
-            - Context: Include policy_id and code_hash
-        POLICY_REG_007: Static analysis failed
-            - Use when: SecureRegistryWrapper security scan fails
-            - Context: Include policy_id and scan issues
-        POLICY_REG_008: Not in allowlist
-            - Use when: AllowlistEnforcedRegistry rejects non-allowlisted policy
-            - Context: Include policy_id
-        POLICY_REG_009: Timeout exceeded
-            - Use when: execute_policy_safely() times out
-            - Context: Include policy_id and timeout_seconds
-        POLICY_REG_010: Memory exceeded
-            - Use when: execute_policy_safely() exceeds memory limit
-            - Context: Include policy_id and max_memory_mb
-
-    All errors should include:
-        - correlation_id: For request tracing (required in ModelInfraErrorContext)
-        - policy_id: The policy that caused the error (when available)
-        - error_code: The POLICY_REG_xxx code for categorization
-    """
-
-    def __init__(
-        self,
-        message: str,
-        policy_id: str | None = None,
-        policy_type: str | EnumPolicyType | None = None,
-        context: ModelInfraErrorContext | None = None,
-        error_code: str | None = None,
-        **kwargs: object,
-    ) -> None:
-        """Initialize PolicyRegistryError with policy-specific context.
-
-        Args:
-            message: Human-readable error message
-            policy_id: The policy ID that caused the error
-            policy_type: The policy type (EnumPolicyType or string)
-            context: Infrastructure error context with correlation ID
-            error_code: Error code for categorization (e.g., "POLICY_REG_001")
-            **kwargs: Additional context fields
-        """
-        super().__init__(message, context=context, **kwargs)
-        self.policy_id = policy_id
-        self.policy_type = (
-            policy_type.value if isinstance(policy_type, EnumPolicyType) else policy_type
-        )
-        self.error_code = error_code
+from omnibase_infra.errors import PolicyRegistryError, ModelInfraErrorContext
 ```
+
+`PolicyRegistryError(message, policy_id=None, policy_type=None, context=None, **extra_context)` accepts the failing `policy_id`, the `policy_type` (an `EnumPolicyType` or its string value) and an optional `ModelInfraErrorContext` carrying the correlation ID; any other keyword is carried as structured context. There are no numbered error codes, so the wrapper examples below pass the failure reason as an extra context key such as `reason="not_in_allowlist"`.
+
+The four wrappers below (`ReviewedPolicyRegistry`, `SecureRegistryWrapper`, `AllowlistEnforcedRegistry` and `execute_policy_safely`) are examples to write in your own code. omnibase_infra does not ship them.
 
 ### 1. Code Review Gate
 
@@ -247,7 +180,7 @@ class ReviewedPolicyRegistry:
 
     def __init__(
         self,
-        registry: PolicyRegistry,
+        registry: RegistryPolicy,
         review_gate: PolicyReviewGate,
     ) -> None:
         self._registry = registry
@@ -270,7 +203,7 @@ class ReviewedPolicyRegistry:
                 f"Policy has not been reviewed. Code hash: {code_hash}",
                 policy_id=registration.policy_id,
                 context=context,
-                error_code="POLICY_REG_006",  # Code review not approved
+                reason="code_review_not_approved",
             )
 
         self._registry.register(registration)
@@ -339,7 +272,7 @@ def run_security_scan(policy_class: type) -> tuple[bool, list[str]]:
 class SecureRegistryWrapper:
     """Registry wrapper with static analysis enforcement."""
 
-    def __init__(self, registry: PolicyRegistry) -> None:
+    def __init__(self, registry: RegistryPolicy) -> None:
         self._registry = registry
 
     def register(self, registration: ModelPolicyRegistration) -> None:
@@ -357,7 +290,7 @@ class SecureRegistryWrapper:
                 f"Policy failed security scan: {issues}",
                 policy_id=registration.policy_id,
                 context=context,
-                error_code="POLICY_REG_007",  # Static analysis failed
+                reason="static_analysis_failed",
             )
 
         self._registry.register(registration)
@@ -403,7 +336,7 @@ class AllowlistEnforcedRegistry:
 
     def __init__(
         self,
-        registry: PolicyRegistry,
+        registry: RegistryPolicy,
         allowlist: PolicyAllowlist,
     ) -> None:
         self._registry = registry
@@ -421,7 +354,7 @@ class AllowlistEnforcedRegistry:
                 "Contact security team to request approval.",
                 policy_id=registration.policy_id,
                 context=context,
-                error_code="POLICY_REG_008",  # Not in allowlist
+                reason="not_in_allowlist",
             )
 
         self._registry.register(registration)
@@ -490,7 +423,7 @@ async def execute_policy_safely(
         Policy evaluation result
 
     Raises:
-        PolicyRegistryError: If policy exceeds limits (POLICY_REG_009, POLICY_REG_010)
+        PolicyRegistryError: If policy exceeds the timeout or memory limit
     """
     corr_id = correlation_id or uuid4()
     policy_id = getattr(policy, "policy_id", "unknown")
@@ -512,7 +445,7 @@ async def execute_policy_safely(
             f"Policy exceeded timeout of {timeout_seconds}s",
             policy_id=policy_id,
             context=error_context,
-            error_code="POLICY_REG_009",  # Timeout exceeded
+            reason="timeout_exceeded",
         )
     except MemoryError:
         error_context = ModelInfraErrorContext(
@@ -524,7 +457,7 @@ async def execute_policy_safely(
             f"Policy exceeded memory limit of {max_memory_mb}MB",
             policy_id=policy_id,
             context=error_context,
-            error_code="POLICY_REG_010",  # Memory exceeded
+            reason="memory_exceeded",
         )
 ```
 
@@ -543,8 +476,8 @@ registry.register(ModelPolicyRegistration(
 
 # 2. Use container-based DI for better lifecycle management
 async def bootstrap(container: ModelONEXContainer) -> None:
-    wire_infrastructure_services(container)
-    registry = await container.service_registry.resolve_service(PolicyRegistry)
+    await wire_infrastructure_services(container)
+    registry = await container.service_registry.resolve_service(RegistryPolicy)
     # Policies registered via container lifecycle
 
 # 3. Document policy dependencies and requirements
@@ -612,7 +545,7 @@ policy_cls = registry.get("unknown_policy")
 result = policy_cls().evaluate(sensitive_context)
 
 # 5. NEVER share registries across trust boundaries
-global_registry = PolicyRegistry()  # Shared across all tenants
+global_registry = RegistryPolicy()  # Shared across all tenants
 tenant_a.use_registry(global_registry)  # Can access tenant_b policies?
 tenant_b.use_registry(global_registry)  # Security boundary violated
 ```
@@ -621,7 +554,7 @@ tenant_b.use_registry(global_registry)  # Security boundary violated
 
 | Approach | Validation Level | Performance | Complexity | Use Case |
 |----------|-----------------|-------------|------------|----------|
-| PolicyRegistry (current) | Minimal | Excellent | Low | Trusted internal code |
+| RegistryPolicy (current) | Minimal | Excellent | Low | Trusted internal code |
 | + Code Review Gate | Medium | Good | Medium | Enterprise environments |
 | + Static Analysis | Medium-High | Moderate | High | Security-conscious orgs |
 | + Allowlist | High | Excellent | Low | Production lockdown |
@@ -629,20 +562,18 @@ tenant_b.use_registry(global_registry)  # Security boundary violated
 
 ## Related Patterns
 
-- Security Patterns (internal knowledge base) - Comprehensive security guide including policy security, input validation, and authentication
-- Container Dependency Injection (`../architecture/omnibase-infra-container-dependency-injection.md`) - How to properly inject PolicyRegistry
-- Error Handling Patterns (internal knowledge base) - PolicyRegistryError usage
+- Container Dependency Injection (`../architecture/omnibase-infra-container-dependency-injection.md`) - How to properly inject RegistryPolicy
 - Correlation ID Tracking (`../architecture/omnibase-infra-correlation-id-tracking.md`) - Tracing policy evaluations
 
 ## Architecture Layer Enforcement
 
-PolicyRegistry operates within the `omnibase_infra` layer. The architecture layer
+RegistryPolicy operates within the `omnibase_infra` layer. The architecture layer
 validation ensures proper separation between `omnibase_core` (pure, no I/O) and
 `omnibase_infra` (infrastructure, owns all I/O).
 
 **CI Enforcement:**
 - Pre-push hook: `onex-validate-architecture-layers` in `.pre-commit-config.yaml`
-- GitHub Actions: `ONEX Validators` job in `.github/workflows/test.yml`
+- GitHub Actions: `ONEX Validators` job in `.github/workflows/ci.yml`
 - Python tests: `tests/ci/test_architecture_compliance.py`
 
 **Known Issues Tracking:**
@@ -658,6 +589,6 @@ pytest tests/ci/test_architecture_compliance.py -v
 
 ## See Also
 
-- `PolicyRegistry` class docstring for inline documentation
+- `RegistryPolicy` class docstring for inline documentation
 - `ProtocolPolicy` for interface requirements
 - `ModelPolicyRegistration` for registration model validation

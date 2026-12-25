@@ -30,8 +30,9 @@ four archetypes:
 - **ORCHESTRATOR** — coordinates multi-step workflows (lifecycle, routing)
 
 The pattern enforces unidirectional data flow and a clean separation between
-I/O and logic. Handlers hold all business logic; nodes are thin wrappers that
-wire container injection to the handler.
+I/O and logic. Handlers hold all business logic; where a node class exists (3 of
+the 14 node packages today) it is a thin wrapper that wires container injection
+to the handler, and the other nodes are contract-plus-handler packages.
 
 ---
 
@@ -51,9 +52,6 @@ wire container injection to the handler.
   | intent_query |     | similarity_  |     |              |     | agent_           |
   | _effect      |     | compute      |     |              |     | coordinator_     |
   |              |     |              |     |              |     | orchestrator     |
-  |              |     |              |     |              |     |                  |
-  | intent_query |     |              |     |              |     |                  |
-  | _effect      |     |              |     |              |     |                  |
   |              |     |              |     |              |     |                  |
   | memory_      |     |              |     |              |     |                  |
   | retrieval_   |     |              |     |              |     |                  |
@@ -165,7 +163,7 @@ They do not perform I/O directly — they delegate to EFFECT nodes.
 | Directory | Handler | Responsibility |
 |-----------|---------|----------------|
 | `nodes/node_memory_lifecycle_orchestrator/` | `HandlerMemoryTick`, `HandlerMemoryArchive`, `HandlerMemoryExpire` | Drives time-based lifecycle: ticking expiry counters, archiving old memories, expiring stale records |
-| `nodes/node_agent_coordinator_orchestrator/` | (in progress) | Routes memory requests across agents, coordinates cross-service memory operations |
+| `nodes/node_agent_coordinator_orchestrator/` | (contract and models only; no handler yet) | Routes memory requests across agents, coordinates cross-service memory operations |
 
 > `node_persona_lifecycle_orchestrator` was decommissioned in an earlier cleanup pass (never had a `contract.yaml`) and is no longer present in the repository.
 
@@ -202,7 +200,7 @@ node type because a handler may be shared across node types.
 
 ## Declaring an EFFECT Node
 
-All ONEX nodes in omnimemory inherit from the base classes in
+Where an omnimemory node class exists, it inherits from the base classes in
 `omnimemory.nodes.base`, which provide container injection. The node itself
 is a thin shell — all logic lives in the handler.
 
@@ -291,7 +289,9 @@ engine = create_memory_dispatch_engine(
 # engine is now frozen and ready for dispatch
 ```
 
-The engine registers 4 handler slots covering 6 topic routes. EFFECT node
+The engine registers between 5 and 9 handlers (four always, plus the expire-memory
+handler and four optional ones for graph-memory, intent-graph, navigation-history
+and semantic-compute), covering 6 to 10 topic routes. EFFECT node
 handlers receive deserialized `ModelEventEnvelope` objects; they never parse
 raw Kafka bytes directly.
 
@@ -299,7 +299,7 @@ raw Kafka bytes directly.
 
 ## Key Invariants
 
-- **Handlers hold all logic.** Nodes are thin shells: `__init__` + `execute`.
+- **Handlers hold all logic.** Where a node class exists it is a thin shell: `__init__` + `execute`.
 - **No backwards data flow.** ORCHESTRATOR nodes do not call EFFECT nodes
   directly for reads — they issue commands that EFFECT nodes consume.
 - **No direct transport imports in handlers.** See

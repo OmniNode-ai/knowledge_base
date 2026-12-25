@@ -16,7 +16,7 @@ refs:
 # Market Migration Boundary
 
 **Owner:** `omnimemory`
-**Last verified:** 2026-08-25 — migrated from `omnimemory` to the knowledge base. This document previously framed the migration entirely as a future plan ("Migration Goal: Migrate all 15 runnable ONEX nodes..."). That framing is now stale: verified directly against both repositories' source trees, `omnimarket` already carries a directory counterpart for every one of the 15 originally-targeted nodes and depends on the omnimemory package (`omninode-memory==0.17.1` in `omnimarket`'s `pyproject.toml` at verification time). Two of the 15 have already been fully removed from `omnimemory` as dead duplicates once their `omnimarket` copies became canonical (see "Already Resolved" below); the remaining 13 are still present in `omnimemory`'s own tree, not yet cleaned up. This document is rewritten below to describe that as an **in-progress migration**, not a not-yet-started one — see the caveat at the end of "Already Resolved" for what was not independently re-verified.
+**Last verified:** 2026-08-25 — migrated from `omnimemory` to the knowledge base. This document previously framed the migration entirely as a future plan ("Migration Goal: Migrate all 15 runnable ONEX nodes..."). That framing is now stale: verified directly against both repositories' source trees, `omnimarket` already carries a directory counterpart for every one of the 15 originally-targeted nodes and depends on the omnimemory package (`omnimarket` requires `omninode-memory>=0.18.0,<0.19.0` in its `pyproject.toml`; omnimemory itself is at 0.18.x). Two of the 15 have already been fully removed from `omnimemory` as dead duplicates once their `omnimarket` copies became canonical (see "Already Resolved" below); the remaining 13 are still present in `omnimemory`'s own tree, not yet cleaned up. This document is rewritten below to describe that as an **in-progress migration**, not a not-yet-started one — see the caveat at the end of "Already Resolved" for what was not independently re-verified.
 **Verification:** `git ls-files src/omnimemory/nodes/` (omnimemory) and a directory-name match against `src/omnimarket/nodes/` (omnimarket), both run 2026-08-25.
 
 ---
@@ -37,6 +37,8 @@ Once complete, nodes auto-wire via the ONEX runtime's `importlib.metadata` disco
 | `node_intent_event_consumer_effect` | **Resolved.** Its consumer role on the `intent-classified` topic was consolidated into `omnimarket` to remove a duplicate-consumer race; the `omnimemory` original is gone from that repository's git history. |
 | All 13 other nodes in the table below | `omnimarket` already has a directory counterpart for each (verified by name match). Whether each `omnimarket` copy is the live/wired one, a duplicate awaiting `omnimemory`-side cleanup like the two rows above, or independently diverged was **not verified per-node** this pass — that requires checking each node's wiring/dispatch registration in both repositories individually, which is beyond what this migration pass verified. Treat "present in omnimarket" as confirmed; treat "which side is canonical" as unconfirmed for these 13. |
 
+`PluginMemory` still wires four node packages from omnimemory's own tree (`runtime/wiring.py`: `node_intent_query_effect`, `node_similarity_compute`, `node_semantic_analyzer_compute`, `node_navigation_history_reducer`), and several omnimarket node models re-export from omnimemory, so deleting the omnimemory copies is blocked by those imports.
+
 This reframes the migration from "not started" to "further along than this document previously stated, with an unresolved cleanup question for 13 of the 15 nodes."
 
 ---
@@ -49,7 +51,8 @@ These components are the permanent core of omnimemory. They do not move to omnim
 
 All protocol interfaces remain in `src/omnimemory/protocols/`:
 
-- `ProtocolEmbedding`, `ProtocolEmbeddingProvider`
+- `ProtocolEmbeddingClient`, `ProtocolRateLimiter`, `ProtocolEmbeddingProvider`
+- `ProtocolMemoryExpireHandler`, `ProtocolRetrievalStore`
 - `ProtocolHandlerIntent`
 - `ProtocolIntentGraphAdapter`
 - `ProtocolSecretsProvider`
@@ -72,10 +75,11 @@ All domain models remain in `src/omnimemory/models/`:
 
 All concrete protocol implementations remain in omnimemory (per-node `adapters/` subdirectories):
 
-- Qdrant adapter (`handlers/adapters/`)
-- Filesystem adapter (`handlers/adapters/`, `nodes/node_memory_storage_effect/adapters/`)
-- Memgraph adapter (`nodes/node_intent_storage_effect/adapters/`)
-- Archive adapters (`nodes/node_memory_lifecycle_orchestrator/adapters/`)
+- Qdrant handler (`nodes/node_memory_retrieval_effect/handlers/handler_qdrant.py`)
+- Graph, Valkey, embedding and rate-limiter adapters (`handlers/adapters/`)
+- Filesystem adapter (`nodes/node_memory_storage_effect/adapters/`)
+- Memgraph access (`handlers/adapters/adapter_graph_memory.py`, `handlers/adapters/adapter_intent_graph.py`, `nodes/node_intent_storage_effect/adapters/`)
+- Lifecycle adapters (`nodes/node_memory_lifecycle_orchestrator/adapters/`)
 - Persona storage adapters (`nodes/node_persona_storage_effect/adapters/`)
 
 **Why:** Adapters are concrete infrastructure implementations. They belong with the domain package that owns the storage contract, not in omnimarket's portable workflow layer.
@@ -84,8 +88,8 @@ All concrete protocol implementations remain in omnimemory (per-node `adapters/`
 
 - `bootstrap.py`, `settings.py`, `secrets.py`
 - `runtime/` — plugin entry point, DI container wiring (`PluginMemory`)
-- `audit/` — I/O audit tooling
-- `enums/`, `errors/`, `tools/`, `utils/`
+- `adapters/`, `handlers/`, `_compat_imports.py`
+- `enums/`, `errors/`, `tools/`
 
 ### Storage Services
 
@@ -122,9 +126,9 @@ All 15 originally-targeted nodes (those with a `contract.yaml` when this boundar
 **Stub node (no contract.yaml) — not migrated:**
 - `node_memory_consolidator_reducer` — skeleton only; no `contract.yaml`
 
-**Decommissioned nodes — not migrated, not present:**
-- `node_persona_lifecycle_orchestrator` — removed; never had a `contract.yaml`
-- `node_persona_retrieval_effect` — removed; never had a `contract.yaml`
+**Not present in omnimemory (not migrated from it):**
+- `node_persona_lifecycle_orchestrator` — not present in omnimemory; omnimarket carries its own version
+- `node_persona_retrieval_effect` — not present in omnimemory; omnimarket carries its own version
 
 ---
 
@@ -133,12 +137,12 @@ All 15 originally-targeted nodes (those with a `contract.yaml` when this boundar
 | Wave | Nodes | Status (2026-08-25) |
 |------|-------|----------------------|
 | 1 | `node_similarity_compute`, `node_persona_builder_compute`, `node_semantic_analyzer_compute` | Present in omnimarket; `omnimemory` cleanup unconfirmed per-node |
-| 2 | `node_memory_storage_effect`, `node_memory_retrieval_effect`, `node_persona_storage_effect`, `node_persona_retrieval_effect`, `node_agent_learning_retrieval_effect` | Present in omnimarket; `node_persona_retrieval_effect` was separately decommissioned from `omnimemory` (never had a `contract.yaml` there) |
+| 2 | `node_memory_storage_effect`, `node_memory_retrieval_effect`, `node_persona_storage_effect`, `node_persona_retrieval_effect`, `node_agent_learning_retrieval_effect` | Present in omnimarket; `node_persona_retrieval_effect` is not present in `omnimemory` (`omnimarket` carries its own version) |
 | 3 | `node_filesystem_crawler_effect`, `node_kreuzberg_parse_effect` | `node_filesystem_crawler_effect` resolved (see "Current State"); `node_kreuzberg_parse_effect` present in omnimarket, `omnimemory` cleanup unconfirmed |
 | 4 | `node_intent_storage_effect`, `node_intent_query_effect`, `node_intent_event_consumer_effect` | `node_intent_event_consumer_effect` resolved (see "Current State"); the other two present in omnimarket, `omnimemory` cleanup unconfirmed |
 | 5 | `node_memory_lifecycle_orchestrator`, `node_navigation_history_reducer`, `node_agent_coordinator_orchestrator` | Present in omnimarket; `omnimemory` cleanup unconfirmed per-node |
 
-Pre-work: add `omninode-memory` dependency to omnimarket (blocked Wave 1) — **done**. `omnimarket`'s `pyproject.toml` pins `omninode-memory==0.17.1` as of 2026-08-25.
+Pre-work: add `omninode-memory` dependency to omnimarket (blocked Wave 1) — **done**. `omnimarket`'s `pyproject.toml` requires `omninode-memory>=0.18.0,<0.19.0`.
 
 ---
 
@@ -171,7 +175,7 @@ Pre-work: add `omninode-memory` dependency to omnimarket (blocked Wave 1) — **
 After all 15 nodes move:
 
 - `nodes/` retains only adapter subdirectories and stub nodes
-- The `onex.node_package` entry point (if present) is removed from `pyproject.toml`
+- No `onex.node_package` entry point is declared in `pyproject.toml` (already absent)
 - The `onex.domain_plugins` entry point (`PluginMemory`) remains
 - Package description: "OmniNode memory primitives — models, protocols, and storage adapters for Qdrant, Memgraph, and PostgreSQL backends."
 
@@ -181,7 +185,6 @@ After all 15 nodes move:
 
 | Risk | Mitigation |
 |------|-----------|
-| Runtime consumers pick up stale entry points from old omnimemory | After migration, remove `onex.node_package` from omnimemory and re-deploy via Kafka rebuild command |
+| Runtime consumers pick up stale entry points from old omnimemory | After migration, confirm omnimemory declares only the `onex.domain_plugins` entry point, and redeploy the runtimes that load it |
 | Schema refs in `contract.yaml` not updated | Update all `schema_ref: omnimemory.nodes.*` to `omnimarket.nodes.*` per node |
 | Adapter injection breaks post-migration | Verify via golden chain tests per node; DI container (omnimemory bootstrap) must inject adapters into omnimarket handler constructors |
-| `omnimarket/pyproject.toml` does not yet depend on omnimemory | Add `omninode-memory` to omnimarket dependencies before Wave 1 |

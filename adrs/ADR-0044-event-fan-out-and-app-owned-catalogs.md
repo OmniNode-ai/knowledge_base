@@ -14,6 +14,8 @@ superseded_by: []
 
 # ADR-0044: Event Fan-Out Strategy and App-Owned Event Catalogs
 
+> **Status note.** Catalog ownership has moved: the emit daemon's registry in `omnimarket` (`node_emit_daemon/registries/topics.yaml`) is now the canonical source, and the `omniclaude` `EVENT_REGISTRY` is generated from it, so the event count and the "sole source of truth" wording below no longer describe the code. The `prompt.submitted` observability payload is now produced by the contract-resolved capture-redaction transform.
+
 ## Document Metadata
 
 | Field | Value |

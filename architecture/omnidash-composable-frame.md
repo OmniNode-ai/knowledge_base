@@ -84,6 +84,8 @@ handlers/                           src/components/dashboard/
                                       → own event subscriptions
 ```
 
+Today the registry is built from `MVP_COMPONENTS` in `scripts/generate-registry.ts` plus `@omninode/*` packages. Scanning node-repository `metadata.yaml` files for `dashboard_components` is the intended direction and is not implemented yet, so the left-hand side of the diagram describes the target, not current behavior.
+
 ### Data Source Modes
 
 The active data source is selected by `VITE_DATA_SOURCE`, but the canonical defaults are owned by `contract.yaml` and generated into `src/config/generated/data-source-defaults.ts` via `npm run generate:config` (env vars are optional overrides, not the source of truth). The contract default mode is `http` (`DATA_SOURCE_DEFAULT_MODE`) — the Express bridge must not hold a direct Postgres connection; reads route through the projection API instead. Local development typically sets `VITE_DATA_SOURCE=file` in `.env` to run without infrastructure.
@@ -93,7 +95,7 @@ Four modes are supported (`src/data-source/index.ts`):
 | Mode | Adapter | Reads from |
 |------|---------|-----------|
 | `file` | `FileSnapshotSource` | `./fixtures/<topic>/` JSON snapshots — zero infra |
-| `http` | `HttpSnapshotSource` | HTTP projection backend at the contract URL (a local Express bridge on port 3002 by default) |
+| `http` | `HttpSnapshotSource` | HTTP projection backend; the base URL comes from a deployment overlay (`contract.local.yaml` `data_source.url`) or `OMNIDASH_BRIDGE_URL`, and an unconfigured `http` mode fails loudly. The local Express bridge listens on port 3002 by default |
 | `sqlite` | `HttpSnapshotSource` | same HTTP read path as `http`; the sqlite distinction is server-side (`server/routes.ts` reads `delegation.sqlite`) |
 | `postgres` | `HttpSnapshotSource` | same HTTP read path as `http`; the postgres distinction is server-side (Postgres projections) |
 
@@ -114,6 +116,9 @@ The composable dashboard builder is the default page, but the app shell (`src/Ap
 - `event-bus` → `EventBusPage` (lazy)
 - `experiments` → `ExperimentsPage` (lazy)
 - `sea-control` → `SeaControlPage` (lazy)
+- `lab` → `LabPage` (lazy)
+- `local-overview`, `local-runs`, `local-workflow`, `local-usage` → `LocalDashboardPage` (lazy)
+- `local-settings` → `SettingsPage` (lazy)
 
 Additional pages exist under `src/pages/` (e.g. `TraceExplorerPage`, `SessionReplayPage`, `SandboxMonitorPage`, `VoiceSessionPage`). The shell also mounts `AgentOrchestrator` (`src/agent/`), the conversational dashboard-builder agent, and a `CommandPalette`. All page data access flows through the same `src/data-source/` adapters and `src/services/` route seam.
 
@@ -193,7 +198,7 @@ Dashboard definitions are serializable JSON — exportable, importable, versiona
 | Widget React implementations | `omnidash` (`src/components/dashboard/`) |
 | Dashboard definition schema | `omnidash` (`shared/types/dashboard.ts`) |
 | Component manifest schema | `omnidash` (`shared/types/component-manifest.ts`) |
-| Contract declarations (what components exist) | the owning node repository (`metadata.yaml`) |
+| Contract declarations (what components exist) | the owning node repository (`metadata.yaml`) once registry scanning lands; today `MVP_COMPONENTS` and `@omninode/*` packages |
 | Business logic, event handlers, DB projections | the owning node repository |
 | Infrastructure (broker, Postgres, cache) | the platform infrastructure repository |
 

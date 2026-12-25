@@ -32,7 +32,7 @@ OmniMemory owns the **memory-layer data services**: Qdrant, Memgraph, Valkey, an
 | Service | Container | Default Port | Purpose | Ownership rationale |
 |---------|-----------|--------------|---------|---------------------|
 | Qdrant | `omnimemory-qdrant` | 6333 (HTTP), 6334 (gRPC) | Vector database for semantic memory, embedding search, and agent learning retrieval | Memory-domain-specific; no other platform component requires a vector store |
-| Memgraph | `omnimemory-memgraph` | 7687 (Bolt), 7444 (HTTP) | Graph database for relationship and intent queries | Memory-domain-specific; used exclusively by intent storage and agent coordination nodes |
+| Memgraph | `omnimemory-memgraph` | 7687 (Bolt), 7444 (HTTP) | Graph database for relationship and intent queries | Memory-domain-specific; reached through the memory graph and intent graph adapters |
 | Valkey | `omnimemory-valkey` | 6379 | In-memory cache and session storage for memory operations | Memory-domain cache; scoped to memory retrieval latency optimization |
 | Kreuzberg | `omnimemory-kreuzberg-parser` | 8090 | Document text extraction service for filesystem crawl pipeline | Required exclusively by the crawl pipeline; not shared across platform |
 
@@ -45,9 +45,9 @@ All four services are declared in `docker-compose.yml` at the omnimemory repo ro
 | Service | Owner | Why it is not omnimemory's |
 |---------|-------|---------------------------|
 | Kafka / Redpanda | `omnibase_infra` | Platform-wide event bus shared by all ONEX services |
-| PostgreSQL | `omnibase_infra` | Platform-wide relational database; used for `agent_learnings`, metadata, and lifecycle state, but the schema and host are infra-owned |
+| PostgreSQL | `omnibase_infra` | Platform-wide relational database; used for `agent_learnings`, metadata, and lifecycle state; the PostgreSQL host is infra-owned, and the memory tables live in it |
 
-Memory nodes write memory metadata (lifecycle state, promotion tiers, association weights) to the infra-owned PostgreSQL instance. The schema migrations for memory tables (`agent_learnings`, `memory_cubes`, `memory_associations`) are authored in `omnibase_infra` but represent memory-domain data.
+Memory nodes write memory metadata (lifecycle state, promotion tiers, association weights) to the infra-owned PostgreSQL instance. The `agent_learnings` table is created by an `omnibase_infra` migration; omnimemory's own tables (`subscriptions`, `memories`, crawl state, navigation sessions) are created by migrations in `omnimemory/deployment/database/migrations/`.
 
 **To start infra-owned services:**
 ```bash
@@ -68,11 +68,11 @@ docker compose up -d
 **Role:** Primary vector store for all memory search operations.
 
 **Collections:**
-- `document_memory` — document chunks indexed during filesystem crawl
+- `omnimemory` — the default collection name for memory vectors (`collection_name` in the Qdrant configuration; the name is configurable)
 - `agent_learnings_error` — error-pattern learnings from resolved agent sessions
 - `agent_learnings_context` — task-context learnings from completed agent sessions
 
-**Embedding dimensions:** 1024-dim vectors from the platform embedding service (see `LLM_EMBEDDING_URL` in `~/.omnibase/.env`).
+**Embedding dimensions:** 1024-dim vectors from the platform embedding service (see the embedding endpoint setting in the omnimemory configuration).
 
 **Access pattern:** All reads and writes go through `node_memory_retrieval_effect` and `node_memory_storage_effect` handlers. No component accesses Qdrant directly outside of these nodes.
 
@@ -88,7 +88,7 @@ docker compose up -d
 
 **Optional:** Memgraph is not required for baseline memory operation. Start with `infra-up-memory` (the runtime bundle that includes Memgraph) or with the omnimemory `docker compose up -d`.
 
-**Access pattern:** Accessed exclusively by `node_intent_storage_effect` and `node_intent_query_effect` via the `ProtocolIntentGraphAdapter` protocol and the concrete Memgraph adapter in `nodes/node_intent_storage_effect/adapters/`.
+**Access pattern:** Memgraph is reached through `HandlerGraph` by `AdapterGraphMemory` (memory relationship queries) and `AdapterIntentGraph` (intent queries, implementing `ProtocolIntentGraphAdapter`), both in `src/omnimemory/handlers/adapters/`, and by the intent storage and query nodes.
 
 ---
 
@@ -96,7 +96,7 @@ docker compose up -d
 
 **Role:** In-memory cache for session storage and retrieval latency optimization.
 
-**Usage:** Session state caching and short-lived ephemeral storage. Data is not durably persisted; Valkey is complementary to Qdrant and PostgreSQL.
+**Usage:** Session state caching and short-lived ephemeral storage. The compose service runs Valkey in append-only mode on a named volume, but it is used as a cache; PostgreSQL stays the source of truth, and Valkey is complementary to Qdrant and PostgreSQL.
 
 **Access pattern:** Accessed through handler-level caching utilities. Not accessed directly from outside omnimemory.
 

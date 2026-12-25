@@ -22,11 +22,11 @@ docker/migrations/
   forward/                                # ONLY this directory is mounted to docker-entrypoint-initdb.d
     000_create_multiple_databases.sh      # Database initialization (runs first)
     NNN_description.sql                   # Forward migrations (auto-applied on first start)
+    nodes/<node>/NNNN_description.sql     # Node-owned migrations (four-digit, per node; separate stream)
+    _ledger/                              # Migration ledgers (including retired ordinals)
   rollback/                               # NEVER auto-applied
     rollback_NNN_description.sql          # Rollback scripts (manual execution only)
-  README.md                               # This file
   validate_migration_state.sql            # Validation utility
-  MIGRATION_UPGRADE_003a_to_004.md        # Historical upgrade notes
 ```
 
 **Why this matters**: PostgreSQL's Docker image executes ALL `.sql` and `.sh` files in `docker-entrypoint-initdb.d` alphabetically on first start. If rollback scripts (which contain `DROP TABLE`) live alongside forward migrations, they will execute and destroy the tables that were just created.
@@ -79,7 +79,7 @@ Main migrations represent a logical unit of schema change. They are numbered seq
 
 Sub-migrations are companion scripts related to a main migration. They share the same numeric prefix with a letter suffix.
 
-> **Historical Note**: Migration `003a_capability_fields_concurrent.sql` was renamed to `004_capability_fields_concurrent.sql` to use main sequence numbering for production-recommended variants. See `MIGRATION_UPGRADE_003a_to_004.md` for upgrade details.
+> **Historical Note**: Migration `003a_capability_fields_concurrent.sql` was renamed to `004_capability_fields_concurrent.sql` to use main sequence numbering for production-recommended variants.
 
 **When to use letter suffixes:**
 - Alternative implementations for specific environments
@@ -120,12 +120,16 @@ forward/004_capability_fields_concurrent.sql   # Production version (non-blockin
 ## Determining the Next Migration Number
 
 **For a new independent feature:**
-- Use the next sequential number in `forward/`: e.g., `forward/028_new_feature.sql`
+- Use the next unused sequential number above the highest existing file in `forward/`: e.g., `forward/NNN_new_feature.sql`
+- Ordinals recorded in `forward/_ledger/retired-flat-migrations.tsv` (currently 104 and 107) are retired and must not be reused; the sequence check rejects duplicate ordinals
+
+**For a node-owned migration:**
+- Place it under `forward/nodes/<node>/` with a four-digit per-node number: e.g., `forward/nodes/<node>/NNNN_description.sql`. These are tracked under their own namespaced id (`node:<node>:<filename>`), so they never collide with the flat sequence
 
 **For a rollback script:**
-- Place in `rollback/` with `rollback_` prefix: e.g., `rollback/rollback_028_new_feature.sql`
+- Place in `rollback/` with `rollback_` prefix: e.g., `rollback/rollback_NNN_new_feature.sql`
 
-**Current state:**
+**Earliest files (the stream continues well past this list):**
 ```
 forward/
   001_registration_projection.sql        # Main: initial schema
@@ -144,7 +148,7 @@ forward/
   028_absorb_omniclaude_columns.sql                   # Main: absorb omniclaude columns
 ```
 
-**Next available:** `029_*.sql`
+**Next available:** the next unused number above the highest file in `forward/` (not `029`: that ordinal is already taken).
 
 ## Migration Header Requirements
 
@@ -246,8 +250,6 @@ This script checks:
 - GIN indexes and their validity (migration 004)
 - Invalid index detection (for interrupted concurrent index creation)
 
-See the "Migration Gap Detection" section in `MIGRATION_UPGRADE_003a_to_004.md` for detailed validation queries and remediation steps.
-
 ## Upgrade Notes
 
 ### 003a to 004 Migration Renaming
@@ -256,5 +258,4 @@ The `003a_capability_fields_concurrent.sql` migration was renamed to `004_capabi
 
 - **If you have 003a applied**: No database changes needed; the SQL is identical
 - **For new deployments**: Use `forward/004_capability_fields_concurrent.sql`
-- **Full details**: See `MIGRATION_UPGRADE_003a_to_004.md`
 - **Validation**: Run `validate_migration_state.sql` to check current state

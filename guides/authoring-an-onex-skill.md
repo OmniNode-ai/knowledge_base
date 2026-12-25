@@ -9,177 +9,79 @@ refs: ["guides/adding-a-skill.md"]
 
 # Authoring an ONEX Skill
 
-<!-- Migrated from omniclaude:docs/reference/SKILL_AUTHORING_GUIDE.md on 2026-09-01 -->
+This page is the reference behind [Adding a Skill](adding-a-skill.md).
 
-> Trimmed to the material not already covered by [Adding a Skill](adding-a-skill.md) — see that guide for the directory layout, SKILL.md front matter, and invocation basics. This page holds the deeper reference: dispatch contracts, supporting-script conventions, the output-suppression contract, and the receipt-mode dispatch pattern.
+## The receipt-mode gate
 
-## Dispatch Contract Rules
+The rule behind the gate is that **a dispatch skill is one CLI call**. Building
+the payload, running the node and extracting the result all happen inside the
+`onex skill` command (or `onex delegate`).
 
-Skills that orchestrate agents must define explicit dispatch contracts. These are
-execution-critical rules that Claude must follow without deviation.
-
-Standard rules for orchestrator skills:
-
-```
-Rule: NEVER call Edit(), Write(), or Bash(code-modifying) directly from orchestrator.
-Rule: ALL Task() calls MUST use subagent_type="onex:general-purpose". No exceptions.
-Rule: NO git operations in spawned agents. Git is coordinator-only, user-approved only.
-Rule: Always dispatch all agents in a SINGLE message for true parallelism.
-```
-
-## Supporting Scripts
-
-Skills may include executable scripts that agents invoke:
+The validator is `omnibase_core.validators.skill_dispatch_receipt_mode` in
+omnibase_core. Its command line:
 
 ```bash
-# Scripts should be executable and take positional arguments
-plugins/onex/skills/pr-review/fetch-pr-data <PR-number>
-plugins/onex/skills/pr-review/collate-issues <PR-number>
-plugins/onex/skills/pr-review/review-pr <PR-number> [--strict] [--json]
+python -m omnibase_core.validators.skill_dispatch_receipt_mode \
+    --skills-root plugins/onex/skills \
+    --allowlist .onex_ratchets/skill_receipt_mode_allowlist.yaml
 ```
 
-Reference scripts from `SKILL.md` using `${CLAUDE_PLUGIN_ROOT}/skills/<skill-name>/<script>`.
+Directories whose names start with `_` (`_lib`,
+`_bin`, `_shared`) are shared infrastructure, not skills, and are skipped.
 
-## Best Practices
+It applies four checks to every skill:
 
-1. **Dispatch, do not implement.** Orchestrator skills coordinate agents; they do not
-   write code or modify files directly.
-2. **Define exit criteria.** Every skill should specify when it is done and what success
-   looks like. Ambiguous completion criteria cause agents to over- or under-execute.
-3. **Single-message parallelism.** When dispatching multiple agents, always dispatch
-   all of them in a single message. Sequential dispatch destroys parallelism.
-4. **Explicit contracts between phases.** Use structured JSON for data passed between
-   phases. Ambiguous hand-offs cause integration failures.
-5. **Keep SKILL.md scannable.** Claude reads SKILL.md during execution. Use headers,
-   code blocks, and numbered lists. Avoid dense paragraphs.
-6. **Version supporting scripts.** If a script's interface changes, update the version
-   in front matter and document the breaking change.
-7. **Do not embed secrets.** Scripts that need credentials must read from environment
-   variables. Never hardcode tokens or passwords.
+| Check | Applies to | Fails when |
+|---|---|---|
+| (a) `skill_kind` | every skill | front matter has no `skill_kind`, or a value other than `dispatch` or `methodology` |
+| (b) bare dispatch | `dispatch` | the markdown contains `onex run`, `onex node` or `onex run-node` (with or without `uv run` in front); the accepted forms are `onex skill` and `onex delegate` |
+| (c) executable logic | `dispatch` | the directory contains a `.py`, `.sh`, `.bash` or `.zsh` file, or a `_lib/` directory |
+| (d) prompt consistency | `dispatch` | the markdown tells Claude to `cat` a `workflow_result.json` or to "surface the JSON verbatim"; a line that forbids it is allowed |
 
-## Output Suppression Contract
+`skill_kind` may sit at the top level of the front matter or under `metadata` (as `onex.skill_kind` or `skill_kind`).
 
-Every bash block in a skill prompt that calls an external process MUST apply one of
-these patterns. Unsuppressed output enters Claude's context window on every skill
-invocation — this is a direct token cost.
+Skills written before the gate existed and not yet converted are listed in
+`.onex_ratchets/skill_receipt_mode_allowlist.yaml` in omniclaude, and their
+findings are tolerated.
 
-### Pattern A — Discard (output not needed by Claude)
+## Dispatch skill shape
 
-Use when Claude only needs to know if the command succeeded:
+A compliant dispatch skill looks like `plugins/onex/skills/hostile_reviewer/`:
 
-```bash
-some-command 2>/dev/null
-some-command --quiet
-some-command > /dev/null 2>&1
-```
+- `SKILL.md`: front matter with `description`, `version`, `category`, `tags`,
+  `args` (each with `name`, `description`, `required`) and `skill_kind: dispatch`,
+  then a short statement of what the skill does and does not do.
+- `prompt.md`: the single command and how to present its result.
+- `topics.yaml`: the skill's Kafka topics.
 
-### Pattern B — Trim (Claude needs the result, not the verbosity)
+When `onex skill` runs, runtime logs go to a capture file, not to Claude's context.
 
-Use when Claude needs to read the output but not all of it:
+`onex skill <name>` finds the node through `src/omnibase_infra/cli/skill_mapping.yaml`
+in omnibase_infra. A dispatch skill without an entry there returns "Unknown skill".
+[Adding a Skill](adding-a-skill.md) shows an entry.
 
-```bash
-some-command 2>&1 | tail -50      # errors bubble to top after tail
-some-command | head -20           # take the first N matches
-docker logs --tail 20 <container> # last N log lines only
-pytest -q --tb=short              # compact test output
-gh pr list --limit 50             # cap API result sets
-```
+## Methodology skills
 
-### Pattern C — Structured contract (subprocess tools)
+A methodology skill is a procedure Claude follows. When it references a file in its
+own directory, use the plugin root variable:
+`${CLAUDE_PLUGIN_ROOT}/skills/<skill_name>/<file>`.
 
-Use when invoking a standalone Python script or aggregator:
+Good practice for any skill:
 
-```bash
-python script.py --args 2>/dev/null   # stderr silenced; stdout is JSON only
-```
+1. Say when the skill is done and what success looks like.
+2. Pass structured data (JSON) between phases rather than prose.
+3. Keep `SKILL.md` scannable: headings, numbered steps, code blocks.
+4. Never embed a secret; read credentials from the environment.
 
-### Anti-patterns (NEVER use in skill prompts)
+## Output suppression
 
-- `pytest -v` — prints every test name; use `-q --tb=short`
-- `docker logs <container>` without `--tail` — unbounded stream
-- `grep -r` without `| head -N` — could return thousands of lines
-- `gh pr list --limit 100` — 100 PRs x ~2KB JSON = 200KB in context
-- `pre-commit run --all-files` without `| tail -50` — full hook output
-- `find <dir>` without `-maxdepth` or `| head -N` — unbounded filesystem scan
+The output suppression contract, written at the top of
+`tests/unit/skills/test_output_suppression.py` in omniclaude, is:
 
-### Reference implementation
+- `grep` calls in bash blocks are followed by `| head`, `| wc`, or use `-l`/`-c`;
+- `gh pr list` uses `--limit` of at most 50, or pipes to `head`;
+- `pull-all.sh` invocations pipe to `| tail -N` or to `2>/dev/null`;
+- `docker logs` calls include `--tail N`;
+- `pytest` calls do not use `-v` (use `-q --tb=short`).
 
-`hostile_reviewer/prompt.md` Step 1: aggregator runs all models silently,
-outputs compact JSON to stdout only. Claude reads ~500 tokens of structured
-findings regardless of how verbose the underlying models are.
-
-### Enforcement
-
-The suppression contract is regression-tested in
-`tests/unit/skills/test_output_suppression.py`. Any new skill that introduces
-unbounded output patterns will fail CI.
-
-## Receipt-Mode Pattern (Required for R-class dispatch skills)
-
-Skills that dispatch to omnimarket nodes must use the **onex skill receipt
-pattern** instead of inline dispatch shims. The CI ratchet gate (`skill-receipt-mode-gate`)
-enforces this pattern and will block merges on non-compliant new skills.
-
-### What the receipt-mode flag is
-
-A receipt-mode skill declares `receipt_mode: true` in its `SKILL.md` front
-matter and dispatches via the single-command pattern:
-
-```yaml
----
-name: my-skill-name
-description: Dispatches to the my_feature domain node in omnimarket.
-receipt_mode: true
----
-```
-
-The `receipt_mode: true` flag signals that the skill's dispatch result is
-validated against a structured receipt returned by the omnimarket node, rather
-than relying on inline output parsing.
-
-### Correct skill stub shape (post-migration)
-
-```markdown
-# my_skill
-
-## Overview
-
-Thin dispatch stub. Execution logic lives in omnimarket `node_my_feature_orchestrator`.
-
-## Quick Start
-
-/my_skill
-
-## Methodology
-
-1. Run: `uv run onex run node_my_feature_orchestrator --args '{"context": "..."}'`
-2. Display the structured receipt returned by the node.
-
-## Notes
-
-- This skill uses receipt-mode dispatch. Do not add inline execution steps.
-- See omnimarket `node_my_feature_orchestrator` for internals.
-```
-
-### Which skill categories are subject to this requirement
-
-R-class skills are those that:
-- Dispatch to an omnimarket node via `uv run onex run node_*`
-- Previously used inline `claude -p`, `Agent()`, or `Task()` dispatch shims
-
-Skills that are pure UX triggers with no omnimarket dispatch (e.g. `/login`,
-`/recall`, `/set_session`) are exempt.
-
-### Diagnosing CI ratchet failures
-
-If the `skill-receipt-mode-gate` check fails in CI:
-
-1. Identify which skill file triggered the gate (check CI output for the
-   skill name).
-2. Verify the skill's `SKILL.md` front matter includes `receipt_mode: true`.
-3. Verify the skill calls `uv run onex run node_*` rather than inline shim
-   patterns (`claude -p`, bare `Agent()`, hand-rolled dispatch loops).
-4. If this is a new skill that legitimately does not dispatch to omnimarket
-   (pure UX trigger), add it to the gate's allowlist in
-   `tests/unit/skills/test_receipt_mode_gate.py` with a comment explaining
-   why it is exempt.
+That test does not scan a new skill automatically, so follow the contract by hand.

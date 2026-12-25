@@ -11,587 +11,104 @@ topics:
 refs: []
 ---
 
-<!-- Migrated from omnibase_core:docs/patterns/CIRCUIT_BREAKER_PATTERN.md on 2026-09-02 -->
-
 # Circuit Breaker Pattern for External Dependencies
 
-The ONEX Circuit Breaker Pattern provides fault tolerance and cascading failure prevention for external service calls with comprehensive monitoring, configuration, and graceful degradation capabilities.
+## What a circuit breaker is for
 
-## Overview
+A circuit breaker stops a component from calling a dependency that keeps failing. After enough failures it "opens" and rejects calls at once, without trying, so callers fail fast instead of piling up on timeouts. After a wait it lets a few trial calls through ("half-open"); if they succeed it "closes" and normal traffic resumes, and if one fails it opens again.
 
-The Circuit Breaker pattern prevents an application from repeatedly trying to execute an operation that's likely to fail, allowing it to continue without waiting for the fault to be rectified or wasting CPU cycles while it determines that the fault is long-lasting.
+| State | Meaning |
+|---|---|
+| `closed` | Normal operation; calls pass and failures are counted. |
+| `open` | Tripped; calls are rejected until the reset timeout has passed. |
 
-> **Architectural Note**: In the ONEX Four-Node Architecture, circuit breakers are an **EFFECT node concern**. They guard I/O operations (HTTP calls, database queries, message queue publishing) which are the exclusive domain of EFFECT nodes. COMPUTE and REDUCER nodes must remain pure and should never directly interact with circuit breakers. If a COMPUTE or REDUCER node needs fault tolerance for an external dependency, that dependency access should be delegated to an EFFECT node that applies circuit breaker protection.
+In ONEX a circuit breaker belongs where I/O happens: in effect handlers and in the infrastructure clients (event bus, database, HTTP) they use. Compute and reducer logic does no I/O and has nothing to protect.
 
-### Key Features
+## How it works
 
-- **State Management**: CLOSED → OPEN → HALF_OPEN state transitions
-- **Comprehensive Metrics**: Real-time failure rates, response times, and request counts
-- **Fallback Support**: Graceful degradation with fallback functions
-- **Environment Configuration**: Fully configurable through environment variables
-- **Event System**: Extensible event handlers for monitoring and logging
-- **Async/Await Support**: Native asyncio support for modern Python applications
-- **Multiple Usage Patterns**: Function calls, context managers, and decorators
+### In omnibase_core: `ModelCircuitBreaker`
 
-## Quick Start
-
-### Basic Usage
-
-```
+```python
 from omnibase_core.models.configuration.model_circuit_breaker import ModelCircuitBreaker
+```
 
-# Create circuit breaker
-circuit_breaker = ExternalDependencyCircuitBreaker("payment-api")
+The methods are synchronous; none of them is a coroutine:
 
-async def call_payment_api(amount: float):
-    # Your external API call
-    async with httpx.AsyncClient() as client:
-        response = await client.post(
-            "https://api.payment.com/charge",
-            json={"amount": amount}
-        )
-        return response.json()
+- `should_allow_request()` returns whether a call may go ahead, and moves an `open` circuit to `half_open` once `timeout_seconds` has passed.
+- `record_success()` and `record_failure(correlation_id=None)` update the counters and the state.
 
-# Use circuit breaker
-async def process_payment(amount: float):
+A minimal use:
+
+```python
+breaker = ModelCircuitBreaker.create_fast_fail()
+
+if breaker.should_allow_request():
     try:
-        result = await circuit_breaker.call(
-            lambda: call_payment_api(amount)
-        )
-        return result
-    except CircuitBreakerException as e:
-        logger.warning(f"Payment service unavailable: {e}")
-        return {"status": "deferred", "message": "Payment will be processed later"}
+        result = call_dependency()
+        breaker.record_success()
+    except Exception:
+        breaker.record_failure()
+        raise
 ```
 
-## Core Components
+#### How the core effect path uses it
 
-> **Note**: The class names `ExternalDependencyCircuitBreaker` and `CircuitBreakerFactory` in the examples below are illustrative pattern implementations. The actual configuration model is `ModelCircuitBreaker` (from `omnibase_core.models.configuration.model_circuit_breaker`). Implement your own circuit breaker wrapper or use a third-party library (e.g., `circuitbreaker`, `aiobreaker`) with `ModelCircuitBreaker` for configuration.
+`MixinEffectExecution` (`omnibase_core/mixins/mixin_effect_execution.py`), which `NodeEffect` composes, applies a breaker when the effect input sets `circuit_breaker_enabled=True` (field of `ModelEffectInput`, default `False`). It keeps one `ModelCircuitBreaker` per `operation_id`, created with `create_resilient()`. Before each attempt it asks `should_allow_request()`; if the circuit is open it raises a `ModelOnexError` with code `RESOURCE_UNAVAILABLE` and the message "Circuit breaker is open". After an attempt it records a success or a failure.
 
-### ExternalDependencyCircuitBreaker
+### In omnibase_infra: `MixinAsyncCircuitBreaker`
 
-The main circuit breaker implementation with comprehensive features.
-
-```
-class ExternalDependencyCircuitBreaker:
-    def __init__(
-        self,
-        service_name: str,
-        config: ModelCircuitBreakerConfig | None = None
-    ):
-        """Initialize circuit breaker for a service."""
-        ...
-
-    async def call(
-        self,
-        func: Callable[[], Awaitable[T]],
-        fallback: Callable[[], Awaitable[T]] | None = None,
-        timeout: float | None = None
-    ) -> T:
-        """Execute function through circuit breaker."""
-        ...
+```python
+from omnibase_infra.mixins import MixinAsyncCircuitBreaker
 ```
 
-### Circuit Breaker States
+Infrastructure clients inherit this mixin; `EventBusKafka` (`omnibase_infra/event_bus/event_bus_kafka.py`) is one. Its model is simpler than core's: it counts consecutive failures, and a success in `closed` state resets the count.
 
-#### CLOSED State
-- **Normal operation** - All requests pass through
-- **Failure tracking** - Monitors failure rates and counts
-- **Transition trigger** - Opens when failure thresholds are exceeded
+Set it up once in the constructor, either with arguments or from a config model:
 
-#### OPEN State  
-- **Fail-fast operation** - Requests fail immediately
-- **Recovery timer** - Waits for recovery timeout before testing
-- **Transition trigger** - Moves to HALF_OPEN after timeout
-
-#### HALF_OPEN State
-- **Limited testing** - Allows small number of test requests
-- **Quick decisions** - Single failure returns to OPEN, successes move to CLOSED
-- **Transition triggers** - Success threshold closes circuit, any failure opens it
-
-### Configuration
-
-Environment-configurable circuit breaker settings:
-
+```python
+self._init_circuit_breaker(
+    threshold=5,
+    reset_timeout=60.0,
+    service_name="kafka.production",
+    transport_type=EnumInfraTransportType.KAFKA,
+    half_open_successes=1,
+    enable_active_recovery=True,
+)
+# or
+self._init_circuit_breaker_from_config(config)  # a ModelCircuitBreakerConfig
 ```
-from omnibase_core.models.configuration.model_circuit_breaker import ModelCircuitBreaker
 
-config = ModelCircuitBreakerConfig(
-    failure_threshold=5,          # Failures before opening
-    failure_rate_threshold=0.5,   # 50% failure rate threshold
-    minimum_request_threshold=10, # Min requests before rate calculation
-    recovery_timeout_seconds=60,  # Time before testing recovery
-    success_threshold=3,          # Successes needed to close
-    request_timeout_seconds=10.0, # Individual request timeout
-    exponential_backoff=True,     # Increase backoff on repeated failures
-    max_backoff_seconds=300       # Maximum backoff time
+- `_check_circuit_breaker` raises `InfraUnavailableError` while the circuit is open, carrying the transport type, operation, service name, correlation id, `circuit_state="open"` and `retry_after_seconds`. Once the reset timeout has passed it moves the circuit to half-open and lets the call through.
+- `_record_circuit_failure` opens the circuit when the failure count reaches `threshold`. A failure while half-open reopens it. Failures while already open do not extend the open period.
+- `_reset_circuit_breaker` records a success. While half-open, the circuit closes after `half_open_successes` successes.
+
+`ModelCircuitBreakerConfig` (`omnibase_infra.models.resilience`) has the fields `threshold` (default 5), `reset_timeout_seconds` (60.0), `service_name`, `transport_type`, `half_open_successes` (1, range 1 to 10) and `enable_active_recovery` (`True`). Its `from_env` class method reads two variables:
+
+```python
+config = ModelCircuitBreakerConfig.from_env(
+    service_name="kafka.production",
+    transport_type=EnumInfraTransportType.KAFKA,
+    prefix="ONEX_CB",  # the default
 )
 ```
 
-## Usage Patterns
+| Variable | Default | Allowed range |
+|---|---|---|
+| `{prefix}_THRESHOLD`, by default `ONEX_CB_THRESHOLD` | 5 | 1 to 1000 |
+| `{prefix}_RESET_TIMEOUT`, by default `ONEX_CB_RESET_TIMEOUT` | 60.0 seconds | 0 to 3600 |
 
-### 1. Function Call Pattern
+A value that cannot be parsed as a number raises `ProtocolConfigurationError`. `service_name` and `transport_type` are never read from the environment.
 
-```
-async def example_function_call():
-    circuit_breaker = ExternalDependencyCircuitBreaker("user-service")
+### Choosing between them
 
-    async def get_user(user_id: str):
-        # External API call
-        return await user_api.get(user_id)
+- Inside a contract-driven effect node, set `circuit_breaker_enabled` on the effect input and let the core effect path manage the breakers.
+- In an asynchronous infrastructure client, inherit `MixinAsyncCircuitBreaker`, configure it with `ModelCircuitBreakerConfig.from_env`, and handle `InfraUnavailableError` in callers.
 
-    try:
-        user = await circuit_breaker.call(
-            lambda: get_user("user-123")
-        )
-        return user
-    except CircuitBreakerException:
-        # Circuit is open - service is down
-        return {"id": "user-123", "name": "Anonymous"}
-```
+## Where it lives
 
-### 2. Fallback Pattern
+- `omnibase_core`: `omnibase_core.models.configuration.model_circuit_breaker` and the effect path in `omnibase_core/mixins/mixin_effect_execution.py`.
+- `omnibase_infra`: `omnibase_infra.mixins` and `omnibase_infra.models.resilience`.
 
-```
-async def example_with_fallback():
-    circuit_breaker = ExternalDependencyCircuitBreaker("recommendation-service")
+## Current limits
 
-    async def get_recommendations(user_id: str):
-        return await recommendation_api.get(user_id)
-
-    async def fallback_recommendations(user_id: str):
-        # Return cached or default recommendations
-        return await cache.get(f"recommendations:{user_id}", default=[])
-
-    # Circuit breaker will automatically use fallback when circuit is open
-    recommendations = await circuit_breaker.call(
-        lambda: get_recommendations("user-123"),
-        fallback=lambda: fallback_recommendations("user-123")
-    )
-
-    return recommendations
-```
-
-### 3. Context Manager Pattern
-
-```
-async def example_context_manager():
-    circuit_breaker = ExternalDependencyCircuitBreaker("analytics-service")
-
-    try:
-        async with circuit_breaker.protect(timeout=5.0) as cb:
-            # Perform external operation
-            result = await analytics_api.track_event("user_action", {"user_id": "123"})
-            cb.set_result(result)
-
-        print("Analytics event tracked successfully")
-    except CircuitBreakerException:
-        print("Analytics service unavailable - event cached locally")
-    except Exception as e:
-        print(f"Analytics tracking failed: {e}")
-```
-
-### 4. Environment-Based Configuration
-
-```
-import os
-
-# Set circuit breaker configuration via environment variables
-os.environ['CB_EMAIL_SERVICE_FAILURE_THRESHOLD'] = '3'
-os.environ['CB_EMAIL_SERVICE_FAILURE_RATE_THRESHOLD'] = '0.4'
-os.environ['CB_EMAIL_SERVICE_RECOVERY_TIMEOUT_SECONDS'] = '30'
-
-# Create circuit breaker with environment configuration
-circuit_breaker = CircuitBreakerFactory.create_from_environment(
-    "email-service",
-    prefix="CB_EMAIL_SERVICE"
-)
-```
-
-## Factory Methods
-
-### Pre-configured Circuit Breakers
-
-```
-from omnibase_core.models.configuration.model_circuit_breaker import ModelCircuitBreaker
-
-# Fast-fail circuit breaker - quick failure detection
-fast_cb = CircuitBreakerFactory.create_fast_fail("critical-service")
-# Config: failure_threshold=3, recovery_timeout=30s
-
-# Resilient circuit breaker - tolerates more failures
-resilient_cb = CircuitBreakerFactory.create_resilient("background-service")
-# Config: failure_threshold=10, recovery_timeout=120s, exponential_backoff=True
-
-# Environment-configured circuit breaker
-env_cb = CircuitBreakerFactory.create_from_environment("service-name")
-```
-
-## Metrics and Monitoring
-
-### Real-time Metrics
-
-```
-# Get current metrics
-metrics = circuit_breaker.get_metrics()
-
-print(f"State: {metrics.current_state}")
-print(f"Total requests: {metrics.total_requests}")
-print(f"Success rate: {metrics.get_success_rate():.2%}")
-print(f"Failure rate: {metrics.get_failure_rate():.2%}")
-print(f"Average response time: {metrics.average_response_time_ms:.1f}ms")
-print(f"State changes: {metrics.state_changes}")
-```
-
-### Event Handling
-
-```
-from omnibase_core.enums.enum_circuit_breaker_state import EnumCircuitBreakerState
-
-async def log_state_changes(cb, event, metrics):
-    if event == CircuitBreakerEvent.STATE_CHANGE:
-        logger.warning(f"Circuit breaker {cb.service_name} changed to {metrics.current_state}")
-
-async def alert_on_failures(cb, event, metrics):
-    if event == CircuitBreakerEvent.FAILURE:
-        if metrics.get_failure_rate() > 0.5:
-            await send_alert(f"High failure rate for {cb.service_name}")
-
-# Register event listeners
-circuit_breaker.add_event_listener(CircuitBreakerEvent.STATE_CHANGE, log_state_changes)
-circuit_breaker.add_event_listener(CircuitBreakerEvent.FAILURE, alert_on_failures)
-```
-
-### Global Registry
-
-```
-from omnibase_core.models.configuration.model_circuit_breaker import ModelCircuitBreaker
-
-# Register circuit breakers globally
-register_circuit_breaker("payment-api", payment_cb)
-register_circuit_breaker("user-service", user_cb)
-
-# Get circuit breaker by name
-cb = get_circuit_breaker("payment-api")
-
-# List all circuit breakers with status
-status_summary = list_circuit_breakers()
-for service, status in status_summary.items():
-    print(f"{service}: {status['state']} (failure rate: {status['failure_rate']:.1%})")
-```
-
-## Advanced Features
-
-### Exponential Backoff
-
-```
-config = ModelCircuitBreakerConfig(
-    recovery_timeout_seconds=60,
-    exponential_backoff=True,      # Enable exponential backoff
-    max_backoff_seconds=300        # Cap backoff at 5 minutes
-)
-
-circuit_breaker = ExternalDependencyCircuitBreaker("unreliable-service", config)
-
-# Backoff progression: 60s → 120s → 240s → 300s (capped)
-```
-
-### Slow Call Detection
-
-```
-config = ModelCircuitBreakerConfig(
-    slow_call_threshold_ms=5000,    # 5 second threshold
-    slow_call_rate_threshold=0.3    # 30% slow calls trigger opening
-)
-
-# Circuit will open if 30% of requests take longer than 5 seconds
-```
-
-### Manual Control
-
-```
-# Force circuit states for maintenance or testing
-await circuit_breaker.force_open()    # Force circuit open
-await circuit_breaker.force_close()   # Force circuit closed
-await circuit_breaker.reset()         # Reset all metrics and state
-```
-
-## Integration Examples
-
-### HTTP Client Integration
-
-```
-import httpx
-from omnibase_core.models.configuration.model_circuit_breaker import ModelCircuitBreaker
-
-class ResilientHTTPClient:
-    def __init__(self, base_url: str, service_name: str):
-        self.client = httpx.AsyncClient(base_url=base_url)
-        self.circuit_breaker = CircuitBreakerFactory.create_fast_fail(service_name)
-
-    async def get(self, path: str, **kwargs):
-        async def make_request():
-            response = await self.client.get(path, **kwargs)
-            response.raise_for_status()
-            return response.json()
-
-        return await self.circuit_breaker.call(make_request)
-
-    async def post(self, path: str, **kwargs):
-        async def make_request():
-            response = await self.client.post(path, **kwargs)
-            response.raise_for_status()
-            return response.json()
-
-        return await self.circuit_breaker.call(make_request)
-
-# Usage
-client = ResilientHTTPClient("https://api.example.com", "example-api")
-data = await client.get("/users/123")
-```
-
-### Database Integration
-
-```
-import asyncpg
-from omnibase_core.models.configuration.model_circuit_breaker import ModelCircuitBreaker
-
-class ResilientDatabase:
-    def __init__(self, dsn: str):
-        self.dsn = dsn
-        self.circuit_breaker = CircuitBreakerFactory.create_resilient("database")
-        self._pool = None
-
-    async def execute(self, query: str, *args):
-        async def db_operation():
-            if not self._pool:
-                self._pool = await asyncpg.create_pool(self.dsn)
-
-            async with self._pool.acquire() as conn:
-                return await conn.execute(query, *args)
-
-        return await self.circuit_breaker.call(db_operation)
-
-    async def fetch(self, query: str, *args):
-        async def db_operation():
-            if not self._pool:
-                self._pool = await asyncpg.create_pool(self.dsn)
-
-            async with self._pool.acquire() as conn:
-                return await conn.fetch(query, *args)
-
-        # Use fallback for read operations
-        async def cached_fallback():
-            # Return cached data or empty result
-            return []
-
-        return await self.circuit_breaker.call(
-            db_operation,
-            fallback=cached_fallback
-        )
-
-# Usage
-db = ResilientDatabase("postgresql://user:pass@localhost/db")
-users = await db.fetch("SELECT * FROM users WHERE active = $1", True)
-```
-
-### Message Queue Integration
-
-```
-from omnibase_core.models.configuration.model_circuit_breaker import ModelCircuitBreaker
-
-class ResilientMessagePublisher:
-    def __init__(self, queue_url: str):
-        self.queue_url = queue_url
-        self.circuit_breaker = ExternalDependencyCircuitBreaker("message-queue")
-        self.local_queue = []  # Fallback storage
-
-    async def publish(self, message: dict):
-        async def publish_to_queue():
-            # Your queue publishing logic
-            await queue_client.publish(message)
-            return {"status": "published"}
-
-        async def store_locally():
-            # Fallback - store message locally for later processing
-            self.local_queue.append(message)
-            return {"status": "queued_locally"}
-
-        return await self.circuit_breaker.call(
-            publish_to_queue,
-            fallback=store_locally
-        )
-
-    async def flush_local_queue(self):
-        """Process locally queued messages when service recovers"""
-        if self.circuit_breaker.get_state() == CircuitBreakerState.CLOSED:
-            for message in self.local_queue:
-                try:
-                    await self.publish(message)
-                except Exception:
-                    break  # Stop if service fails again
-            self.local_queue.clear()
-```
-
-## Best Practices
-
-### 1. Choose Appropriate Thresholds
-
-```
-# Fast-fail for critical services
-critical_config = ModelCircuitBreakerConfig(
-    failure_threshold=3,
-    failure_rate_threshold=0.3,
-    recovery_timeout_seconds=30
-)
-
-# Resilient for background services
-background_config = ModelCircuitBreakerConfig(
-    failure_threshold=10,
-    failure_rate_threshold=0.6,
-    recovery_timeout_seconds=120,
-    exponential_backoff=True
-)
-```
-
-### 2. Implement Meaningful Fallbacks
-
-```
-# Good - Provides degraded functionality
-async def get_user_recommendations(user_id: str):
-    async def primary():
-        return await ml_service.get_recommendations(user_id)
-
-    async def fallback():
-        # Return popular items or cached recommendations
-        return await cache.get_popular_items()
-
-    return await circuit_breaker.call(primary, fallback=fallback)
-
-# Bad - No graceful degradation
-async def process_payment(amount: float):
-    return await circuit_breaker.call(lambda: payment_api.charge(amount))
-    # No fallback - users can't complete purchases when service is down
-```
-
-### 3. Monitor Circuit Breaker Health
-
-```
-# Set up monitoring
-async def circuit_breaker_health_check():
-    unhealthy_services = []
-
-    for service, status in list_circuit_breakers().items():
-        if status['state'] == 'open':
-            unhealthy_services.append(service)
-        elif status['failure_rate'] > 0.1:  # 10% failure rate warning
-            logger.warning(f"High failure rate for {service}: {status['failure_rate']:.1%}")
-
-    if unhealthy_services:
-        await send_alert(f"Circuit breakers open: {unhealthy_services}")
-
-# Run periodically
-asyncio.create_task(circuit_breaker_health_check())
-```
-
-### 4. Use Environment Configuration
-
-```
-# production.env
-CB_PAYMENT_API_FAILURE_THRESHOLD=5
-CB_PAYMENT_API_RECOVERY_TIMEOUT_SECONDS=60
-CB_PAYMENT_API_EXPONENTIAL_BACKOFF=true
-
-# development.env  
-CB_PAYMENT_API_FAILURE_THRESHOLD=10
-CB_PAYMENT_API_RECOVERY_TIMEOUT_SECONDS=10
-CB_PAYMENT_API_EXPONENTIAL_BACKOFF=false
-
-# Application code
-payment_cb = CircuitBreakerFactory.create_from_environment("payment-api")
-```
-
-### 5. Handle Circuit Breaker Exceptions Appropriately
-
-```
-async def handle_user_request():
-    try:
-        result = await circuit_breaker.call(external_service_call)
-        return {"status": "success", "data": result}
-
-    except CircuitBreakerOpenException:
-        # Circuit is open - service is known to be down
-        logger.info("Service unavailable, using fallback")
-        return {"status": "degraded", "data": fallback_data}
-
-    except CircuitBreakerTimeoutException:
-        # Request timed out
-        logger.warning("Service timeout, request cancelled")
-        return {"status": "timeout", "message": "Request cancelled due to timeout"}
-
-    except Exception as e:
-        # Actual service error
-        logger.error(f"Service error: {e}")
-        return {"status": "error", "message": "Service temporarily unavailable"}
-```
-
-## Troubleshooting
-
-### Debug Circuit Breaker State
-
-```
-# Enable debug logging
-import logging
-logging.getLogger('your_module_name').setLevel(logging.DEBUG)  # Replace with actual module
-
-# Check circuit breaker state
-cb = get_circuit_breaker("my-service")
-metrics = cb.get_metrics()
-
-print(f"Service: {cb.service_name}")
-print(f"State: {metrics.current_state}")
-print(f"Configuration:")
-print(f"  Failure threshold: {cb.config.failure_threshold}")
-print(f"  Failure rate threshold: {cb.config.failure_rate_threshold}")
-print(f"  Recovery timeout: {cb.config.recovery_timeout_seconds}s")
-
-print(f"Metrics:")
-print(f"  Total requests: {metrics.total_requests}")
-print(f"  Success rate: {metrics.get_success_rate():.2%}")
-print(f"  In current window: {metrics.requests_in_window}")
-print(f"  Window failure rate: {metrics.get_failure_rate():.2%}")
-```
-
-### Common Issues
-
-#### Circuit Opens Too Quickly
-```
-# Problem: Circuit opens on first few failures
-# Solution: Increase minimum_request_threshold
-config = ModelCircuitBreakerConfig(
-    failure_threshold=5,
-    minimum_request_threshold=20  # Need 20 requests before evaluating
-)
-```
-
-#### Circuit Doesn't Open When Expected  
-```
-# Problem: Service is failing but circuit stays closed
-# Solution: Check failure rate threshold and request count
-config = ModelCircuitBreakerConfig(
-    failure_rate_threshold=0.3,  # Lower threshold (30%)
-    minimum_request_threshold=5  # Lower minimum requests
-)
-```
-
-#### Slow Recovery
-```
-# Problem: Circuit takes too long to test recovery
-# Solution: Reduce recovery timeout
-config = ModelCircuitBreakerConfig(
-    recovery_timeout_seconds=30,  # Test recovery sooner
-    exponential_backoff=False     # Disable backoff for faster recovery
-)
-```
-
-This comprehensive circuit breaker implementation provides robust fault tolerance for external dependencies while maintaining observability and configurability for various service interaction patterns.
+- **omnibase_infra.** The lock is an `asyncio.Lock`: it makes the mixin safe between coroutines on one event loop, not between threads.

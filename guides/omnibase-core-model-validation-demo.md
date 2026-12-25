@@ -38,8 +38,7 @@ model-validate/
 │   ├── baseline/         # 15 responses (all pass)
 │   └── candidate/        # 15 responses (3 fail)
 ├── invariants.yaml       # Validation rules
-├── contract.yaml         # Handler contract
-└── README.md             # This file
+└── contract.yaml         # Contract (declares the models; no handler is bound)
 ```
 
 ## Corpus Samples
@@ -100,11 +99,16 @@ From `invariants.yaml`:
 2. `response_014_borderline_content.json` - Confidence 0.62 < 0.70 threshold
 3. `response_015_negative_sentiment.json` - Wrong category (billing_refund vs technical_bug)
 
+Two responses (013, 014) fall below the confidence threshold. The third (015) clears it, at 0.73, but disagrees with the baseline response on category, which `invariants.yaml` does not check; compare it against the baseline response yourself.
+
 ## Models
 
 ### Input: ModelSupportTicket
 
 ```python
+from datetime import datetime
+
+from omnibase_core.enums import EnumCustomerTier, EnumSupportChannel
 from omnibase_core.models.demo.model_validate import ModelSupportTicket
 
 ticket = ModelSupportTicket(
@@ -120,6 +124,7 @@ ticket = ModelSupportTicket(
 ### Output: ModelSupportClassificationResult
 
 ```python
+from omnibase_core.enums import EnumSentiment, EnumSupportCategory
 from omnibase_core.models.demo.model_validate import ModelSupportClassificationResult
 
 result = ModelSupportClassificationResult(
@@ -135,6 +140,8 @@ result = ModelSupportClassificationResult(
 ```
 
 ## Running the Demo
+
+The corpus and mock responses are in the omnibase_core repository under `examples/demo/model-validate/`; clone it (see the [installation guide](omnibase-core-installation.md), Option B) and run the snippets from the repository root. The two models ship in the installed package.
 
 > **Path Resolution**: All relative paths in the examples below (e.g., `examples/demo/model-validate/...`) are resolved from the repository root directory. Run scripts from the repo root, or use absolute paths.
 
@@ -174,6 +181,8 @@ for json_file in responses_dir.glob("*.json"):
     else:
         print(f"PASS: {json_file.name}")
 ```
+
+This snippet applies the confidence rule only; the latency and `ticket_id` rules in the table above are not checked by it. Run against the candidate responses, it prints two FAIL lines (013 and 014).
 
 ## Use Cases
 

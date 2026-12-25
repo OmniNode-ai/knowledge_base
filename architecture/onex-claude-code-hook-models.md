@@ -16,20 +16,25 @@ refs: []
 
 # Claude Code Hooks Architecture
 
-**Why in core?** These hook models are part of the shared contract surface used by multiple repos (omnimemory, omniintelligence, etc.). They define the canonical event types for Claude Code integration.
+**Why in core?** These hook models are part of the shared contract surface used by multiple repos (omniclaude produces the events and omniintelligence consumes them). They define the canonical event types for Claude Code integration.
 
 ---
 
 ## Hook Event Types
 
-| Event | Purpose | Category |
-|-------|---------|----------|
-| `SESSION_START` | Session initialization | Lifecycle |
-| `USER_PROMPT_SUBMIT` | Prompt submission | Lifecycle |
-| `PRE_TOOL_USE` | Before tool execution | Agentic Loop |
-| `POST_TOOL_USE` | After tool execution | Agentic Loop |
-| `SUBAGENT_START/STOP` | Subagent lifecycle | Agentic Loop |
-| `STOP` | Session stopping | Lifecycle |
+| Event | Value | Purpose | Category |
+|-------|-------|---------|----------|
+| `SESSION_START` | `SessionStart` | Session initialization | Session lifecycle |
+| `SESSION_END` | `SessionEnd` | Session terminated | Session lifecycle |
+| `USER_PROMPT_SUBMIT` | `UserPromptSubmit` | Prompt submission | Prompt |
+| `PRE_TOOL_USE` | `PreToolUse` | Before tool execution | Agentic loop |
+| `PERMISSION_REQUEST` | `PermissionRequest` | Permission requested for a tool | Agentic loop |
+| `POST_TOOL_USE` | `PostToolUse` | After successful tool execution | Agentic loop |
+| `POST_TOOL_USE_FAILURE` | `PostToolUseFailure` | After failed tool execution | Agentic loop |
+| `SUBAGENT_START` / `SUBAGENT_STOP` | `SubagentStart` / `SubagentStop` | Subagent lifecycle | Agentic loop |
+| `NOTIFICATION` | `Notification` | Async notification, can occur at any point | Async |
+| `STOP` | `Stop` | Session stopping | Session lifecycle |
+| `PRE_COMPACT` | `PreCompact` | Before context compaction | Session lifecycle |
 
 ---
 
@@ -42,6 +47,7 @@ class ModelClaudeCodeHookEvent(BaseModel):
     correlation_id: UUID | None
     timestamp_utc: datetime  # Must be timezone-aware
     payload: ModelClaudeCodeHookEventPayload
+    agent_source: EnumAgentSource  # defaults to CLAUDE
 ```
 
 ---
@@ -49,7 +55,9 @@ class ModelClaudeCodeHookEvent(BaseModel):
 ## Lifecycle Flow
 
 ```
-SessionStart → UserPromptSubmit → [PreToolUse → PostToolUse]* → Stop → SessionEnd
+SessionStart → UserPromptSubmit → [PreToolUse → PermissionRequest → PostToolUse | PostToolUseFailure, SubagentStart/SubagentStop]* → Stop → PreCompact → SessionEnd
+
+Notification can occur at any point.
 ```
 
 ---
@@ -58,13 +66,14 @@ SessionStart → UserPromptSubmit → [PreToolUse → PostToolUse]* → Stop →
 
 | Purpose | Location |
 |---------|----------|
-| Hook event type enum | `src/omnibase_core/enums/hooks/enum_claude_code_hook_event_type.py` |
-| Hook event model | `src/omnibase_core/models/hooks/model_claude_code_hook_event.py` |
-| Hook payload model | `src/omnibase_core/models/hooks/model_claude_code_hook_event_payload.py` |
+| Hook event type enum | `src/omnibase_core/enums/hooks/claude_code/enum_claude_code_hook_event_type.py` |
+| Hook event model | `src/omnibase_core/models/hooks/claude_code/model_claude_code_hook_event.py` |
+| Hook payload model | `src/omnibase_core/models/hooks/claude_code/model_claude_code_hook_event_payload.py` |
 
 ---
 
 ## Related Documentation
 
-- ONEX Four-Node Architecture
-- Canonical Execution Shapes
+- [ONEX Four-Node Architecture](onex-four-node-architecture.md)
+- [Canonical Execution Shapes](onex-canonical-execution-shapes.md)
+- [Hook Data Flow](hook-data-flow.md)

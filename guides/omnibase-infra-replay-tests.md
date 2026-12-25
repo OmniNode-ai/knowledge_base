@@ -27,13 +27,16 @@ This test suite validates ONEX reducer replay behavior:
 
 | Test File | Description | Marker |
 |-----------|-------------|--------|
-| `test_reducer_replay_determinism.py` | Pure function determinism | `unit` |
-| `test_idempotent_replay.py` | Duplicate event handling | `unit` |
-| `test_state_reconstruction.py` | State rebuild from events | `unit` |
-| `test_out_of_order_events.py` | Out-of-order event handling | `unit` |
-| `test_snapshot_plus_tail.py` | Snapshot recovery patterns | `unit` |
-| `test_no_hidden_state.py` | Hidden state detection | `unit` |
-| `test_event_sequence_capture.py` | Event sequence logging | `unit` |
+| `test_reducer_replay_determinism.py` | Pure function determinism | `replay` |
+| `test_idempotent_replay.py` | Duplicate event handling | `replay` |
+| `test_state_reconstruction.py` | State rebuild from events | `replay` |
+| `test_out_of_order_events.py` | Out-of-order event handling | `replay` |
+| `test_snapshot_plus_tail.py` | Snapshot recovery patterns | `replay` |
+| `test_no_hidden_state.py` | Hidden state detection | `replay` |
+| `test_event_sequence_capture.py` | Event sequence logging | `replay` |
+| `test_replay_performance.py` | Replay throughput benchmarks of 500-5000 events | `replay`, `performance`, `slow` |
+| `test_topic_migration_replay_equivalence.py` | Old-topic and new-topic projection equivalence for topic migrations | `replay` |
+| `test_topic_provisioning_golden_chains.py` | Golden-chain replay of the per-contract topic provisioning boot sequence | `replay` |
 
 ## Running Tests
 
@@ -46,8 +49,8 @@ pytest tests/replay/ -v
 ### Run by Marker
 
 ```bash
-# All unit tests (replay tests use unit marker)
-pytest -m unit tests/replay/ -v
+# All replay tests
+pytest -m replay tests/replay/ -v
 ```
 
 ### Run Specific Test Files
@@ -87,9 +90,9 @@ pytest tests/replay/test_event_sequence_capture.py -v
 | `test_no_hidden_state.py` | ~1s |
 | `test_event_sequence_capture.py` | ~1s |
 
-**Total Suite**: ~7-10 seconds
+**Total, these seven files**: ~7-10 seconds. `test_replay_performance.py` adds slow benchmarks of 500-5000 events; deselect them with `-m 'not slow'`.
 
-**Note**: Replay tests are fast by design as they test pure reducer logic without I/O.
+**Note**: The reducer replay tests are fast by design as they test pure reducer logic without I/O.
 
 ## Key Concepts
 
@@ -131,7 +134,9 @@ For large event sequences:
 3. On recovery: load snapshot + replay tail events
 4. Reduces startup time vs. full replay
 
-## Test Fixtures (conftest.py)
+## Test Helpers and Fixtures
+
+The helper classes live in `tests/helpers/deterministic.py` and `tests/helpers/replay_utils.py`; the fixtures are in `tests/replay/conftest.py`.
 
 ### Deterministic Generators
 
@@ -234,5 +239,5 @@ def test_cross_instance_determinism(event_factory):
 
 ## Related Documentation
 
-- ONEX Architecture (`../../docs/architecture/`)
-- Reducer Pattern (`../../docs/patterns/`)
+- [Current node architecture](../architecture/current-node-architecture.md)
+- [Pure FSM reducer pattern](../architecture/onex-pure-fsm-reducer-pattern.md)

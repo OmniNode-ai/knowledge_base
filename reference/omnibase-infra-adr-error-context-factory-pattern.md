@@ -112,7 +112,9 @@ def with_correlation(
 - Unknown fields are rejected by Pydantic validation (`extra="forbid"`)
 - Runtime errors catch misuse; static analysis cannot
 
-**Valid fields**: `correlation_id`, `transport_type`, `operation`, `target_name`, `namespace`
+**Valid fields**: `correlation_id`, `transport_type`, `operation`, `target_name`, `namespace`, `suggested_resolution`, `retry_after_seconds`, `original_error_type`
+
+A second factory, `from_exception(exc, correlation_id=None, **kwargs)`, builds the context from an exception and records its class name in `original_error_type`.
 
 ### Two Patterns Coexist During Migration
 
@@ -137,7 +139,7 @@ context = ModelInfraErrorContext(
 
 ### Proposed Validator: `scripts/validate.py correlation_patterns`
 
-Following the existing `any_types` validator pattern, implement AST-based detection of anti-patterns.
+Following the existing `any_types` validator pattern, implement AST-based detection of anti-patterns. This validator is not implemented yet: `scripts/validate.py` has no `correlation_patterns` check.
 
 **Integration Points**:
 - **Pre-commit hook**: Add to `.pre-commit-config.yaml` alongside `any_types`

@@ -10,8 +10,6 @@ topics:
 refs: []
 ---
 
-<!-- Migrated from omnimarket:src/omnimarket/nodes/node_ticket_pipeline/README.md on 2026-09-01 -->
-
 # Ticket Pipeline Node
 
 This node manages the processing pipeline for tickets in the omnimarket system.
@@ -26,6 +24,8 @@ The current bounded market-owned slice wires:
 
 Later side-effect phases stop explicitly as `blocked/not_implemented` until they are wired.
 
+The full phase order is IDLE, PRE_FLIGHT, IMPLEMENT, LOCAL_REVIEW, CREATE_PR, TEST_ITERATE, CI_WATCH, PR_REVIEW, AUTO_MERGE, DONE, with FAILED (unrecoverable error or tripped circuit breaker) and BLOCKED (waiting on a human gate) reachable from any phase. The node subscribes to `onex.cmd.omnimarket.ticket-pipeline-start.v1` and publishes `onex.evt.omnimarket.ticket-pipeline-phase-transition.v1` and `onex.evt.omnimarket.ticket-pipeline-completed.v1`.
+
 ## Integration
 1. **Initiation**: Send a `ModelPipelineStartCommand` to begin processing
 2. **Event Handling**: Subscribe to `ModelPipelinePhaseEvent` for phase-by-phase updates
@@ -39,7 +39,7 @@ Later side-effect phases stop explicitly as `blocked/not_implemented` until they
   `skip_to`, `requested_at` (required). `model_config` sets `extra="forbid"`
   — unknown fields raise a validation error.
 - `ModelPipelinePhaseEvent`: Emitted during each processing phase
-- `ModelPipelineCompletedEvent`: Signals successful pipeline completion
+- `ModelPipelineCompletedEvent`: Signals that the pipeline reached a terminal phase (`done`, `failed` or `blocked`); check `final_phase` and `error_message`. With the current bounded slice, a run that reaches the later side-effect phases ends `blocked`
 - `ModelPipelineState`: Maintains current pipeline status
 
 ## Usage Example
@@ -56,5 +56,7 @@ command = ModelPipelineStartCommand(
     ticket_id="TEAM-1234",
     requested_at=datetime.now(UTC),
 )
-# Send command to HandlerTicketPipeline.run_executable_pipeline()
+# Send command to HandlerTicketPipeline.run_executable_pipeline(), which returns a
+# ModelPipelineExecutionReport (state, phase_results, phase_events, completed, stop_reason);
+# HandlerTicketPipeline.handle() returns only the completed event
 ```

@@ -16,6 +16,16 @@ OmniNode's public documentation: what the platform is, how to use it, and why it
 
 ---
 
+## Start here
+
+| If you want to | Read |
+|---|---|
+| Hand a coding task to a model you choose, and read the receipt (about 15 minutes) | [Delegation quickstart](guides/onex-plugin-quickstart.md) |
+| Connect your own service to OmniNode | [Connect your first service to OmniNode](guides/build-an-extension-effect-node.md): follow one request from the `onex` command to your service and back, then build, test and install the extension from an empty folder |
+| Check your service is healthy before a task is delegated | [Run a status check before delegating a task](guides/run-a-status-check-before-delegating.md): the next step after connecting your service |
+
+Every guide, in reading order: [Guides index](guides/README.md).
+
 ## What OmniNode is, and where it stands (as of 2026-10-17)
 
 OmniNode lets you hand coding-agent work to a model you choose: a model you run on your own machine or network, or a provider you pay for on your own API key. The model call goes from your machine to that model directly and never passes through OmniNode. Every run leaves a receipt naming the model that answered, and `onex metering` prices each run against a baseline model so you can see what the work cost and what it would have cost on the baseline. **OmniNode does not sell inference.** You pay your provider, or nobody if you run the model yourself.
@@ -24,11 +34,11 @@ It is for developers and teams who use coding agents such as Claude Code and wan
 
 **Shipped today**, from public MIT-licensed packages on PyPI, on your own machine, with no OmniNode account:
 
-- a one-line local install of the `onex` command (Apple Silicon Mac and Linux from wheels, Intel Mac from source);
+- a one-line local install of the `onex` command (Apple Silicon Mac and Linux from wheels; Intel Mac is not supported yet);
 - `onex delegate`, to your own model server or your own OpenRouter or GLM key;
 - a receipt for every run, naming the provider or server and the model;
 - `onex metering`, with spend measured against a baseline model;
-- `onex dashboard`, a local page showing each run and its receipt;
+- `onex dashboard`, a local page showing each run and its receipt (with `omninode-onex` 0.0.3, the command that opens it in a browser asks you to sign in first; the server itself runs without an account);
 - the Claude Code plugin `onex@omninode-tools`, which adds `/onex:delegate`.
 
 **In beta:** the beta for invited outside users exercises that same delegation path, from the same public quickstart.
@@ -101,6 +111,8 @@ Its `correctness_status` field records what the source document was found to be 
 **Evolution must be replayable.** Pivots capture the before and after state, including which assumptions were wrong and what operational pressure forced the change. Future contributors should be able to reconstruct the reasoning arc from first principles.
 
 ## Getting Started
+
+**New here? Follow the [Start here path](guides/README.md#start-here).** It lists the pages in reading order, with one line each on who it is for: what OmniNode is, supported platforms, connecting to the cloud, the delegation quickstart, the self-hosted quickstart, the interactive tutorials, then how OmniNode works and building on the runtime. The notes below say the same things in more words.
 
 **To try OmniNode, start with the [Delegation quickstart](guides/onex-plugin-quickstart.md).** It installs the `onex` tool, runs a first delegation to a model you choose, and shows the receipt, `onex metering`, the local dashboard and the Claude Code plugin, with what you should see at each step.
 

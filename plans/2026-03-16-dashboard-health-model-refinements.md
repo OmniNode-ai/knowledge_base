@@ -1,12 +1,14 @@
 ---
 type: plan
-status: historical
+status: completed
 date: "2026-03-16"
 title: "Dashboard health model refinements — not_applicable status and probe semantics"
 topics: [dashboard, health-model, probes, observability]
 ---
 
 # Omnidash Health Model Refinements — not_applicable status, envSync threshold, topicParity semantics
+
+> **Completed 2026-03-16** in the full-stack omnidash application. That application now lives on a legacy recovery branch; the current omnidash does not contain these probes or the health panel.
 
 **Goal:** Close three gaps left from the health-model epic: add `not_applicable` as a distinct health status for intentionally disabled features, relax the envSync staleness threshold from 1h to 24h for local dev, and update the topicParity probe to use subscription-parity semantics instead of contract-completeness semantics.
 

@@ -51,7 +51,9 @@ declared in that node's `metadata.yaml`.
 ## Root Dependencies With Node-Heavy Usage
 
 Some dependencies are mostly or entirely used by node packages but remain in the
-root package for current import safety:
+root package for current import safety. This list and the next one name the
+classification candidates, not the whole root dependency set: the root package
+also carries web, MCP, cloud and cryptography packages for runtime nodes.
 
 - `httpx`
 - `omnibase-infra`
@@ -65,7 +67,9 @@ careful classification before removal:
 
 - `aiokafka`
 - `asyncpg`
-- `onex-change-control`
+
+`onex-change-control` is not a root dependency; the nodes that use it declare it
+in their own `metadata.yaml`.
 
 ## Validation
 

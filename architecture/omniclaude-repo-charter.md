@@ -15,7 +15,8 @@ All business logic lives in omnimarket.
 ## Installed plugin versus repository scope
 
 The customer marketplace entry `onex@omninode-tools` selects `plugins/onex-delegate`,
-which ships only `/onex:delegate`, with no hooks or agents. The broader `plugins/onex`
+which ships one skill, `/onex:delegate`, and one prompt hook that is on while the plugin is
+enabled (`onex delegation off` turns it off), with no agents. The broader `plugins/onex`
 tree and the ownership inventory below describe repository capabilities; installing the
 customer plugin does not enable them. See the pinned marketplace and plugin manifests
 in the [public proof index](../reference/public-proof-index.md#published-install-and-plugin).

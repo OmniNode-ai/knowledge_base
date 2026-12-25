@@ -12,7 +12,7 @@ refs: []
 
 This document provides a high-level overview of the ONEX (OmniNode eXecution) architecture used in `omnibase_infra`.
 
-> _Node counts and the package-structure listing in this document were verified against code on this refresh: 109 `node_<name>/` directories and 107 `contract.yaml` files under `src/omnibase_infra/nodes/`._
+> _`omnibase_infra` ships roughly 190 `node_<name>/` directories under `src/omnibase_infra/nodes/`, each with its own `contract.yaml`. The package-structure listing in this document is not exhaustive._
 
 ## Design Philosophy
 
@@ -28,7 +28,7 @@ ONEX is built on three core principles:
 
 The following diagram shows the complete ONEX runtime architecture:
 
-**Diagram Description**: This ASCII diagram illustrates the complete ONEX runtime system. At the top, the Event Bus (Kafka) receives events on topics like introspection, registration, heartbeat, and commands. Events flow down to the Message Dispatch Engine, which routes them to orchestrators based on topic patterns. The Orchestrator Layer contains Registration, Workflow, and Custom orchestrators. Orchestrators route to the Handler Layer (containing HandlerNodeIntrospected and HandlerNodeAcked) and emit intents to the Reducer Layer (containing the Registration Reducer with FSM). The Reducer emits ModelIntents to the Effect Layer (Consul Effect and Postgres Effect), which interacts with external services: Consul, PostgreSQL, the secrets manager, and Kafka.
+**Diagram Description**: This ASCII diagram illustrates the complete ONEX runtime system. At the top, the Event Bus (Kafka) receives events on topics like introspection, registration, heartbeat, and commands. Events flow down to the Message Dispatch Engine, which routes them to orchestrators based on topic patterns. The Orchestrator Layer contains Registration, Workflow, and Custom orchestrators. Orchestrators route to the Handler Layer (containing HandlerNodeIntrospected and HandlerNodeRegistrationAcked) and emit intents to the Reducer Layer (containing the Registration Reducer with FSM). The Reducer emits ModelIntents to the Effect Layer (Postgres Effect), which interacts with external services: PostgreSQL, the secrets manager, and Kafka.
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
@@ -71,9 +71,6 @@ The following diagram shows the complete ONEX runtime architecture:
 │                            ┌─────────────────────┐                          │
 │                            │    EFFECT LAYER     │                          │
 │                            │  ┌───────────────┐  │                          │
-│                            │  │ Consul Effect │  │                          │
-│                            │  └───────────────┘  │                          │
-│                            │  ┌───────────────┐  │                          │
 │                            │  │ Postgres      │  │                          │
 │                            │  │ Effect        │  │                          │
 │                            │  └───────────────┘  │                          │
@@ -83,9 +80,9 @@ The following diagram shows the complete ONEX runtime architecture:
                                        ▼
                       ┌─────────────────────────────────┐
                       │      EXTERNAL SERVICES          │
-                      │  ┌─────────┐  ┌─────────────┐   │
-                      │  │ Consul  │  │ PostgreSQL  │   │
-                      │  └─────────┘  └─────────────┘   │
+                      │  ┌─────────────┐                │
+                      │  │ PostgreSQL  │                │
+                      │  └─────────────┘                │
                       │  ┌──────────┐  ┌─────────────┐   │
                       │  │ Secrets  │  │    Kafka    │   │
                       │  └──────────┘  └─────────────┘   │
@@ -98,7 +95,7 @@ The following diagram shows the complete ONEX runtime architecture:
 %%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#e3f2fd'}}}%%
 flowchart TB
     accTitle: ONEX Runtime System Architecture
-    accDescr: Complete system architecture diagram showing the ONEX runtime layers. Events flow from Kafka through the Message Dispatch Engine to Orchestrators, which route to Handlers and Reducers. Reducers emit Intents that are executed by Effect nodes, which interact with external services like Consul, PostgreSQL, the secrets manager, and Kafka.
+    accDescr: Complete system architecture diagram showing the ONEX runtime layers. Events flow from Kafka through the Message Dispatch Engine to Orchestrators, which route to Handlers and Reducers. Reducers emit Intents that are executed by Effect nodes, which interact with external services like PostgreSQL, the secrets manager, and Kafka.
 
     subgraph ONEX["ONEX Runtime"]
         subgraph EventBus["Event Bus (Kafka)"]
@@ -125,13 +122,11 @@ flowchart TB
         end
 
         subgraph EffectLayer["Effect Layer"]
-            CONSUL_EFF[Consul Effect]
             PG_EFF[Postgres Effect]
         end
     end
 
     subgraph External["External Services"]
-        CONSUL[(Consul)]
         PG[(PostgreSQL)]
         SECRETS[(Secrets Manager)]
         KAFKA[(Kafka)]
@@ -146,10 +141,8 @@ flowchart TB
     REG_ORCH -->|handler_routing| H_ACKED
     REG_ORCH -->|emit intents| RED
 
-    RED -->|ModelIntent| CONSUL_EFF
     RED -->|ModelIntent| PG_EFF
 
-    CONSUL_EFF --> CONSUL
     PG_EFF --> PG
     EffectLayer --> SECRETS
     EffectLayer --> KAFKA
@@ -244,7 +237,7 @@ validation_rules:
 
 **Example Use Cases**:
 - Database operations
-- Service discovery (Consul)
+- Registration persistence (PostgreSQL)
 - Secret management (the secrets manager)
 - HTTP API calls
 
@@ -268,7 +261,7 @@ ONEX processes events through four distinct phases. Understanding these phases i
 | **Phase 1** | Message Dispatch | Route incoming events to appropriate orchestrators | Message Dispatch Engine, Orchestrator |
 | **Phase 2** | Handler/Reducer Processing | Process events, compute state transitions, emit intents | Orchestrator, Handler, Reducer |
 | **Phase 3** | Effect Execution | Execute external I/O operations in parallel | Effect, External Services |
-| **Phase 4** | Ack Flow | Complete handshake, establish liveness tracking | Orchestrator, Handler |
+| **Phase 4** | Ack Flow | Explicit acknowledgment (retained for older runtimes), liveness tracking | Orchestrator, Handler |
 
 ### Phase 1: Message Dispatch
 
@@ -356,7 +349,7 @@ The orchestrator routes events to handlers for business logic processing. Handle
 
 Effect nodes execute intents by performing external I/O operations. Multiple effects can execute in parallel, with resilience patterns protecting against failures.
 
-**Diagram Description**: This ASCII diagram shows Phase 3 Effect Execution in detail. The Orchestrator receives intents from Phase 2 and dispatches them in parallel to Effect handlers. Each Effect handler checks its circuit breaker state, executes with retry logic, and performs the actual I/O operation against external services. On success, each handler returns a confirmation event. The Orchestrator aggregates all results to determine the next state: both succeeded leads to acceptance, partial failure leads to retry or compensation, and both failed leads to DLQ routing.
+**Diagram Description**: This ASCII diagram shows Phase 3 Effect Execution in detail. The Orchestrator receives intents from Phase 2 and dispatches them in parallel to Effect handlers. Each Effect handler checks its circuit breaker state, executes with retry logic, and performs the actual I/O operation against external services. On success, each handler returns a confirmation event. The Orchestrator aggregates all results to determine the next state: both succeeded leads to completion, partial failure leads to retry or compensation, and both failed leads to DLQ routing.
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
@@ -365,7 +358,7 @@ Effect nodes execute intents by performing external I/O operations. Multiple eff
 │                                                                  │
 │  ORCHESTRATOR receives intents from Phase 2:                    │
 │  ┌─────────────────────────────────────────────────────────┐   │
-│  │ intents = (consul_intent, postgres_intent, ...)          │   │
+│  │ intents = (postgres_intent, other_intent, ...)           │   │
 │  └─────────────────────────────────────────────────────────┘   │
 │                           │                                      │
 │                           │ parallel dispatch                    │
@@ -373,7 +366,7 @@ Effect nodes execute intents by performing external I/O operations. Multiple eff
 │           ▼                               ▼                      │
 │  ┌──────────────────┐          ┌──────────────────┐             │
 │  │ Effect Handler 1 │          │ Effect Handler 2 │             │
-│  │ (e.g., Consul)   │          │ (e.g., Postgres) │             │
+│  │ (e.g., Postgres) │          │ (second backend) │             │
 │  └──────────────────┘          └──────────────────┘             │
 │           │                               │                      │
 │  ┌────────┴────────┐          ┌───────────┴────────┐            │
@@ -388,7 +381,7 @@ Effect nodes execute intents by performing external I/O operations. Multiple eff
 │           ▼                               ▼                      │
 │  ┌──────────────────┐          ┌──────────────────┐             │
 │  │ External Service │          │ External Service │             │
-│  │ (Consul API)     │          │ (PostgreSQL)     │             │
+│  │ (PostgreSQL)     │          │ (second backend) │             │
 │  └──────────────────┘          └──────────────────┘             │
 │           │                               │                      │
 │           │ success                       │ success              │
@@ -403,7 +396,7 @@ Effect nodes execute intents by performing external I/O operations. Multiple eff
 │                           ▼                                      │
 │  ┌─────────────────────────────────────────────────────────┐   │
 │  │ ORCHESTRATOR aggregates results:                         │   │
-│  │ • Both succeeded → publish acceptance, proceed to Ack    │   │
+│  │ • Both succeeded → complete                              │   │
 │  │ • Partial failure → partial state (retry or compensate)  │   │
 │  │ • Both failed → failure state (DLQ routing)              │   │
 │  └─────────────────────────────────────────────────────────┘   │
@@ -416,7 +409,7 @@ Effect nodes execute intents by performing external I/O operations. Multiple eff
 | Pattern | Purpose | Implementation |
 |---------|---------|----------------|
 | **Circuit Breaker** | Prevent cascading failures | `MixinAsyncCircuitBreaker` with configurable threshold |
-| **Retry with Backoff** | Handle transient failures | Exponential backoff (2^n seconds, max 3 retries) |
+| **Retry with Backoff** | Handle transient failures | Exponential backoff (base 2, starting at 100 ms and capped at 5 s, max 3 retries in the registry effect) |
 | **Correlation Tracking** | Trace requests across services | `correlation_id` propagated through all operations |
 | **Partial Failure Handling** | Continue when one backend fails | Aggregate results, track partial state |
 | **DLQ Routing** | Handle persistent failures | Route failed intents to dead letter queue |
@@ -425,15 +418,17 @@ Effect nodes execute intents by performing external I/O operations. Multiple eff
 
 | Backend 1 | Backend 2 | Result State | Next Action |
 |-----------|-----------|--------------|-------------|
-| OK | OK | `complete` | Publish acceptance, proceed to ACK |
+| OK | OK | `complete` | Complete |
 | FAIL | OK | `partial` | Retry or compensate |
 | OK | FAIL | `partial` | Retry or compensate |
 | FAIL | FAIL | `failed` | Route to DLQ, alert operators |
 | SKIP (circuit open) | SKIP | `pending` | Wait for circuit reset |
 
+The registry effect has an `all_or_partial` aggregator that remains for effects with more than one backend; registration today runs a single PostgreSQL backend, so this table describes the generic aggregator.
+
 ### Phase 4: Ack Flow
 
-The ACK flow completes the handshake between the registering node and the infrastructure. This phase establishes liveness tracking to ensure nodes remain healthy.
+Registration is a one-step path: when a node's introspection event arrives, the reducer service moves it straight to ACTIVE and writes the projection. The explicit acknowledgment command (`onex.cmd.platform.node-registration-acked.v1`, handled by `HandlerNodeRegistrationAcked`) is retained for nodes parked in `ACCEPTED` or `AWAITING_ACK` from older runtimes; liveness is then kept by heartbeats that extend `liveness_deadline` by the liveness window (90 s by default). The diagram below shows that explicit acknowledgment path.
 
 **Diagram Description**: This ASCII diagram shows Phase 4 ACK Flow in detail. Step 1: The node receives the acceptance event from Phase 3. Step 2: The node sends an ACK command to the orchestrator. Step 3: The orchestrator routes to the ACK handler. Step 4: The handler verifies the current state is valid for ACK. Step 5: The handler calculates the liveness deadline. Step 6: The orchestrator publishes activation events. Step 7: The node is now ACTIVE and must send periodic heartbeats before the liveness deadline.
 
@@ -444,13 +439,13 @@ The ACK flow completes the handshake between the registering node and the infras
 │                                                                  │
 │  STEP 1: Node receives acceptance event from Phase 3            │
 │  ┌──────────────────┐         ┌────────────────────────┐       │
-│  │   ONEX Node      │ ◄────── │ Kafka: registration-   │       │
+│  │   ONEX Node      │ ◄────── │ node-registration-     │       │
 │  │   (awaiting ack) │         │        accepted.v1     │       │
 │  └──────────────────┘         └────────────────────────┘       │
 │                                                                  │
 │  STEP 2: Node sends ACK command                                 │
 │  ┌──────────────────┐         ┌────────────────────────┐       │
-│  │   ONEX Node      │ ──────► │ Kafka: registration-   │       │
+│  │   ONEX Node      │ ──────► │ node-registration-     │       │
 │  │   (sending ack)  │         │        acked.v1        │       │
 │  └──────────────────┘         └────────────────────────┘       │
 │                                           │                     │
@@ -470,7 +465,7 @@ The ACK flow completes the handshake between the registering node and the infras
 │                           │                                      │
 │  STEP 5: Calculate liveness deadline                            │
 │  ┌─────────────────────────────────────────────────────────┐   │
-│  │  liveness_deadline = timestamp + LIVENESS_WINDOW (30s)   │   │
+│  │  liveness_deadline = now + liveness interval (60s)       │   │
 │  │  Node must send heartbeat before deadline                │   │
 │  └─────────────────────────────────────────────────────────┘   │
 │                           │                                      │
@@ -491,10 +486,12 @@ The ACK flow completes the handshake between the registering node and the infras
 └─────────────────────────────────────────────────────────────────┘
 ```
 
+The topics shown are `onex.evt.platform.node-registration-accepted.v1` and `onex.cmd.platform.node-registration-acked.v1`.
+
 **Liveness Tracking Timeline**:
 
 ```
-T+0s         T+10s        T+20s        T+30s        T+40s
+T+0s         T+30s        T+60s        T+90s        T+120s
   │            │            │            │            │
   ▼            ▼            ▼            ▼            ▼
 ┌───┐       ┌───┐       ┌───┐       ┌───┐       ┌───┐
@@ -502,9 +499,9 @@ T+0s         T+10s        T+20s        T+30s        T+40s
 └───┘       └───┘       └───┘       └───┘       └───┘
   │                                   │
   │◄──────────────────────────────────┤ liveness_deadline
-          30 second window
+          90 second window (default)
 
-If no heartbeat by T+30s → LIVENESS_EXPIRED (terminal state)
+If no heartbeat before liveness_deadline → LIVENESS_EXPIRED (terminal state)
 ```
 
 **ACK Timeout Handling**:
@@ -512,8 +509,7 @@ If no heartbeat by T+30s → LIVENESS_EXPIRED (terminal state)
 | Scenario | Timeout | Next Action |
 |----------|---------|-------------|
 | ACK received on time | N/A | Node becomes ACTIVE |
-| ACK not received within 30s | ACK_TIMED_OUT | Retry ACK request or re-register |
-| Multiple ACK timeouts | After 3 retries | Mark as FAILED, alert operators |
+| ACK deadline passed | ACK_TIMED_OUT | Re-registered on the node's next introspection |
 
 **Error Handling in ACK Flow**:
 
@@ -575,7 +571,7 @@ flowchart TB
 
 #### ASCII Version
 
-**Diagram Description**: This ASCII diagram shows how intents flow from Reducers to Effect nodes. The Reducer receives an event, transitions its FSM state, and emits intents. Each intent is wrapped in a ModelIntent with intent_type="extension" and contains a payload with a specific routing key like "consul.register". The Effect Node receives the intent, executes via its handler, and returns a result. Finally, the External Service (Consul or PostgreSQL) performs the actual I/O operation.
+**Diagram Description**: This ASCII diagram shows how intents flow from Reducers to Effect nodes. The Reducer receives an event, transitions its FSM state, and emits intents. Each intent is wrapped in a ModelIntent with intent_type="extension" and contains a payload with a specific routing key like "postgres.upsert_registration". The Effect Node receives the intent, executes via its handler, and returns a result. Finally, the External Service (PostgreSQL) performs the actual I/O operation.
 
 ```
 ┌─────────────────────┐
@@ -584,7 +580,7 @@ flowchart TB
 └─────────────────────┘  3. Emits intent(s)
          │
          │ ModelIntent(intent_type="extension",
-         │             payload.intent_type="consul.register")
+         │             payload.intent_type="postgres.upsert_registration")
          ▼
 ┌─────────────────────┐
 │   Effect Node       │  4. Receives intent
@@ -594,7 +590,7 @@ flowchart TB
          ▼
 ┌─────────────────────┐
 │   External Service  │  7. Actual I/O operation
-│   (Consul/Postgres) │
+│   (PostgreSQL)      │
 └─────────────────────┘
 ```
 
@@ -603,13 +599,13 @@ flowchart TB
 ```mermaid
 flowchart TB
     accTitle: Intent Flow from Reducer to Effect
-    accDescr: Flow diagram showing how intents flow from Reducers to Effect nodes. The Reducer receives an event, transitions its FSM state, and emits intents wrapped in ModelIntent with an extension intent_type and a payload containing the specific routing key. Effect nodes receive the intent, execute via their handlers, and interact with external services like Consul or PostgreSQL.
+    accDescr: Flow diagram showing how intents flow from Reducers to Effect nodes. The Reducer receives an event, transitions its FSM state, and emits intents wrapped in ModelIntent with an extension intent_type and a payload containing the specific routing key. Effect nodes receive the intent, execute via their handlers, and interact with external services like PostgreSQL.
 
-    REDUCER[Reducer<br/>FSM-driven] -->|1. Receives event<br/>2. Transitions state<br/>3. Emits intents| INTENT["ModelIntent<br/>intent_type='extension'<br/>payload.intent_type='consul.register'"]
+    REDUCER[Reducer<br/>FSM-driven] -->|1. Receives event<br/>2. Transitions state<br/>3. Emits intents| INTENT["ModelIntent<br/>intent_type='extension'<br/>payload.intent_type='postgres.upsert_registration'"]
 
     INTENT --> EFFECT[Effect Node<br/>external I/O]
 
-    EFFECT -->|4. Receives intent<br/>5. Executes via handler<br/>6. Returns result| EXTERNAL[(External Service<br/>Consul/PostgreSQL)]
+    EFFECT -->|4. Receives intent<br/>5. Executes via handler<br/>6. Returns result| EXTERNAL[(External Service<br/>PostgreSQL)]
 
     EXTERNAL -->|7. Actual I/O operation| RESULT[Operation Complete]
 ```
@@ -650,7 +646,7 @@ Handlers implement business logic and are wired via contracts.
 
 ### ASCII Version
 
-**Diagram Description**: This ASCII diagram shows the Handler Plugin System architecture. A contract.yaml file declares handler routing rules that map event models to handler classes. The HandlerPluginLoader reads the contract, validates that handlers implement the required 5-method protocol (handler_type property, initialize, shutdown, handle, and describe), and registers them in a registry. The Handler Instance then provides these five required methods for runtime use.
+**Diagram Description**: This ASCII diagram shows the Handler Plugin System architecture. A contract.yaml file declares handler routing rules that map event models to handler classes. The HandlerPluginLoader reads the contract, validates that handlers implement the required five-member protocol (handler_type property, initialize, shutdown, execute, and describe), and registers them in a registry. The Handler Instance then provides these five required methods for runtime use.
 
 ```
 ┌───────────────────────────────────────────────────────────────┐
@@ -680,7 +676,7 @@ Handlers implement business logic and are wired via contracts.
 │  │   - handler_type (property)                              │  │
 │  │   - initialize(config) (async)                           │  │
 │  │   - shutdown() (async)                                   │  │
-│  │   - handle(envelope) (async)                             │  │
+│  │   - execute(request, operation_config) (async)           │  │
 │  │   - describe() (sync)                                    │  │
 │  └─────────────────────────────────────────────────────────┘  │
 │                                                                │
@@ -692,7 +688,7 @@ Handlers implement business logic and are wired via contracts.
 ```mermaid
 flowchart TB
     accTitle: Handler Plugin System Architecture
-    accDescr: Architecture diagram showing the Handler Plugin System. Contract.yaml files declare handler routing rules mapping event models to handler classes. The HandlerPluginLoader reads contracts, validates that handlers implement the required 5-method protocol, and registers them in a registry. Handler instances implement handler_type property, initialize, shutdown, handle, and describe methods.
+    accDescr: Architecture diagram showing the Handler Plugin System. Contract.yaml files declare handler routing rules mapping event models to handler classes. The HandlerPluginLoader reads contracts, validates that handlers implement the required 5-method protocol, and registers them in a registry. Handler instances implement handler_type property, initialize, shutdown, execute, and describe methods.
 
     subgraph Contract["contract.yaml"]
         ROUTING["handler_routing:<br/>  handlers:<br/>    - event_model: ModelIntrospectionEvent<br/>      handler: HandlerNodeIntrospected"]
@@ -708,7 +704,7 @@ flowchart TB
         M1["handler_type (property)"]
         M2["initialize(config) (async)"]
         M3["shutdown() (async)"]
-        M4["handle(envelope) (async)"]
+        M4["execute(request, operation_config) (async)"]
         M5["describe() (sync)"]
     end
 
@@ -730,11 +726,11 @@ flowchart TB
 
 ## Node Families
 
-`omnibase_infra` ships 109 node directories (107 `contract.yaml` files) under `src/omnibase_infra/nodes/`, verified against code on this refresh. The table below summarizes the **primary documented families** — a curated subset of 29 nodes detailed in [CURRENT_NODE_ARCHITECTURE.md](current-node-architecture.md). Additional node families not enumerated here include delegation/routing, merge-sweep, coding-agent, RSD scoring, scope extraction, and GitHub/Gmail effect integrations. Each family follows the EFFECT → COMPUTE → REDUCER → ORCHESTRATOR flow where applicable.
+`omnibase_infra` ships roughly 190 node directories under `src/omnibase_infra/nodes/`, each with its own `contract.yaml`. The table below summarizes the **primary documented families** — a curated subset of 29 nodes detailed in [CURRENT_NODE_ARCHITECTURE.md](current-node-architecture.md). Additional node families not enumerated here include delegation/routing, merge-sweep, coding-agent, RSD scoring, scope extraction, and GitHub/Gmail effect integrations. Each family follows the EFFECT → COMPUTE → REDUCER → ORCHESTRATOR flow where applicable.
 
 | Family | Node Count | Purpose |
 |--------|-----------|---------|
-| **Registration** | 7 | Node lifecycle: introspection, FSM state, Consul + PostgreSQL backends, contract registry |
+| **Registration** | 7 | Node lifecycle: introspection, FSM state, PostgreSQL backend, contract registry |
 | **Validation Pipeline** | 5 | Pattern candidate validation: plan, execute, adjudicate, tier promotion, audit ledger |
 | **LLM** | 3 | Provider-agnostic inference, batch embeddings, A/B baseline comparison |
 | **Session Lifecycle** | 4 | Pipeline run FSM, filesystem state, authorization gate, intent graph storage |
@@ -747,11 +743,11 @@ See [CURRENT_NODE_ARCHITECTURE.md](current-node-architecture.md) for the documen
 
 ## `src/omnibase_infra/` Package Structure
 
-The top-level package directories and their roles:
+Principal top-level package directories and their roles (not exhaustive):
 
 ```
 src/omnibase_infra/
-├── adapters/           # Protocol adapter implementations (Kafka, Consul, the secrets manager, HTTP)
+├── adapters/           # Protocol adapter implementations (Kafka, the secrets manager, HTTP)
 ├── capabilities/       # Capability registry and lookup
 ├── cli/                # CLI entry points and commands
 ├── clients/            # HTTP/gRPC client wrappers
@@ -764,13 +760,13 @@ src/omnibase_infra/
 ├── errors/             # Error hierarchy (RuntimeHostError and subclasses)
 ├── event_bus/          # EventBusKafka, EventBusInmemory implementations
 ├── gateway/            # API gateway and routing
-├── handlers/           # Shared handler implementations (DB, HTTP, Consul, the secrets manager, etc.)
+├── handlers/           # Shared handler implementations (DB, HTTP, the secrets manager, etc.)
 ├── idempotency/        # Idempotency key management
 ├── infrastructure/     # Infrastructure service adapters
 ├── migrations/         # Database schema migrations
 ├── mixins/             # MixinAsyncCircuitBreaker and other reusable mixins
 ├── models/             # Shared Pydantic models (not node-specific)
-├── nodes/              # 109 ONEX node directories (see CURRENT_NODE_ARCHITECTURE.md)
+├── nodes/              # ~190 ONEX node directories (see CURRENT_NODE_ARCHITECTURE.md)
 ├── observability/      # Metrics, tracing, structured logging
 ├── plugins/            # Plugin loader system (HandlerPluginLoader)
 ├── projectors/         # Projection reader/writer implementations
@@ -791,15 +787,15 @@ src/omnibase_infra/
 
 ### ASCII Version
 
-**Diagram Description**: This ASCII diagram shows the three-layer package dependency structure. At the top, omnibase_infra contains infrastructure implementations including handlers (Consul, DB, the secrets manager, HTTP, LLM, Slack), nodes (109 node directories; see CURRENT_NODE_ARCHITECTURE.md), and runtime (RuntimeHostProcess, Dispatchers, Loaders). It depends on omnibase_spi (middle layer), which provides Service Provider Interface protocols like ProtocolHandler, ProtocolDispatcher, and ProtocolProjectionReader. Both depend on omnibase_core (bottom layer), which provides core models and base classes including NodeEffect, NodeCompute, NodeReducer, NodeOrchestrator, ModelONEXContainer, and core enums.
+**Diagram Description**: This ASCII diagram shows the three-layer package dependency structure. At the top, omnibase_infra contains infrastructure implementations including handlers (DB, the secrets manager, HTTP, LLM, Slack), nodes (roughly 190 node directories; see CURRENT_NODE_ARCHITECTURE.md), and runtime (RuntimeHostProcess, Dispatchers, Loaders). It depends on omnibase_spi (middle layer), which provides Service Provider Interface protocols like ProtocolHandler and ProtocolProjectionReader (the message-dispatcher protocol, ProtocolMessageDispatcher, lives in omnibase_infra). Both depend on omnibase_core (bottom layer), which provides core models and base classes including NodeEffect, NodeCompute, NodeReducer, NodeOrchestrator, ModelONEXContainer, and core enums.
 
 ```
 ┌─────────────────────────────────────────────────┐
 │              omnibase_infra                      │
 │   Infrastructure implementations                 │
-│   - Handlers (Consul, DB, the secrets manager, HTTP,      │
+│   - Handlers (DB, the secrets manager, HTTP,              │
 │               LLM, Slack, Filesystem)           │
-│   - Nodes (109 node directories)                │
+│   - Nodes (~190 node directories)               │
 │   - Runtime (RuntimeHostProcess, Dispatchers,   │
 │              Topic Provisioner, Config Discovery)│
 └─────────────────────────────────────────────────┘
@@ -810,7 +806,6 @@ src/omnibase_infra/
 │               omnibase_spi                       │
 │   Service Provider Interface (protocols)         │
 │   - ProtocolHandler                              │
-│   - ProtocolDispatcher                           │
 │   - ProtocolProjectionReader                     │
 └─────────────────────────────────────────────────┘
                       │
@@ -831,20 +826,19 @@ src/omnibase_infra/
 ```mermaid
 flowchart TB
     accTitle: ONEX Package Layering
-    accDescr: Dependency diagram showing the three-layer package architecture. omnibase_infra at the top contains infrastructure implementations including handlers for Consul, DB, the secrets manager, HTTP, LLM, and Slack, plus 109 node directories and the RuntimeHostProcess. It depends on omnibase_spi which provides Service Provider Interface protocols. Both depend on omnibase_core at the bottom which provides core models and base classes.
+    accDescr: Dependency diagram showing the three-layer package architecture. omnibase_infra at the top contains infrastructure implementations including handlers for DB, the secrets manager, HTTP, LLM, and Slack, plus roughly 190 node directories and the RuntimeHostProcess. It depends on omnibase_spi which provides Service Provider Interface protocols. Both depend on omnibase_core at the bottom which provides core models and base classes.
 
     subgraph INFRA["omnibase_infra"]
         I1[Infrastructure implementations]
-        I2["Handlers (Consul, DB, the secrets manager, HTTP, LLM, Slack, Filesystem)"]
-        I3["Nodes (109 node dirs — Registration, Validation, LLM,\nDelegation/Routing, Merge-Sweep, Coding-Agent, RSD, Ledger, RRH, ...)"]
+        I2["Handlers (DB, the secrets manager, HTTP, LLM, Slack, Filesystem)"]
+        I3["Nodes (~190 node dirs — Registration, Validation, LLM,\nDelegation/Routing, Merge-Sweep, Coding-Agent, RSD, Ledger, RRH, ...)"]
         I4["Runtime (RuntimeHostProcess, Dispatchers, Loaders,\nTopic Provisioner, Config Discovery)"]
     end
 
     subgraph SPI["omnibase_spi"]
         S1[Service Provider Interface<br/>protocols]
         S2[ProtocolHandler]
-        S3[ProtocolDispatcher]
-        S4[ProtocolProjectionReader]
+        S3[ProtocolProjectionReader]
     end
 
     subgraph CORE["omnibase_core"]

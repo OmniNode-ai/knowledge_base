@@ -146,23 +146,30 @@ scoped_service = await registry.resolve_service(
 #### Workflow Orchestration
 
 ```python
-from omnibase_spi.protocols.workflow_orchestration import ProtocolWorkflowOrchestrator
+from omnibase_spi.protocols.workflow_orchestration import ProtocolWorkflowManageable
 
-# Initialize orchestrator
-orchestrator: ProtocolWorkflowOrchestrator = get_workflow_orchestrator()
+# Initialize workflow manager
+workflow_manager: ProtocolWorkflowManageable = get_workflow_manager()
+
+instance_id = UUID("123e4567-e89b-12d3-a456-426614174000")
+
+# Create the workflow instance (correlation_metadata is a ProtocolMetadata value)
+snapshot = await workflow_manager.create_workflow_instance(
+    workflow_type="order-processing",
+    instance_id=instance_id,
+    initial_context={"order_id": "ORD-12345"},
+    correlation_metadata=correlation_metadata,
+)
 
 # Start workflow
-workflow = await orchestrator.start_workflow(
+started = await workflow_manager.start_workflow_execution(
     workflow_type="order-processing",
-    instance_id=UUID("123e4567-e89b-12d3-a456-426614174000"),
-    initial_data={"order_id": "ORD-12345"}
+    instance_id=instance_id,
+    execution_context={"order_id": "ORD-12345"},
 )
 
 # Monitor workflow state
-state = await orchestrator.get_workflow_state(
-    "order-processing",
-    UUID("123e4567-e89b-12d3-a456-426614174000")
-)
+state = await workflow_manager.get_workflow_state("order-processing", instance_id)
 ```
 
 #### Event Bus Integration
@@ -180,25 +187,17 @@ from omnibase_spi.protocols.types.protocol_event_bus_types import ProtocolEventM
 provider: ProtocolEventBusProvider = get_event_bus_provider()
 event_bus = await provider.get_event_bus(environment="prod", group="order-service")
 
-# Publish events
-await event_bus.publish(
-    topic="user-events",
-    key=b"user-12345",
-    value=b'{"action": "user_created", "user_id": "12345"}',
-    headers={"event_type": "user_created", "correlation_id": str(uuid4())}
-)
+# Publish events: publish() takes a single ProtocolEventMessage
+# (topic, key, value, headers, offset, partition, ack())
+event: ProtocolEventMessage = build_user_created_event()
+await event_bus.publish(event)
 
 # Option 2: Context manager pattern (recommended for scoped operations)
 context_manager: ProtocolEventBusContextManager = get_event_bus_context_manager()
 
 async with context_manager as event_bus:
     # Connection established on enter
-    await event_bus.publish(
-        topic="order-events",
-        key=None,
-        value=b'{"order_id": "ORD-123"}',
-        headers={"event_type": "order_created"}
-    )
+    await event_bus.publish(order_created_event)
     # Cleanup handled on exit (even if exception occurs)
 ```
 
@@ -209,7 +208,7 @@ When implementing a custom event bus provider:
 ```python
 from omnibase_spi.protocols.event_bus import (
     ProtocolEventBusProvider,
-    ProtocolEventBusService,
+    ProtocolEventBusBase,
 )
 
 class KafkaEventBusProvider:
@@ -217,7 +216,7 @@ class KafkaEventBusProvider:
 
     def __init__(self, bootstrap_servers: list[str]):
         self._servers = bootstrap_servers
-        self._instances: dict[str, ProtocolEventBusService] = {}
+        self._instances: dict[str, ProtocolEventBusBase] = {}
         self._default_env = "local"
         self._default_group = "default"
 
@@ -225,7 +224,7 @@ class KafkaEventBusProvider:
         self,
         environment: str | None = None,
         group: str | None = None,
-    ) -> ProtocolEventBusService:
+    ) -> ProtocolEventBusBase:
         env = environment or self._default_env
         grp = group or self._default_group
         key = f"{env}:{grp}"
@@ -239,7 +238,7 @@ class KafkaEventBusProvider:
         environment: str,
         group: str,
         config: dict[str, object] | None = None,
-    ) -> ProtocolEventBusService:
+    ) -> ProtocolEventBusBase:
         # Create new Kafka client with configuration
         return KafkaEventBus(
             bootstrap_servers=self._servers,
@@ -248,7 +247,7 @@ class KafkaEventBusProvider:
             **(config or {})
         )
 
-    async def close_all(self) -> None:
+    async def close_all(self, timeout_seconds: float | None = None) -> None:
         for bus in self._instances.values():
             await bus.close()
         self._instances.clear()
@@ -271,7 +270,7 @@ assert isinstance(provider, ProtocolEventBusProvider)
 ```python
 from omnibase_spi.protocols.event_bus import (
     ProtocolEventBusContextManager,
-    ProtocolEventBusService,
+    ProtocolEventBusBase,
 )
 
 class KafkaEventBusContextManager:
@@ -279,9 +278,9 @@ class KafkaEventBusContextManager:
 
     def __init__(self, config: dict[str, str]):
         self._config = config
-        self._event_bus: ProtocolEventBusService | None = None
+        self._event_bus: ProtocolEventBusBase | None = None
 
-    async def __aenter__(self) -> ProtocolEventBusService:
+    async def __aenter__(self) -> ProtocolEventBusBase:
         # Initialize and connect
         self._event_bus = KafkaEventBus(
             bootstrap_servers=self._config["bootstrap_servers"].split(","),
@@ -348,29 +347,24 @@ from omnibase_spi.protocols.mcp import ProtocolMCPRegistry
 # Initialize MCP registry
 mcp_registry: ProtocolMCPRegistry = get_mcp_registry()
 
-# Register subsystem
+# Register subsystem. subsystem_metadata and tool_definition are objects that
+# satisfy ProtocolMCPSubsystemMetadata (subsystem_id, name, subsystem_type,
+# version, description, base_url, health_endpoint, ...) and
+# ProtocolMCPToolDefinition.
 registration_id = await mcp_registry.register_subsystem(
-    subsystem_metadata=ProtocolMCPSubsystemMetadata(
-        subsystem_id="llm-subsystem-1",
-        subsystem_type="llm",
-        host="<onex-host>",
-        port=8080
-    ),
-    tools=[
-        ProtocolMCPToolDefinition(
-            tool_name="text_generation",
-            tool_type="function",
-            description="Generate text using LLM"
-        )
-    ],
-    api_key="mcp-api-key-12345"
+    subsystem_metadata=subsystem_metadata,
+    tools=[tool_definition],
+    api_key="mcp-api-key-12345",
+    configuration=None,
 )
 
 # Execute tool
 result = await mcp_registry.execute_tool(
     tool_name="text_generation",
     parameters={"prompt": "Hello world"},
-    correlation_id=UUID("req-abc123")
+    correlation_id=uuid4(),
+    timeout_seconds=None,
+    preferred_subsystem=None,
 )
 ```
 
@@ -452,44 +446,26 @@ from omnibase_spi.protocols.event_bus import ProtocolDLQHandler
 # Get DLQ handler
 dlq_handler: ProtocolDLQHandler = get_dlq_handler()
 
+# Start monitoring all *.dlq topics
+await dlq_handler.start()
+
 async def process_event_with_error_handling(
     message: ProtocolEventMessage
 ) -> None:
-    try:
-        # Process the event
-        await process_business_logic(message)
-        await message.ack()
+    await process_business_logic(message)
+    await message.ack()
 
-    except ValidationError as e:
-        # Non-retryable error - send directly to DLQ
-        await dlq_handler.handle_failed_message(
-            message=message,
-            error=e,
-            retry_count=0,  # Skip retries
-        )
+# Check DLQ status for monitoring
+summary = await dlq_handler.get_dlq_summary()
+print(f"Status: {summary['alert_status']}")
+print(f"Total messages: {summary['total_messages']}")
 
-    except TransientError as e:
-        # Retryable error - handle with retry logic
-        result = await dlq_handler.handle_failed_message(
-            message=message,
-            error=e,
-            retry_count=message.retry_count or 0,
-        )
+# Republish failed events from a DLQ topic to their original topics
+results = await dlq_handler.reprocess_dlq(dlq_topic="order-events.dlq", limit=100)
+print(f"Reprocessed: {results['messages_reprocessed']}")
+print(f"Failed: {results['messages_failed']}")
 
-        if result.retry_eligible:
-            # Will be retried automatically
-            await message.nack(requeue=True)
-        else:
-            # Max retries exceeded, sent to DLQ
-            await message.ack()
-
-# Analyze failure patterns for monitoring
-failure_analysis = await dlq_handler.analyze_failure_patterns(
-    topic="order-events",
-    time_range_hours=24
-)
-print(f"Top failure reason: {failure_analysis.top_failure_reason}")
-print(f"Failure rate: {failure_analysis.failure_rate}%")
+await dlq_handler.stop()
 ```
 
 #### Retry with Exponential Backoff
@@ -499,27 +475,26 @@ from omnibase_spi.protocols.event_bus import ProtocolEventPublisher
 
 publisher: ProtocolEventPublisher = get_event_publisher()
 
-# Publish with automatic retry and exponential backoff
-success = await publisher.publish_with_retry(
-    topic="critical-events",
-    message=critical_message,
-    max_retries=5,
-    backoff_ms=1000,  # Initial backoff, doubles each retry
+# publish() applies retry and circuit-breaker handling and returns False on failure
+success = await publisher.publish(
+    event_type="omninode.orders.critical.v1",
+    payload={"order_id": "ORD-123"},
+    correlation_id=str(uuid4()),
 )
 
 if not success:
-    # All retries exhausted, handle failure
+    # Publishing failed, handle failure
     await handle_publish_failure(critical_message)
 ```
 
 ## API Reference
 
-- **`Core Protocols` (in the omnibase_spi repository)** - System fundamentals
-- **`Container Protocols` (in the omnibase_spi repository)** - Dependency injection
-- **`Workflow Orchestration` (in the omnibase_spi repository)** - Event-driven FSM
-- **`MCP Integration` (in the omnibase_spi repository)** - Multi-subsystem coordination
-- **`Event Bus` (in the omnibase_spi repository)** - Distributed messaging
-- **`Memory Management` (in the omnibase_spi repository)** - Memory operations
+- **`docs/api-reference/CORE.md` (in the omnibase_spi repository)** - System fundamentals
+- **`docs/api-reference/CONTAINER.md` (in the omnibase_spi repository)** - Dependency injection
+- **`docs/api-reference/WORKFLOW-ORCHESTRATION.md` (in the omnibase_spi repository)** - Event-driven FSM
+- **`docs/api-reference/MCP.md` (in the omnibase_spi repository)** - Multi-subsystem coordination
+- **`docs/api-reference/EVENT-BUS.md` (in the omnibase_spi repository)** - Distributed messaging
+- **`docs/api-reference/MEMORY.md` (in the omnibase_spi repository)** - Memory operations
 
 ## See Also
 
@@ -542,4 +517,4 @@ For term definitions, see the [Glossary](../reference/omnibase-spi-glossary.md).
 
 ---
 
-*For detailed protocol documentation, see the `API Reference` (in the omnibase_spi repository).*
+*For detailed protocol documentation, see `docs/api-reference/README.md` (in the omnibase_spi repository).*

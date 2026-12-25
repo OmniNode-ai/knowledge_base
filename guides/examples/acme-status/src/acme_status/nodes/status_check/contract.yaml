@@ -1,0 +1,34 @@
+name: status_check
+node_type: EFFECT_GENERIC
+contract_version: {major: 1, minor: 0, patch: 0}
+node_version: {major: 0, minor: 1, patch: 0}
+
+input_model: acme_status.nodes.status_check.models.model_status_check_input.ModelStatusCheckInput
+output_model: acme_status.nodes.status_check.models.model_status_check_output.ModelStatusCheckOutput
+
+handler:
+  module: acme_status.nodes.status_check.handlers.handler_status_check
+  class: HandlerStatusCheck
+  input_model: acme_status.nodes.status_check.models.model_status_check_input.ModelStatusCheckInput
+handler_routing:
+  default_handler: acme_status.nodes.status_check.handlers.handler_status_check:HandlerStatusCheck
+
+terminal_event: onex.evt.acme_status.status_check-completed.v1
+event_bus:
+  subscribe_topics:
+    - onex.cmd.acme_status.status_check-requested.v1
+  publish_topics:
+    - onex.evt.acme_status.status_check-completed.v1
+
+descriptor:
+  node_archetype: effect
+  purity: impure
+  runtime_profiles: [effects]
+  idempotent: false
+  timeout_ms: 30000
+
+required_env:
+  - name: ACME_STATUS_URL
+    description: Base URL of the status service; no default
+handler_dependencies:
+  - acme_status.protocols.protocol_status_source.ProtocolStatusSource

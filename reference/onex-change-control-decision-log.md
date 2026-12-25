@@ -8,6 +8,8 @@ refs: []
 ---
 
 > **Source**: onex_change_control `docs/design/DECISION_LOG.md`. Migrated to the knowledge base 2026-09-02.
+>
+> `onex_change_control` is being retired: the `omnibase_core` layer contract states that it "requires only omnibase-core and is being retired". This log is kept as history, and D-001, D-005 and D-006 below no longer describe how contracts are validated today.
 
 ## Decision Log (ONEX Change Control)
 
@@ -56,6 +58,7 @@ Consequences:
 
 Decision: D-001 Repo canonicality and ownership
 Status: Accepted
+Current state: Superseded in practice. Contracts are validated by the `omnibase_core` model (`omnibase_core.models.ticket.model_ticket_contract.ModelTicketContract`) rather than against schemas pinned from `onex_change_control`.
 Owner: OmniNode / ONEX
 Date: 2025-12-19
 
@@ -91,6 +94,7 @@ Consequences:
 
 Decision: D-006 Contract schema model source-of-truth location
 Status: Reconsidered
+Current state: Superseded in practice. The ticket contract and day-close models are owned by `omnibase_core` (`omnibase_core.models.ticket.model_ticket_contract.ModelTicketContract`, `omnibase_core.models.governance.model_day_close.ModelDayClose`), and the contract-validation workflow of each repository that has one validates `contracts/<ticket_id>.yaml` with the installed `omnibase_core` model rather than a composite action from `onex_change_control`.
 Owner: OmniNode / ONEX
 Date: 2025-12-19
 
@@ -146,7 +150,7 @@ Options considered:
 
 Decision:
 Option C. **Dependency order is: `omnibase_core` → `omnibase_spi` → `omnibase_infra`**.
-Core is the package dependency distributed via Poetry release.
+Core is the package dependency, distributed as a PyPI package built with hatchling and resolved with uv.
 
 Enforcement implications:
 - `omnibase_core` MUST NOT depend on `omnibase_infra` (directly or transitively).
@@ -266,6 +270,7 @@ Consequences:
 
 Decision: D-005 Central Contract Location in onex_change_control
 Status: Accepted
+Current state: Superseded in practice. The composite action is no longer called; each repository that validates contracts does so with the installed `omnibase_core` model.
 Owner: OmniNode / ONEX
 Date: 2026-03-08
 Supersedes: Provisional per-repo decision recorded 2025-12-19

@@ -1,6 +1,6 @@
 ---
 type: guide
-status: current
+status: stale
 date: "2026-09-02"
 title: "Handler Integration Tests"
 topics: [omnibase-infra, handler, integration, tests]
@@ -10,6 +10,8 @@ refs: []
 <!-- Migrated from omnibase_infra:tests/integration/handlers/README.md on 2026-09-02. -->
 
 # Handler Integration Tests
+
+> **Stale: this page describes the handler integration tests of `omnibase_infra` as they were, and is kept for reference.** The Consul and Vault handlers it covers have been removed and the HTTP handler is now `HandlerHttpRest`; the current tests are in `tests/integration/handlers/` in the `omnibase_infra` repository.
 
 Integration tests for ONEX infrastructure handlers (Database, Consul, Vault, HTTP).
 

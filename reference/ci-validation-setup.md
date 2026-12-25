@@ -11,10 +11,10 @@ refs: []
 
 How to add markdown link validation to an ONEX repository.
 
-**Source**: omnibase_core `docs/standards/CI_VALIDATION_SETUP.md`. Verified live against
-omnibase_core@dev 2026-08-25: the `onex-validate-links` console-script entry point, the
-pre-commit hook, `.github/workflows/validate-docs.yml`, and `.markdown-link-check.json` all
-exist as described — no drift found.
+**Origin**: migrated from omnibase_core, where the original document is no longer present.
+The link validator is the module `omnibase_core.nodes.node_markdown_links_check_compute.runtime_markdown_links_check`;
+run it with `uv run python -m omnibase_core.nodes.node_markdown_links_check_compute.runtime_markdown_links_check --verbose`. The package may also publish an
+`onex-validate-links` script, but callers should not rely on it.
 
 ## Pre-commit Hook (repos with omnibase_core dependency)
 
@@ -23,15 +23,16 @@ Add to `.pre-commit-config.yaml` in a `- repo: local` block:
 ```yaml
 - id: onex-validate-links
   name: Validate markdown links
-  entry: uv run onex-validate-links --verbose
+  entry: uv run python -m omnibase_core.nodes.node_markdown_links_check_compute.runtime_markdown_links_check --verbose
   language: system
   types: [markdown]
   pass_filenames: false
   stages: [pre-commit]
 ```
 
-Repos with this hook: omnibase_core, omnibase_infra, omnibase_spi, omniclaude,
-omniintelligence, omnimemory, onex_change_control.
+Repos with this hook active: omnibase_core, omniclaude, omnimemory. omnibase_spi has it
+commented out; omnibase_infra and omniintelligence do not use the hook and run the
+reusable workflow below instead.
 
 ## CI via Reusable Workflow (all repos)
 
@@ -43,7 +44,7 @@ jobs:
       check-external: true
 ```
 
-For repos **without** omnibase_core as a dependency (omnidash, omninode_infra, omniweb):
+For repos **without** omnibase_core as a dependency:
 
 ```yaml
 jobs:
@@ -54,7 +55,8 @@ jobs:
       standalone: true
 ```
 
-`standalone: true` installs the validator via `uv tool install omnibase_core` instead of
+`standalone: true` runs the validator from a temporary environment holding omnibase_core
+(`uv run --no-project --with omnibase_core python -m omnibase_core.nodes.node_markdown_links_check_compute.runtime_markdown_links_check`) instead of
 expecting it in the project's own dependencies.
 
 ## Configuration File
@@ -91,23 +93,25 @@ Create `.markdown-link-check.json` in the repository root:
 To validate links that reference other repos (e.g. `omnibase_spi/docs/REGISTRY.md`):
 
 ```bash
-uv run onex-validate-links --verbose --cross-repo-root /path/to/workspace
+uv run python -m omnibase_core.nodes.node_markdown_links_check_compute.runtime_markdown_links_check --verbose --cross-repo-root /path/to/workspace
 ```
 
 ## CLI Reference
 
 ```bash
-uv run onex-validate-links                              # Validate all internal links
-uv run onex-validate-links --verbose                    # Show all checked links
-uv run onex-validate-links --check-external             # Also check HTTP/HTTPS links
-uv run onex-validate-links docs/                        # Validate specific directory
-uv run onex-validate-links --config path/to/config.json # Custom config file
-uv run onex-validate-links --cross-repo-root /path      # Cross-repo link resolution
+V=omnibase_core.nodes.node_markdown_links_check_compute.runtime_markdown_links_check
+uv run python -m $V                              # Validate all internal links
+uv run python -m $V --verbose                    # Show all checked links
+uv run python -m $V --check-external             # Also check HTTP/HTTPS links
+uv run python -m $V docs/                        # Validate specific directory
+uv run python -m $V --config path/to/config.json # Custom config file
+uv run python -m $V --cross-repo-root /path      # Cross-repo link resolution
 ```
 
 Exit codes: `0` = all valid, `1` = broken links, `2` = script error.
 
 ## Versioning
 
-Callers use `@main` by default. If the reusable workflow interface changes incompatibly, a
-tagged release will be created (e.g. `@v1`) and all callers updated to pin to the tag.
+The reusable workflow's header says callers use `@main`, and that if its interface changes
+incompatibly a tagged release (e.g. `@v1`) will be created for callers to pin to. In practice
+the callers in the OmniNode repositories pin the workflow to a specific commit or tag.

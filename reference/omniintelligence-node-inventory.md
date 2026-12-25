@@ -15,11 +15,11 @@ refs:
 
 **Source of truth:** `pyproject.toml [project.entry-points."onex.nodes"]`
 **Owner:** omniintelligence
-**Last verified:** 2026-08-25 — migrated from `omniintelligence` to the knowledge base; re-parsed `pyproject.toml [project.entry-points."onex.nodes"]` directly against the live source tree and confirmed 60 entries (24 compute / 31 effect / 2 reducer / 2 orchestrator + 1 audit), matching the source document unchanged.
+**Last verified:** 2026-12-08 — re-parsed `pyproject.toml [project.entry-points."onex.nodes"]` directly against the `dev` source tree and confirmed 57 entries (24 compute / 28 effect / 2 reducer / 2 orchestrator + 1 audit).
 
 This inventory is sourced directly from the `[project.entry-points."onex.nodes"]` section of `pyproject.toml`.
 
-Total registered nodes: **60** (59 four-type + `node_audit`; the total counts every `onex.nodes` entry point, audit included)
+Total registered nodes: **57** (56 four-type + `node_audit`; the total counts every `onex.nodes` entry point, audit included)
 
 ---
 
@@ -47,7 +47,7 @@ Total registered nodes: **60** (59 four-type + `node_audit`; the total counts ev
 | `node_pattern_extraction_compute` | `omniintelligence.nodes.node_pattern_extraction_compute` | Extract pattern candidates from code and traces |
 | `node_pattern_learning_compute` | `omniintelligence.nodes.node_pattern_learning_compute` | ML pattern learning pipeline |
 | `node_pattern_matching_compute` | `omniintelligence.nodes.node_pattern_matching_compute` | Match patterns against code or events |
-| `node_plan_reviewer_multi_compute` | `omniintelligence.nodes.node_plan_reviewer_multi_compute` | Multi-model plan review (compute) |
+| `node_review_agent_receipt_verify_compute` | `omniintelligence.nodes.node_review_agent_receipt_verify_compute` | Verify review-agent receipts (contract-only, no `node.py`) |
 | `node_scoring_reducer_compute` | `omniintelligence.nodes.node_scoring_reducer_compute` | Reduce multiple score signals into composite score |
 | `node_semantic_analysis_compute` | `omniintelligence.nodes.node_semantic_analysis_compute` | Semantic code analysis |
 | `node_success_criteria_matcher_compute` | `omniintelligence.nodes.node_success_criteria_matcher_compute` | Match patterns against success criteria |
@@ -58,7 +58,7 @@ Total registered nodes: **60** (59 four-type + `node_audit`; the total counts ev
 
 | Entry point | Module path | Purpose |
 |-------------|-------------|---------|
-| `node_ci_failure_tracker_effect` | `omniintelligence.nodes.node_ci_failure_tracker_effect` | Record CI failure events to PostgreSQL |
+| `node_claude_code_review_effect` | `omniintelligence.nodes.node_claude_code_review_effect` | Claude Code review through the host account pool (topics `claude-code-review` / `claude-code-review-completed`) |
 | `node_claude_hook_event_effect` | `omniintelligence.nodes.node_claude_hook_event_effect` | Process Claude Code hook events from omniclaude |
 | `node_code_crawler_effect` | `omniintelligence.nodes.node_code_crawler_effect` | Crawl source code repositories |
 | `node_compliance_evaluate_effect` | `omniintelligence.nodes.node_compliance_evaluate_effect` | Evaluate and record compliance checks |
@@ -72,7 +72,6 @@ Total registered nodes: **60** (59 four-type + `node_audit`; the total counts ev
 | `node_embedding_generation_effect` | `omniintelligence.nodes.node_embedding_generation_effect` | Generate and store embeddings |
 | `node_enforcement_feedback_effect` | `omniintelligence.nodes.node_enforcement_feedback_effect` | Record enforcement feedback events |
 | `node_evidence_collection_effect` | `omniintelligence.nodes.node_evidence_collection_effect` | Collect and persist evidence artifacts |
-| `node_git_repo_crawler_effect` | `omniintelligence.nodes.node_git_repo_crawler_effect` | Crawl git repositories for code analysis |
 | `node_gmail_intent_evaluator_effect` | `omniintelligence.nodes.node_gmail_intent_evaluator_effect` | Evaluate email-based intent signals |
 | `node_linear_crawler_effect` | `omniintelligence.nodes.node_linear_crawler_effect` | Crawl Linear tickets for context |
 | `node_llm_routing_decision_effect` | `omniintelligence.nodes.node_llm_routing_decision_effect` | Record LLM routing decisions |
@@ -81,9 +80,7 @@ Total registered nodes: **60** (59 four-type + `node_audit`; the total counts ev
 | `node_pattern_demotion_effect` | `omniintelligence.nodes.node_pattern_demotion_effect` | Demote patterns (validated to deprecated) |
 | `node_pattern_feedback_effect` | `omniintelligence.nodes.node_pattern_feedback_effect` | Record session outcomes and rolling-window metrics |
 | `node_pattern_learning_effect` | `omniintelligence.nodes.node_pattern_learning_effect` | Pattern extraction pipeline (contract-only, no node.py) |
-| `node_pattern_lifecycle_effect` | `omniintelligence.nodes.node_pattern_lifecycle_effect` | Atomic pattern lifecycle transitions with audit trail |
 | `node_pattern_projection_effect` | `omniintelligence.nodes.node_pattern_projection_effect` | Project pattern events to omnidash read-model |
-| `node_pattern_promotion_effect` | `omniintelligence.nodes.node_pattern_promotion_effect` | Promote patterns (provisional to validated) |
 | `node_pattern_storage_effect` | `omniintelligence.nodes.node_pattern_storage_effect` | Persist patterns to PostgreSQL |
 | `node_protocol_handler_effect` | `omniintelligence.nodes.node_protocol_handler_effect` | Handle protocol-level events |
 | `node_routing_feedback_effect` | `omniintelligence.nodes.node_routing_feedback_effect` | Process routing feedback events |
@@ -120,22 +117,32 @@ Total registered nodes: **60** (59 four-type + `node_audit`; the total counts ev
 
 ## Notes
 
-- `node_pattern_learning_effect` has no `node.py` — it is a contract-only node wired by the dispatch engine. See [ONEX Four-Node Architecture in OmniIntelligence](../architecture/omniintelligence-four-node-architecture.md#contract-only-nodes).
+- `node_pattern_learning_effect` and `node_review_agent_receipt_verify_compute` have no `node.py` — they are contract-only nodes wired by the dispatch engine. See [ONEX Four-Node Architecture in OmniIntelligence](../architecture/omniintelligence-four-node-architecture.md#contract-only-nodes).
 - Node types (Compute / Effect / Reducer / Orchestrator) are inferred from naming convention and base class. The `pyproject.toml` entry-points list does not encode type.
 - For Kafka topics associated with each node, see [OmniIntelligence Event Surface](omniintelligence-event-surface.md).
 
 ## Unregistered Node Directories
 
-The following node directories exist in `src/omniintelligence/nodes/` with full implementations (contract.yaml, handlers/, models/, node.py) but are **not registered** in `pyproject.toml [project.entry-points."onex.nodes"]`. They are in-progress or deferred work and not yet part of the active node registry:
+The following node directories exist in `src/omniintelligence/nodes/` (each with a `contract.yaml`) but are **not registered** in `pyproject.toml [project.entry-points."onex.nodes"]`. Several are deliberately not announced, and `pyproject.toml` carries a comment for each saying why (for example the runtime image does not carry the node's dependencies, or another package announces the same contract name). Some have moved to omnimarket, which ships a node of the same name under the `omnimarket` topic namespace; the omniintelligence copies of those are legacy.
 
 | Directory | Notes |
 |-----------|-------|
 | `node_anti_gaming_alerter_effect` | Anti-gaming alerter effect (unregistered) |
-| `node_intelligence_orchestrator` | Intelligence orchestrator (unregistered; distinct from `NodeIntelligenceOrchestrator` in orchestrator table) |
-| `node_intelligence_reducer` | Intelligence reducer (unregistered; distinct from registered reducers) |
+| `node_ci_failure_tracker_effect` | Records CI failure events; not announced (no store supplier in the runtime image) |
+| `node_git_repo_crawler_effect` | Git repository crawler; not announced (no live crawl-state store) |
+| `node_intelligence_orchestrator` | Intelligence orchestrator (unregistered; omnimarket ships a node of the same name) |
+| `node_intelligence_reducer` | Intelligence reducer (unregistered; omnimarket ships a node of the same name) |
 | `node_intent_graph_reducer` | Intent graph reducer (unregistered) |
 | `node_objective_ab_framework_compute` | Objective A/B framework compute (unregistered) |
-| `node_quality_scoring_compute` | Quality scoring compute (unregistered; distinct from `NodeQualityScoringCompute`) |
+| `node_pattern_lifecycle_effect` | Pattern lifecycle transitions; not announced (`omnibase_infra` announces the same contract name) |
+| `node_pattern_promotion_effect` | Pattern promotion; not announced (no repository supplier in the runtime image) |
+| `node_plan_reviewer_multi_compute` | Multi-model plan review; not announced (no live per-model callers) |
+| `node_quality_scoring_compute` | Quality scoring compute (unregistered; omnimarket ships a node of the same name) |
+| `node_retrieval_eval_compute` | Retrieval evaluation harness; not announced (omnimarket announces the same contract name) |
+| `node_review_receipt_issue_compute` | Review receipt issuing (unregistered) |
+| `node_review_receipt_substitute_compute` | Review receipt substitution (unregistered) |
+| `node_review_record_compute` | Review record (unregistered; omnimarket ships a node of the same name) |
+| `node_review_rejection_judge_compute` | Review rejection judge (unregistered) |
+| `node_review_rubric_check_compute` | Review rubric check (unregistered) |
+| `node_review_voters_overlay_compute` | Review voters overlay (unregistered) |
 | `node_tcb_generation_compute` | TCB generation compute (unregistered) |
-
-These directories should be registered in `pyproject.toml` or removed in a future cleanup PR.

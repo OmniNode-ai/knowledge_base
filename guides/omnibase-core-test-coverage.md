@@ -20,19 +20,19 @@ This document explains the parallel coverage testing approach for Omnibase Core.
 
 **CRITICAL**: The parallel coverage script is resource-constrained for local execution.
 
-- **CI runs 20 splits on separate isolated runners** (horizontal scaling)
-- **Local runs 12 splits with concurrency limits on one machine** (vertical scaling with constraints)
+- **CI runs 40 unit shards on separate isolated runners and collects no coverage** (horizontal scaling)
+- **Local runs 20 splits with concurrency limits on one machine** (vertical scaling with constraints)
 - **Default configuration**: 3 concurrent splits × 4 workers = 12 total workers
-- **Clarification**: Local parallel testing uses 12 splits, CI uses 20 splits for optimal distribution
-- **See PARALLEL_TESTING.md** for detailed resource management and architecture
+- **Clarification**: Local parallel testing uses 20 splits on one machine; CI runs 40 unit shards (plus 4 integration shards) on separate runners
+- **See [Parallel Testing](omnibase-core-parallel-testing.md)** for detailed resource management and architecture
 
 ## Problem
 
-Running coverage tests sequentially on the entire test suite is slow (~30+ minutes). CI uses 20 parallel splits for speed but doesn't collect coverage data. We need a local solution that combines both approaches: parallel execution for speed and coverage collection for quality metrics.
+Running coverage tests sequentially on the entire test suite is slow (~30+ minutes). CI runs 40 parallel unit shards for speed but does not collect coverage data, so the 60% `fail_under` threshold applies only when you run `--cov` or this script. We need a local solution that combines both approaches: parallel execution for speed and coverage collection for quality metrics.
 
 ## Solution: Resource-Constrained Parallel Coverage
 
-The `scripts/run-coverage-parallel.sh` script runs pytest with coverage collection across 12 splits using controlled batching and explicit worker limits, then combines the results into a unified coverage report.
+The `scripts/run-coverage-parallel.sh` script runs pytest with coverage collection across 20 splits using controlled batching and explicit worker limits, then combines the results into a unified coverage report.
 
 ### Architecture
 
@@ -45,7 +45,7 @@ The `scripts/run-coverage-parallel.sh` script runs pytest with coverage collecti
 │  Split 2  →  .coverage.2                                     │
 │  Split 3  →  .coverage.3                                     │
 │  ...                                                          │
-│  Split 12 →  .coverage.12                                    │
+│  Split 20 →  .coverage.20                                    │
 │                                                               │
 │              ↓ (parallel execution)                          │
 │                                                               │
@@ -93,13 +93,14 @@ export WORKERS_PER_SPLIT=6
 ./scripts/run-coverage-parallel.sh
 ```
 
-**See PARALLEL_TESTING.md** for detailed configuration guidance.
+**See [Parallel Testing](omnibase-core-parallel-testing.md)** for detailed configuration guidance.
 
 ### Expected Output
 
 ```
-🧪 Running parallel coverage tests (12 splits)
-📊 Resource Configuration:
+🧪 Running parallel coverage tests (20 splits)
+📊 Configuration:
+   • Source directory: src/omnibase_core
    • Concurrent splits: 3
    • Workers per split: 4
    • Total concurrent workers: 12
@@ -108,13 +109,13 @@ export WORKERS_PER_SPLIT=6
 🧹 Cleaning previous coverage data...
 🚀 Launching test splits (batches of 3)...
 ⏳ Waiting for remaining splits to complete...
-[Split 1/12] Starting...
-[Split 2/12] Starting...
-[Split 3/12] Starting...
-[Split 1/12] ✓ Complete
-[Split 4/12] Starting...
+[Split 1/20] Starting...
+[Split 2/20] Starting...
+[Split 3/20] Starting...
+[Split 1/20] ✓ Complete
+[Split 4/20] Starting...
 ...
-[Split 12/12] ✓ Complete
+[Split 20/20] ✓ Complete
 ✅ All splits complete in 5m 32s
 🔗 Combining coverage data from all splits...
 📊 Generating coverage reports...
@@ -151,13 +152,13 @@ The HTML report provides:
 | Approach | Execution Time | Coverage Data | Resource Usage | Use Case |
 |----------|---------------|---------------|----------------|----------|
 | **Sequential** | ~30+ minutes | ✅ Yes | Low (10-20% CPU) | Baseline reference |
-| **CI Parallel** | ~3-5 minutes | ✅ Yes (main only) | 12 isolated runners | Production CI |
+| **CI Parallel** | ~3-5 minutes | ❌ No | 40 isolated runners | Production CI |
 | **Local Parallel (constrained)** | ~5-8 minutes | ✅ Yes | Moderate (60-80% CPU) | **Local development (recommended)** |
 | **Local Parallel (unconstrained)** | ❌ System freeze | ❌ No | Critical (800%+ CPU thrashing) | ⚠️ Don't use |
 
-**Note**: Local parallel is slower than CI parallel (5-8 min vs 3-5 min) because CI uses 12 separate machines while local uses resource constraints on one machine. This is an acceptable tradeoff for system stability.
+**Note**: Local parallel is slower than CI parallel (5-8 min vs 3-5 min) because CI uses 40 separate machines while local uses resource constraints on one machine. This is an acceptable tradeoff for system stability.
 
-**See PARALLEL_TESTING.md** for detailed architecture comparison.
+**See [Parallel Testing](omnibase-core-parallel-testing.md)** for detailed architecture comparison.
 
 ## Configuration
 
@@ -172,8 +173,10 @@ branch = true
 parallel = true
 omit = [
     "*/tests/*",
-    "*/test_*.py",
+    "*/archived/*",
+    "*/archive/*",
     "*/__pycache__/*",
+    "*/site-packages/*",
 ]
 
 [tool.coverage.report]
@@ -185,16 +188,16 @@ skip_covered = false
 
 ### Split Configuration
 
-The script uses 12 splits with resource constraints:
-- **Splits**: 12 total for local testing (CI uses 20 splits)
+The script uses 20 splits with resource constraints:
+- **Splits**: 20 total for local testing (CI runs 40 unit shards)
 - **Concurrency**: Max 3 splits run simultaneously (default, configurable)
 - **Workers per split**: 4 workers (explicit, not auto-detected)
 - **Total workers**: 3 splits × 4 workers = 12 concurrent workers (safe for 8+ core machines)
-- **Test distribution**: pytest-split ensures deterministic, balanced distribution (~1,016 tests per split for local)
+- **Test distribution**: pytest-split ensures deterministic, balanced distribution
 
 **Key Difference from CI**:
-- CI: 20 splits on 20 separate isolated runners (~610 tests/split) with `-n auto` each (isolated resources)
-- Local: 12 splits batched (3 at a time, ~1,016 tests/split) with `-n 4` each (shared resources, constrained)
+- CI: 40 unit shards on 40 separate isolated runners with one xdist worker each (isolated resources, no coverage collected)
+- Local: 20 splits batched (3 at a time) with `-n 4` each (shared resources, constrained)
 
 ## Technical Details
 
@@ -234,7 +237,7 @@ ls -la .coverage.*
 
 # Run a single split manually to debug
 COVERAGE_FILE=.coverage.test uv run pytest tests/ \
-  --splits 12 \
+  --splits 20 \
   --group 1 \
   --cov=src/omnibase_core \
   --cov-report=term \
@@ -272,7 +275,7 @@ export WORKERS_PER_SPLIT=2
 ./scripts/run-coverage-parallel.sh
 ```
 
-**See PARALLEL_TESTING.md** for comprehensive troubleshooting guide.
+**See [Parallel Testing](omnibase-core-parallel-testing.md)** for comprehensive troubleshooting guide.
 
 ### Issue: System becomes unresponsive during test run
 
@@ -304,7 +307,7 @@ export WORKERS_PER_SPLIT=3
 
 ## Integration with CI/CD
 
-While this script is designed for local development, it can be integrated into CI:
+While this script is designed for local development, it could be integrated into CI. The following is a hypothetical example; the repository has no such workflow, and its CI collects no coverage:
 
 ```
 # .github/workflows/coverage.yml
@@ -327,8 +330,8 @@ While this script is designed for local development, it can be integrated into C
 
 ## Related Documentation
 
-- **PARALLEL_TESTING.md** - Detailed parallel testing architecture, resource management, and troubleshooting
-- Project root `CLAUDE.md` - Poetry usage requirements
+- **[Parallel Testing](omnibase-core-parallel-testing.md)** - Detailed parallel testing architecture, resource management, and troubleshooting
+- Project root `CLAUDE.md` - uv usage requirements
 - `.github/workflows/ci.yml` - CI test configuration and matrix strategy
 - `scripts/run-coverage-parallel.sh` - Parallel coverage script implementation
 
@@ -336,13 +339,13 @@ While this script is designed for local development, it can be integrated into C
 
 ### Adding New Test Splits
 
-To increase parallelization (e.g., 24 splits):
+To increase parallelization (e.g., 24 splits), change three places in the script: the loop, the `--splits` value, and the split count in the log messages and banner (`[Split $split_num/20]`, `(20 splits)`):
 
 ```
 # Edit scripts/run-coverage-parallel.sh
-for i in {1..24}; do  # Changed from {1..12}
+for i in {1..24}; do  # Changed from {1..20}
   ...
-  --splits 24 \       # Changed from --splits 12
+  --splits 24 \       # Changed from --splits 20
   --group $i \
   ...
 done
@@ -361,7 +364,7 @@ Then re-run the script to validate against new threshold.
 ## Performance Metrics
 
 Based on typical runs with default configuration (3 concurrent splits × 4 workers):
-- **Total Tests**: 12,198 tests across 12 splits
+- **Total Tests**: tens of thousands of tests across 20 splits
 - **Execution Time**: 5-8 minutes (vs 30+ sequential, vs 3-5 CI parallel)
 - **Speedup Factor**: ~4-6x faster than sequential
 - **Coverage Accuracy**: Identical to sequential runs
@@ -379,8 +382,8 @@ The resource-constrained parallel coverage approach provides the best balance fo
 - **Speed**: 4-6x faster than sequential, fast enough for iterative development
 - **Quality**: Complete coverage data for informed decisions
 - **Stability**: Resource limits prevent system freezes and OOM errors
-- **CI Parity**: Uses same split count as CI for consistency
+- **CI Parity**: Uses the same pytest-split mechanism as CI, with 20 splits on one machine instead of 40 shards on separate runners
 
 **Key Takeaway**: Local parallel execution requires resource constraints that CI doesn't need. The script intelligently manages concurrency and workers to balance speed with system stability.
 
-Use this script as your primary coverage testing tool during development. For detailed resource management and troubleshooting, see PARALLEL_TESTING.md.
+Use this script as your primary coverage testing tool during development. For detailed resource management and troubleshooting, see [Parallel Testing](omnibase-core-parallel-testing.md).

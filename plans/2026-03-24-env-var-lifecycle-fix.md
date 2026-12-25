@@ -1,12 +1,14 @@
 ---
 type: plan
-status: historical
+status: completed
 date: "2026-03-24"
 title: "Environment variable lifecycle fix"
 topics: [configuration, ci, validators, runtime-health]
 ---
 
 # Env Var Lifecycle Fix Implementation Plan
+
+> **Completed 2026-03-24** across `omniclaude`, `omnibase_infra` and `omnidash`. Counts and host-file states below describe that day. The omnidash page named in Task 4 has since been replaced.
 
 **Goal:** Fix missing env vars, build CI prevention, and add runtime warnings so env var gaps never silently break features again
 

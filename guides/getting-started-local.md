@@ -42,32 +42,35 @@ Local is a genuine ONEX runtime, not a simulator. What it does **not** exercise 
 | A version-specific interpreter on `PATH` | Only for the standard-library install path, which invokes `python3.12` by name. If your `python3` is already 3.12 or newer, substitute it; `uv` does not need this, because it resolves and downloads the interpreter itself. |
 | Disk | A few hundred megabytes for the virtual environment. |
 | `sqlite3` command-line tool | **Optional.** Only for the manual read-back in step 5. Python's bundled `sqlite3` module does the actual storing, and that ships with CPython — you do not need to install SQLite. |
+| `curl` command-line tool | **Optional.** Only for `--inference curl` in step 6, which shells out to the `curl` binary. The default fixture adapter does not use it. |
 
 **Not required, and not used anywhere in this guide:** Docker or any container runtime, a Kafka-compatible broker, PostgreSQL or any database server, a cloud account, a model provider key, or any environment variable.
 
-One caveat stated plainly: every command below was executed on macOS. Nothing in the path is platform-specific — it is CPython, one pure-Python dependency tree, and the bundled `sqlite3` module — but Linux and Windows were not exercised for this guide.
+One caveat stated plainly: the commands below were first executed on macOS, and on 2026-12-04 the install, the confirm commands, the fixture run and its projection row, the negative control, `onex init` and `onex new node` were re-run on Linux with `omninode-onex` 0.0.2 and CPython 3.12. Windows was not exercised for this guide.
 
 ---
 
 ## 2. Install
 
-One package. `omnibase_core` carries the runtime, the contracts, the in-memory bus, the SQLite projection store, and the `onex` command-line tool.
+One package. `omninode-onex` installs the `onex` command-line tool and pins `omnibase_core`, which carries the runtime, the contracts, the in-memory bus and the SQLite projection store, together with the other OmniNode packages the CLI uses.
 
 With `uv`:
 
 ```bash
 uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python omnibase-core
+uv pip install --python .venv/bin/python omninode-onex
 ```
 
 Or with the standard library:
 
 ```bash
 python3.12 -m venv .venv
-./.venv/bin/pip install omnibase-core
+./.venv/bin/pip install omninode-onex
 ```
 
-The distribution name on the package index is `omnibase-core` (hyphen); the importable module is `omnibase_core` (underscore). Both installs were run from a clean, empty environment against the public package index — no source checkout, no private index, no git dependency.
+Intel Macs are not supported yet; [Supported platforms](supported-platforms.md) names the Linux container alternative.
+
+The package you install is `omninode-onex`; the module you import is `omnibase_core` (underscore), which it installs. Installing `omnibase-core` on its own no longer gives you an `onex` command. On 2026-12-04 both installs were re-run on Linux with `omninode-onex` 0.0.2, and the confirm commands, the fixture run, its projection row (read back with Python's `sqlite3` module), the negative control, `onex init` and `onex new node` all gave the results described here. Both installs were run from a clean, empty environment against the public package index — no source checkout, no private index, no git dependency.
 
 Confirm the install:
 
@@ -78,7 +81,7 @@ Confirm the install:
 
 `onex --version` prints `onex version <version>`.
 
-`onex --verbose info` prints the package version, the interpreter version, the interpreter path, the working directory, and the list of installed ONEX packages — useful later for proving *which* interpreter actually answered. Plain `onex info` prints only the first two of those; the interpreter path and the package list are the verbose-only lines, which is exactly the information you need when diagnosing an import failure.
+`onex --verbose info` prints the package version, the interpreter version, the interpreter path, the working directory, and the list of installed `omnibase` packages — useful later for proving *which* interpreter actually answered. Plain `onex info` prints only the first two of those; the interpreter path and the package list are the verbose-only lines, which is exactly the information you need when diagnosing an import failure.
 
 Note the flag's position. `--verbose` is an option on the `onex` group, not on the `info` subcommand, so it goes **before** the subcommand. `onex info --verbose` fails with `Error: No such option '--verbose'`.
 
@@ -93,9 +96,9 @@ That is the whole step, and it is worth being explicit about rather than leaving
 Two things you may encounter and should **not** do at this tier:
 
 - `onex init --user-config` writes a user configuration file with credential placeholders. Those credentials address external services. They are for connected operation, not for this guide, and the loop below runs without that file existing.
-- `onex doctor` and `onex health` are **full-stack and contributor diagnostics, not local health checks.** `onex health` probes broker reachability; `onex doctor` additionally probes a container runtime, a database, an issue-tracker API, and the state of local repository checkouts. Neither one tells you anything about the loop in this guide, in either direction — and both are worth understanding before you read a result off them.
+- `onex doctor` and `onex health` are **diagnostics for the machine around the runtime, not local health checks.** `onex health` probes broker reachability; `onex doctor` additionally checks the Python version, a JavaScript runtime and a database address, and on a developer checkout it also probes a container runtime, an issue-tracker API, and the state of local repository checkouts. Neither one tells you anything about the loop in this guide, in either direction — and both are worth understanding before you read a result off them.
 
-  On a machine with none of that infrastructure, `onex health` fails its broker check and `onex doctor` reports most of its checks red. **That is the expected result and it does not mean your local runtime is broken.** Equally: if your machine happens to have a broker or database reachable for unrelated reasons, `onex health` can print `All health checks passed!` — and that green is not evidence about your tier-0 loop either, because nothing in this guide touched the services it probed. Both commands read the surrounding environment, so their output describes your machine, not the runtime you are about to start. The correct local health check is step 5.
+  On a machine with no broker or database address configured, `onex health` reports its broker check as skipped and passes, and `onex doctor` reports its broker and database checks as skipped. **That is the expected result and it does not mean your local runtime is broken.** Equally: `onex health` prints `All health checks passed!` on that bare machine, and also when your machine happens to have a broker reachable for unrelated reasons — and that green is not evidence about your tier-0 loop either, because nothing in this guide touched the services it probed. Both commands read the surrounding environment, so their output describes your machine, not the runtime you are about to start. The correct local health check is step 5.
 
 ---
 
@@ -155,7 +158,7 @@ echo $?
 
 The command prints a JSON packet to standard output. The fields that carry the proof are below.
 
-This is an **excerpt**, and your real output will be longer: the packet opens with build-provenance fields (including a `runtime_sha`, which reads `unknown` for a package install rather than a source checkout) and the generated `correlation_id`, and it closes with a full `projection_row` object. Those are not omitted because they are unimportant — `projection_row` is the same row step 5.3 reads back out of the database — but because the five fields shown here are the ones that carry the argument. Extra keys you see are expected; missing keys from this list are not.
+This is an **excerpt**, and your real output will be longer: the packet opens with a ticket label, the `workflow`, a `runtime_sha` (which reads `unknown` for a package install rather than a source checkout) and the generated `correlation_id`, and it carries a full `projection_row` object followed by `infra_free` and `exit_code`. Those are not omitted because they are unimportant — `projection_row` is the same row step 5.3 reads back out of the database — but because the five fields shown here are the ones that carry the argument. Extra keys you see are expected; missing keys from this list are not.
 
 ```json
 {
@@ -258,9 +261,16 @@ returns an empty typed response so its wiring can run; the separate node-method
 stub raises `NotImplementedError`. Replace the handler's empty response with your
 actual logic and tests. An empty success does not establish useful application behavior.
 
-Read the contract before editing the handler. To execute your project, make its
-package importable and use the project contract with the appropriate runtime/CLI;
-the two built-in harness workflows above do not discover arbitrary project nodes.
+Read the contract before editing the handler. `onex validate .` passes on the
+scaffold exactly as generated, before you edit anything. To run your project's
+node, make its package importable (from the project root,
+`uv pip install --python ../.venv/bin/python -e .`) and hand the
+node's `contract.yaml` to `RuntimeLocal`, the in-process runtime in
+`omnibase_core.runtime.runtime_local`. On the scaffold as generated, `RuntimeLocal`
+resolves the handler from the contract, calls it, and records `"result": "completed"`
+with an empty handler result in `.onex_state/workflow_result.json`. The [first-node tutorial](omnibase-core-first-node.md#step-8-validate-and-run-the-node)
+shows the run end to end, with the helper script and its output. The two built-in
+harness workflows above do not discover arbitrary project nodes.
 The public [scaffold execution tests](https://github.com/OmniNode-ai/omnibase_core/blob/v0.47.49/tests/unit/cli/test_cli_new_scaffold_runnable.py)
 and [validation tests](https://github.com/OmniNode-ai/omnibase_core/blob/v0.47.49/tests/unit/cli/test_cli_scaffold_validates_clean.py)
 exercise the generated shape. They were source-inspected, not executed during
@@ -278,9 +288,9 @@ for the current authoring/execution boundary.
 | Traceback ending in a `--fixture-completion` validation error | Working as designed — see 5.4. Supply nonempty fixture text (synthetic or separately recorded), or switch to `--inference curl`. |
 | `ValueError: badly formed hexadecimal UUID string` | You passed a non-UUID value to `--correlation-id`. It must parse as a UUID — see step 4. |
 | `Error: No such option '--verbose'` | The flag belongs to the `onex` group, not the subcommand. Write `onex --verbose info`, not `onex info --verbose`. |
-| `onex doctor` / `onex health` report failures | Expected on a local-only machine. Both probe full-stack services and local checkouts. Neither is the local health check; step 5 is. A green result from either is not evidence about the local loop either — see step 3. |
+| `onex doctor` / `onex health` show skipped checks or failures | Expected on a local-only machine. With no broker or database address set, their broker and database checks are skipped, and a failure means a service you configured is not reachable. Neither is the local health check; step 5 is. A green result from either is not evidence about the local loop either — see step 3. |
 | No row from the `sqlite3` query | You almost certainly ran with the default `:memory:` store, which leaves no file behind. Re-run with `--sqlite-path ./onex-local.db`. |
-| `onex validate` fails on a new project | Expected on an unimplemented scaffold — see the note at the end of step 7. |
+| `onex validate` fails on a new project | It does not fail on a scaffold as generated: `onex validate .` ends with `All validations passed!`. A failure after your edits is a real finding; run `onex --verbose validate .` for the file and the line. One common cause is two model classes in one `model_*.py` file. |
 
 ---
 

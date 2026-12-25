@@ -14,6 +14,8 @@ superseded_by: []
 
 # ADR-0049: Three-Tier Agent Routing (LLM → Fuzzy → Explicit)
 
+> **Status note.** Current behaviour: LLM routing is opt-in (`USE_LLM_ROUTING`) with a 100 ms default timeout and an endpoint resolved from the routing contract; the trigger and fuzzy router is the default path, and an explicit `@agent-name` request is checked before fuzzy scoring. The tier order in the title differs from the order in the Decision section, and "ADR-002" in the text is ADR-0045 in this ledger.
+
 **Date**: 2026-02-19
 **Status**: Accepted
 **PRs**: #158, #160

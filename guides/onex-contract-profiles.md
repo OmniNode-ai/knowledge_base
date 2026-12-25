@@ -52,7 +52,7 @@ contract = get_default_orchestrator_profile("orchestrator_safe")
 
 Each profile sets values for:
 
-- **Handler Descriptor**: Purity, idempotency, concurrency policy, isolation, observability
+- **Handler Behavior**: Purity, idempotency, concurrency policy, isolation, observability
 - **Performance Requirements**: Timeout limits, memory limits, batch sizes
 - **Resilience Settings**: Retry policies, circuit breakers, checkpointing
 - **Execution Profile**: Ordering policy, deterministic execution
@@ -70,7 +70,7 @@ ONEX contracts have dozens of fields with complex interdependencies:
 # Manual contract creation is verbose and error-prone
 contract = ModelContractOrchestrator(
     name="my_orchestrator",
-    version=ModelSemVer(major=1, minor=0, patch=0),
+    contract_version=ModelSemVer(major=1, minor=0, patch=0),
     description="...",
     node_type=EnumNodeType.ORCHESTRATOR_GENERIC,
     input_model="...",
@@ -140,10 +140,10 @@ The most conservative orchestrator profile. Use this when starting out or when y
 | Concurrency Policy | `serialized` | Single execution at a time |
 | Observability Level | `standard` | Balanced logging |
 
-**Handler Descriptor**:
+**Handler Behavior**:
 ```python
-descriptor=ModelHandlerBehaviorDescriptor(
-    node_archetype="orchestrator",
+behavior=ModelHandlerBehavior(
+    node_archetype=EnumNodeArchetype.ORCHESTRATOR,
     purity="side_effecting",
     idempotent=False,
     concurrency_policy="serialized",
@@ -182,10 +182,10 @@ Enables parallel execution for workflows with independent steps.
 | Concurrency Policy | `parallel_ok` | Allows concurrent execution |
 | Memory Limit | 1024 MB | Higher for parallel processing |
 
-**Handler Descriptor**:
+**Handler Behavior**:
 ```python
-descriptor=ModelHandlerBehaviorDescriptor(
-    node_archetype="orchestrator",
+behavior=ModelHandlerBehavior(
+    node_archetype=EnumNodeArchetype.ORCHESTRATOR,
     purity="side_effecting",
     idempotent=False,
     concurrency_policy="parallel_ok",
@@ -230,10 +230,10 @@ Fault-tolerant orchestrator with checkpointing, retries, and circuit breaker pro
 | Observability Level | `verbose` | Detailed monitoring |
 | Timeout | 10000 ms | Longer for retries |
 
-**Handler Descriptor**:
+**Handler Behavior**:
 ```python
-descriptor=ModelHandlerBehaviorDescriptor(
-    node_archetype="orchestrator",
+behavior=ModelHandlerBehavior(
+    node_archetype=EnumNodeArchetype.ORCHESTRATOR,
     purity="side_effecting",
     idempotent=True,
     concurrency_policy="serialized",
@@ -282,10 +282,10 @@ Basic finite state machine reducer for state transitions.
 | Incremental Processing | Enabled | Process partial updates |
 | Result Caching | Enabled | Cache reduction results |
 
-**Handler Descriptor**:
+**Handler Behavior**:
 ```python
-descriptor=ModelHandlerBehaviorDescriptor(
-    node_archetype="reducer",
+behavior=ModelHandlerBehavior(
+    node_archetype=EnumNodeArchetype.REDUCER,
     purity="side_effecting",
     idempotent=True,
     concurrency_policy="singleflight",
@@ -315,15 +315,23 @@ contract = get_default_reducer_profile("reducer_fsm_basic")
 # Get base profile
 contract = get_default_reducer_profile("reducer_fsm_basic")
 
-# Add custom states (contracts are mutable)
-contract.state_transitions.states.append(
-    ModelFSMStateDefinition(
-        version=contract.version,
-        state_name="pending_approval",
-        state_type="operational",
-        description="Awaiting manager approval",
-    )
+# Reducer contracts and their FSM subcontract are immutable (frozen).
+# To add a state, build a new FSM subcontract and copy the contract with it.
+fsm = contract.state_machine
+new_fsm = fsm.model_copy(
+    update={
+        "states": [
+            *fsm.states,
+            ModelFSMStateDefinition(
+                version=contract.contract_version,
+                state_name="pending_approval",
+                state_type="operational",
+                description="Awaiting manager approval",
+            ),
+        ]
+    }
 )
+contract = contract.model_copy(update={"state_machine": new_fsm})
 ```
 
 ---
@@ -351,10 +359,10 @@ Idempotent effect for external system interactions with retry support.
 | Transaction Isolation | serializable | Strong consistency |
 | Concurrency Policy | `parallel_ok` | Idempotent effects parallelize safely |
 
-**Handler Descriptor**:
+**Handler Behavior**:
 ```python
-descriptor=ModelHandlerBehaviorDescriptor(
-    node_archetype="effect",
+behavior=ModelHandlerBehavior(
+    node_archetype=EnumNodeArchetype.EFFECT,
     purity="side_effecting",
     idempotent=True,
     timeout_ms=30000,
@@ -383,8 +391,15 @@ contract = get_default_effect_profile("effect_idempotent")
 
 ```python
 contract = get_default_effect_profile("effect_idempotent")
-contract.descriptor.retry_policy.enabled = False
-contract.descriptor.idempotent = False
+# The behavior model and its retry policy are frozen: copy them, then reassign
+contract.behavior = contract.behavior.model_copy(
+    update={
+        "idempotent": False,
+        "retry_policy": contract.behavior.retry_policy.model_copy(
+            update={"enabled": False}
+        ),
+    }
+)
 ```
 
 ---
@@ -413,10 +428,10 @@ Pure computation profile for deterministic, side-effect-free transformations.
 | Observability Level | `minimal` | Low overhead |
 | Memory Optimization | Enabled | Efficient memory use |
 
-**Handler Descriptor**:
+**Handler Behavior**:
 ```python
-descriptor=ModelHandlerBehaviorDescriptor(
-    node_archetype="compute",
+behavior=ModelHandlerBehavior(
+    node_archetype=EnumNodeArchetype.COMPUTE,
     purity="pure",
     idempotent=True,
     concurrency_policy="parallel_ok",
@@ -545,16 +560,18 @@ contract = get_default_orchestrator_profile(
     profile="orchestrator_safe",
     version="2.0.0",  # Custom version
 )
-print(contract.version)  # ModelSemVer(major=2, minor=0, patch=0)
+print(contract.contract_version)  # ModelSemVer(major=2, minor=0, patch=0)
 ```
 
 ---
 
 ## Creating Custom Profiles
 
+To customize a profile without mutating the returned contract, write a contract patch that extends one of the six profiles and expand it with `onex contract build`; see the [Contract Patching Guide](onex-contract-patching.md). `onex contract init`, `onex contract build` and `onex contract diff` generate a patch template, expand a patch, and compare two contracts.
+
 ### Option 1: Modify After Creation
 
-Get a profile and modify the returned contract:
+Get a profile and modify the returned contract (orchestrator, effect and compute contracts can be assigned to; reducer contracts are frozen, see the reducer customization example above):
 
 ```python
 from omnibase_core.factories import get_default_orchestrator_profile
@@ -570,13 +587,17 @@ contract.description = "Custom orchestrator for order processing"
 contract.workflow_coordination.checkpoint_enabled = True
 contract.workflow_coordination.checkpoint_interval_ms = 5000
 
-# Modify handler behavior
-contract.descriptor.observability_level = "verbose"
-contract.descriptor.retry_policy = ModelDescriptorRetryPolicy(
-    enabled=True,
-    max_retries=5,
-    backoff_strategy="linear",
-    base_delay_ms=500,
+# Modify handler behavior (the behavior model is frozen: copy it, then reassign)
+contract.behavior = contract.behavior.model_copy(
+    update={
+        "observability_level": "verbose",
+        "retry_policy": ModelDescriptorRetryPolicy(
+            enabled=True,
+            max_retries=5,
+            backoff_strategy="linear",
+            base_delay_ms=500,
+        ),
+    }
 )
 ```
 
@@ -588,7 +609,7 @@ Add a new profile to the registry:
 # In your project's profiles module
 from omnibase_core.models.contracts import (
     ModelContractOrchestrator,
-    ModelHandlerBehaviorDescriptor,
+    ModelHandlerBehavior,
     ModelWorkflowConfig,
     # ... other imports
 )
@@ -603,7 +624,7 @@ def get_orchestrator_high_performance_profile(
     """
     return ModelContractOrchestrator(
         name="orchestrator_high_performance_profile",
-        version=_parse_version(version),
+        contract_version=_parse_version(version),
         description="High-performance orchestrator with parallel execution",
         node_type=EnumNodeType.ORCHESTRATOR_GENERIC,
         input_model="omnibase_core.models.core.ModelInput",
@@ -620,8 +641,8 @@ def get_orchestrator_high_performance_profile(
             checkpoint_interval_ms=100,
         ),
         # ... other settings
-        descriptor=ModelHandlerBehaviorDescriptor(
-            node_archetype="orchestrator",
+        behavior=ModelHandlerBehavior(
+            node_archetype=EnumNodeArchetype.ORCHESTRATOR,
             purity="side_effecting",
             idempotent=False,
             concurrency_policy="parallel_ok",
@@ -740,12 +761,12 @@ def test_custom_profile_is_valid():
 
     # Validate required fields
     assert contract.name is not None
-    assert contract.version is not None
-    assert contract.descriptor is not None
+    assert contract.contract_version is not None
+    assert contract.behavior is not None
 
     # Validate business rules
     assert contract.workflow_coordination.checkpoint_enabled is True
-    assert contract.descriptor.retry_policy.max_retries == 3
+    assert contract.behavior.retry_policy.max_retries == 3
 ```
 
 ---
@@ -861,13 +882,13 @@ contract = get_default_orchestrator_profile("orchestrator_safe")
 ```python
 # WRONG: Modifying but not using
 contract = get_default_orchestrator_profile("orchestrator_safe")
-contract.descriptor.observability_level = "verbose"
+contract.behavior = contract.behavior.model_copy(update={"observability_level": "verbose"})
 # ... somewhere else ...
 new_contract = get_default_orchestrator_profile("orchestrator_safe")  # Gets original!
 
 # RIGHT: Use the modified contract
 contract = get_default_orchestrator_profile("orchestrator_safe")
-contract.descriptor.observability_level = "verbose"
+contract.behavior = contract.behavior.model_copy(update={"observability_level": "verbose"})
 # Use `contract` everywhere
 ```
 
@@ -875,9 +896,10 @@ contract.descriptor.observability_level = "verbose"
 
 ## Related Documentation
 
-- ONEX Four-Node Architecture
-- Node Building Guide
-- Effect Subcontract Guide
+- [ONEX Four-Node Architecture](../architecture/onex-four-node-architecture.md)
+- [Node Building Guide](onex-node-building-overview.md)
+- [Effect Subcontract Guide](onex-effect-subcontracts.md)
+- [Contract Patching Guide](onex-contract-patching.md)
 
 ---
 

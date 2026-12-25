@@ -12,14 +12,13 @@ refs: []
 # Kafka Schema Handshake Gate
 
 **Script**: `scripts/validate-kafka-schema-handshake.py`
-**CI job**: `schema-handshake` in `.github/workflows/test.yml`
+**CI job**: `schema-handshake` in `.github/workflows/ci.yml`
 
 ---
 
 ## What it does
 
-The schema handshake gate catches **cross-repo Kafka boundary drift** before it merges
-into `main`.  It performs a pure Pydantic round-trip for every registered
+The schema handshake gate catches **cross-repo Kafka boundary drift** before it merges.  It performs a pure Pydantic round-trip for every registered
 producer→consumer pair:
 
 1. Validate the producer sample against the producer model.
@@ -29,11 +28,11 @@ producer→consumer pair:
 A `pydantic.ValidationError` at step 3 means the producer and consumer have
 drifted — the boundary is broken.  No Kafka broker is required.
 
-**Background**:  was caused by a field rename between the
+**Background**: an earlier boundary break was caused by a field rename between the
 `omniintelligence` producer (`intent_class: EnumIntentClass`) and the
 `omnimemory` consumer (`intent_category: str`) on the same
 `onex.evt.intent.classified.v1` topic.  This gate would have caught that at PR
-review time.
+review time.  That pair is now fixed: the consumer model accepts both fields.
 
 ---
 
@@ -60,8 +59,9 @@ uv pip install -e ../omniintelligence -e ../omnimemory
 ```
 
 If the packages are absent the script exits with code `2` and prints a
-diagnostic message — it does **not** fail the gate (same behaviour as the
-pytest `importorskip` guard in the existing boundary compat test).
+diagnostic message.  In CI the workflow step treats exit code `2` as a pass, so
+it does **not** fail the gate (same behaviour as the pytest `importorskip`
+guard in the existing boundary compat test).
 
 ---
 
@@ -71,7 +71,7 @@ pytest `importorskip` guard in the existing boundary compat test).
 |------|---------|
 | `0`  | All validated pairs passed (xfail pairs skipped, not failed). |
 | `1`  | One or more pairs **failed** — Kafka boundary contract broken. |
-| `2`  | Sibling packages not installed — gate skipped with warning. |
+| `2`  | Sibling packages not installed — gate skipped with warning (CI treats this as a pass). |
 
 ---
 
@@ -96,6 +96,8 @@ BoundaryPair(
 
 The `validate-kafka-schema-handshake.py` script reads `BOUNDARY_PAIRS`
 directly from that module — no other changes needed.
+
+The registry currently holds a single pair, `onex.evt.intent.classified.v1`, so the gate does not yet cover other Kafka boundaries.
 
 ### Fields
 
@@ -150,5 +152,5 @@ Run the full scan locally in that case:
 uv run python scripts/validate-kafka-schema-handshake.py
 ```
 
-The `kafka-boundary-compat` job in `test.yml` runs the full pytest
+The `kafka-boundary-compat` job in `ci.yml` runs the full pytest
 boundary compat suite separately and is complementary to this gate.

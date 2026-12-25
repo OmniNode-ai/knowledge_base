@@ -1,6 +1,6 @@
 ---
 type: adr
-status: proposed
+status: accepted
 date: "2026-06-18"
 title: "ADR-0008: Delegation Config Authority and Budget-Aware Tier Cost"
 adr_id: ADR-0008
@@ -14,6 +14,8 @@ superseded_by: []
 ---
 
 # ADR-0008: Delegation Config Authority and Budget-Aware Tier Cost
+
+> **Status note.** Typed tier cost and the removal of the vendor-specific ceiling default are in the current routing contract. The store-backed overlay is not yet the default: the local overlay file is still the mechanism. The evidence file paths below have moved; see the [delegation routing contract](../architecture/delegation-routing-contract.md).
 
 > **Current navigation (2026-10-20):** this ADR preserves its dated reasoning and status.
 > For current installation and credential registration, use the [quickstart](../guides/onex-plugin-quickstart.md);
@@ -271,7 +273,7 @@ Verified 2026-06-18 against live source in the `omnimarket` repo:
 - `omnimarket/src/omnimarket/nodes/node_llm_delegation_call_effect/handlers/handler_inference_intent.py:31, 38, 121-122`
 - `omnimarket/src/omnimarket/nodes/node_projection_delegation/api_contract.yaml:1-40`
 - `omnimarket/src/omnimarket/nodes/node_projection_delegation/handlers/handler_projection_delegation.py` (`cost_n_usd`, pricing manifest)
-- Runtime state: the 2026-06-17 runtime delegation/SEA state report in the omni_home repo (`docs/research/2026-06-17-runtime-delegation-sea-state-report.md`), flagged there for re-verification.
+- Runtime state: the 2026-06-17 runtime delegation/SEA state report in the workspace registry repository (`docs/research/2026-06-17-runtime-delegation-sea-state-report.md`), flagged there for re-verification.
 
 ## Supersedes
 

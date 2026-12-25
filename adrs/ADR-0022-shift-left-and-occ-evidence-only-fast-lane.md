@@ -1,6 +1,6 @@
 ---
 type: adr
-status: proposed
+status: accepted
 date: "2026-07-07"
 title: "ADR-0022: Shift Defect-Detection Left + OCC Evidence-Only Fast-Lane (WS-E Build-Efficiency)"
 adr_id: ADR-0022
@@ -11,6 +11,8 @@ superseded_by: []
 ---
 
 # ADR-0022: Shift Defect-Detection Left + OCC Evidence-Only Fast-Lane (WS-E Build-Efficiency)
+
+> **Status note.** Part (A) was overtaken by the repository-owned evidence gate (`repo-evidence / dod-verify`); the change-control repository is being retired. Part (B), shifting defect detection left, stands as a working principle.
 
 ## Context
 

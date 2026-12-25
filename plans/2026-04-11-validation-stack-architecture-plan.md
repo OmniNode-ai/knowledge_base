@@ -10,7 +10,7 @@ topics: [validation, ci, architecture, gates]
 
 **Design doc:** `docs/design/validation-stack-architecture.md`
 **Extends:** `docs/plans/2026-04-11-vacuous-green-prevention-gate-plan.md` (vggp plan, 16 tasks; this plan does not repeat them)
-**Status:** Ready for ticketization
+**Status:** Historical. Only the first item, the explicit SKIPPED outcome for the CI-watch phase, shipped as written. The overnight session projection shipped as its own projection node. The golden-chain coverage linter, projection registry, vacuous-green detector, DoD meta-validation and alerting runbook proposed here were not built under these names; golden-chain coverage is now checked by the golden-chain sweep node and a coverage workflow in the dashboard repository.
 
 ---
 

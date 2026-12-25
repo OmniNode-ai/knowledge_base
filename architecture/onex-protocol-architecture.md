@@ -63,7 +63,6 @@ modules need the same contract.
 Related docs:
 
 - Dependency Inversion
-- Import Compatibility Matrix
 - Validation Protocol Compliance
 - ADR-001: Protocol-Based Dependency Injection
 

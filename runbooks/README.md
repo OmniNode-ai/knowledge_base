@@ -12,4 +12,4 @@ Scrubbing is also not the whole test. A fully parameterized runbook can still di
 
 ## This section is open
 
-Frontmatter `type: runbook`, with `status: draft | current | stale | deprecated`. The validator discovers files recursively and the sanitization guard scans every runbook regardless of nesting depth — see [docs-taxonomy.md](../docs-taxonomy.md) for what belongs here, and [migration-manifest.yaml](../migration-manifest.yaml) for the planned mapping.
+Frontmatter `type: runbook`, with `status: draft | current | stale | deprecated`. The validator discovers files recursively and the sanitization guard scans every runbook regardless of nesting depth — see [docs-taxonomy.md](../docs-taxonomy.md) for what belongs here, and [migration-manifest.yaml](../migration-manifest.yaml) for the mapping and its state.

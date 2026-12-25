@@ -18,7 +18,7 @@ refs: []
 **Version**: 1.0.0
 **Status**: Comprehensive Reference
 
-> **New in v0.9.4**: ModelOperationBindings provides declarative handler wiring without code adapters, enabling contract-driven operation binding.
+> **New in v0.9.4**: ModelOperationBindings is designed to provide declarative handler wiring without code adapters, enabling contract-driven operation binding.
 
 ## Table of Contents
 
@@ -46,14 +46,14 @@ refs: []
 
 ## Overview
 
-The Operation Bindings DSL enables **declarative handler wiring** directly in YAML contracts, eliminating the need for code adapters. Instead of writing Python code to transform requests into handler envelopes and map results back to responses, you define the mappings declaratively.
+The Operation Bindings DSL is designed to enable **declarative handler wiring** directly in YAML contracts, replacing code adapters; the runtime that executes it is not yet implemented. Instead of writing Python code to transform requests into handler envelopes and map results back to responses, you define the mappings declaratively.
 
 **Problem Solved**: Previously, each operation required a custom adapter class to:
 1. Extract fields from incoming requests
 2. Construct handler envelopes
 3. Map handler results to response fields
 
-**Solution**: With operation bindings, these mappings are declared in the contract YAML using simple `${...}` expressions.
+**Solution**: With operation bindings, these mappings are meant to be declared in the contract YAML using simple `${...}` expressions.
 
 ```yaml
 operation_bindings:
@@ -67,7 +67,7 @@ operation_bindings:
   mappings:
     store:
       envelope:
-        operation: "write_file"
+        operation: "filesystem.write_file"
         fields:
           path: "${binding.config.base_path}/snapshots/${request.snapshot_id}.json"
           content: "${request.snapshot | to_json}"
@@ -78,6 +78,8 @@ operation_bindings:
 ```
 
 **Implementation notes**: Schema implementation is complete. Routing integration and runtime loader are follow-on work items.
+
+This page documents the schema in `omnibase_core` (`handler` / `mappings` / `envelope` / `response`, with `${request...}` and `${result...}` expressions). It is validated at load time, but no runtime currently consumes it. The `operation_bindings:` section that handler contracts in `omnibase_infra` use today is a different format (`bindings:` / `global_bindings:` with `${payload...}`, `${envelope...}` and `${context...}` expressions); do not mix the two.
 
 ---
 
@@ -284,7 +286,7 @@ Defines how to construct handler envelopes from request data.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `operation` | `str` | Yes | Operation name for the handler (e.g., "write_file") |
+| `operation` | `str` | Yes | Operation name for the handler (e.g., "filesystem.write_file") |
 | `fields` | `dict[str, Any]` | No | Additional envelope fields with template values |
 
 **Important**: All operation-specific parameters (e.g., `path`, `content`, `sql`, `params`) must be placed inside the `fields` dictionary. The model uses `extra="ignore"`, so any fields placed directly on `envelope:` (other than `operation` and `fields`) will be silently dropped.
@@ -329,7 +331,7 @@ operation_bindings:
     store_snapshot:
       description: "Persist session snapshot to JSON file"
       envelope:
-        operation: "write_file"
+        operation: "filesystem.write_file"
         fields:
           path: "${binding.config.base_path}/sessions/${request.session_id}/${request.snapshot.snapshot_id}.json"
           content: "${request.snapshot | to_json}"
@@ -346,7 +348,7 @@ operation_bindings:
     retrieve_snapshot:
       description: "Load session snapshot from JSON file"
       envelope:
-        operation: "read_file"
+        operation: "filesystem.read_file"
         fields:
           path: "${binding.config.base_path}/sessions/${request.session_id}/${request.snapshot_id}.json"
           encoding: "utf-8"
@@ -359,7 +361,7 @@ operation_bindings:
 
 ### Database Query Result Mapping
 
-Map database query results to response models.
+Map database query results to response models. The field names in this example are illustrative.
 
 ```yaml
 operation_bindings:
@@ -368,7 +370,7 @@ operation_bindings:
     minor: 0
     patch: 0
 
-  handler: "omnibase_infra.handlers.handler_database.HandlerDatabase"
+  handler: "omnibase_infra.handlers.handler_db.HandlerDb"
 
   config:
     connection_pool: "${contract.config.database.pool_name}"
@@ -378,7 +380,7 @@ operation_bindings:
     get_user_profile:
       description: "Fetch user profile by ID"
       envelope:
-        operation: "query"
+        operation: "db.query"
         fields:
           sql: "SELECT id, name, email, created_at FROM users WHERE id = :user_id"
           params:
@@ -401,7 +403,7 @@ operation_bindings:
     list_user_sessions:
       description: "List active sessions for a user"
       envelope:
-        operation: "query"
+        operation: "db.query"
         fields:
           sql: "SELECT session_id, created_at, last_active FROM sessions WHERE user_id = :user_id AND active = true"
           params:
@@ -414,7 +416,7 @@ operation_bindings:
 
 ### Event Publish Payload Mapping
 
-Construct event payloads for publishing.
+Construct event payloads for publishing. This example uses a hypothetical event-bus handler; no handler class with this name ships in `omnibase_infra`.
 
 ```yaml
 operation_bindings:

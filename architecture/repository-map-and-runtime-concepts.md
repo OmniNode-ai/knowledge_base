@@ -68,7 +68,7 @@ The exception is recorded in a machine-readable registry that audit tooling is r
 
 ### Axis 2 — the product and agent repositories
 
-Above the substrate sit the repositories carrying product behaviour. These are not extra layers in the import staircase; they are consumers of it.
+Above the substrate sit the repositories carrying product behaviour. They sit on higher layers of the same declared dependency order, which a cross-repository check enforces: `omnimemory`, then `omnimarket`, then `omniintelligence`, then `omniclaude`, then the dashboard and web repositories. Each may depend only on repositories at a lower layer, so nothing below ever depends on them. The complete list of repositories is in [the repository registry](../reference/repository-registry.md).
 
 | Repository | Owns | Connects by |
 |---|---|---|
@@ -77,13 +77,13 @@ Above the substrate sit the repositories carrying product behaviour. These are n
 | `omniintelligence` | Intelligence capabilities: intent, drift, and review nodes. | Nodes on the bus, like any other node population. |
 | `omnimemory` | Document ingestion and semantic retrieval. | Nodes on the bus; provider integrations sit behind protocol-shaped adapters. |
 | `omnidash` | The dashboard — a composable widget surface. | Renders **projections**. User interface only. |
-| `omniweb` | The public web property. | Independent of the runtime data path. |
-| `onex_change_control` | Governance and drift detection — the evidence authority. | Nothing depends on it. Shapes it needs are relocated to their proper home rather than imported back out of it. |
+| Web property *(private)* | The public web property. | Independent of the runtime data path. |
+| `onex_change_control` | Governance and drift detection. The repository is being retired; its checks are moving into `omnibase_core` and `omnimarket`. | Nothing depends on it, and new work adds no dependency on it. |
 
 Two rules about this tier are worth stating explicitly, because both are frequently violated by newcomers:
 
 - **`omniclaude` is shims and contracts only.** A shim that grows a decision tree has taken ownership of logic belonging in a node. Reusable capability moves out.
-- **Nothing depends on `onex_change_control`.** It observes and records; it is not a library.
+- **Nothing depends on `onex_change_control`.** It is being retired, so new work does not add a dependency on it.
 
 ### Where a new artifact belongs
 
@@ -117,7 +117,7 @@ This constraint is what makes the system legible: once you can read a contract a
 
 ### Concept 2 — four node archetypes, with enforced output purity
 
-Every node is exactly one of four archetypes, and the archetype determines what the node may produce:
+Every business node is exactly one of four archetypes (the runtime host is a separate kind and is not a node you write), and the archetype determines what the node may produce:
 
 | Archetype | Purpose | May produce |
 |---|---|---|
@@ -200,17 +200,12 @@ Environment variables are for **bootstrap only** — enough to find the configur
 1. **This document** — the two axes, and the five runtime concepts.
 2. **A contract.** Open any `contract.yaml`. It is the most information-dense file in the system.
 3. **The handler it names.** Confirm the typed-request shape for yourself.
-4. **The runtime overview** — how the host loads contract-declared nodes and runs them.
+4. **[The runtime overview](onex-runtime-overview.md)** — how the host loads contract-declared nodes and runs them.
 5. **The repository-specific architecture document** for whichever repository you are working in.
 
 ## Current Versus Target State
 
-Two divergences are worth stating plainly rather than smoothing over, because a reader will encounter both:
-
-- **Handler-shape migration is in flight.** The typed-request core is canonical and enforced for new work, and a growth ratchet prevents the non-conforming population from increasing. A frozen baseline of existing non-conforming nodes is known debt that shrinks only against explicit proof. You will therefore encounter handlers on disk that do not yet match the canonical shape. The shape above is what new work must be, and what the gate enforces.
-- **Legacy plugin-style base classes still exist in the implementation layer.** They are migration debt, not architecture. Do not subclass them for new work; the steady-state target is zero.
-
-The honest summary: the three primitives and the four archetypes are settled and enforced. Migrating the existing node population to the canonical handler shape is real, ratcheted, and incomplete.
+The three primitives, the four archetypes and the canonical handler shape described above are the design, and new work follows them. Some existing code does not yet follow the handler shape, and some legacy plugin-style base classes remain in the implementation layer; do not subclass them for new work.
 
 ## Acceptance Criteria
 

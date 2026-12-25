@@ -1,6 +1,6 @@
 ---
 type: plan
-status: historical
+status: superseded
 date: "2026-04-27"
 title: "Skills-to-market phase 2: validator gates"
 topics: [validation, skills, gates, ci]
@@ -8,9 +8,7 @@ topics: [validation, skills, gates, ci]
 
 # Skills-to-Market Phase 2: Validator Gates
 
-> Validator ownership note: the skill-backing-node liveness validator section in
-> this file is retired in favor of `omnibase_core` as defined by
-> `omnibase_core/docs/decisions/adr-2026-04-28-skill-liveness-validator-home.md`.
+> **Superseded in part.** The three omnimarket validators proposed in Tasks 1, 2 and 4 were not built under these names. The skill-backing-node liveness check lives in `omnibase_core` (`validator_skill_backing_node`), as recorded in [ADR-0006](../adrs/ADR-0006-skill-liveness-validator-home.md). The delegation topic constants in Task 3 were resolved the other way round: the infrastructure topic is canonical, and the `omniclaude` constant is a legacy stub guarded by a single-owner test.
 
 **Goal:** Establish three blocking validators before any wave conversion begins. Validators
 prove teeth before enforcement: each must fail on current main (unclean state) and pass after

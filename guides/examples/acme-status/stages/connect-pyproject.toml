@@ -1,0 +1,22 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "acme-status"
+version = "0.1.0"
+description = "Ask a status service how a named service is doing."
+requires-python = ">=3.12"
+dependencies = [
+    "omnibase-core>=0.47.90,<0.48",
+]
+
+[project.entry-points."onex.nodes"]
+status_check = "acme_status.nodes.status_check"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/acme_status"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

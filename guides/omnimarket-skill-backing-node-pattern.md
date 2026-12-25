@@ -16,14 +16,12 @@ refs: []
 
 Every skill-backing omnimarket node follows the same shape so the foreground
 caller can drive dispatch deterministically. This document is canonical; it
-augments the foreground-only Agent() ADR (recorded in the org's internal
-decision record as `omnimarket-agent-spawn-foreground-only`, not published
-here because its evidence body describes internal agent-harness session
-topology) with the per-handler responsibilities those skills depend on.
+augments the foreground-only `Agent()` rule (see "Why the handler does NOT call
+Agent()" below) with the per-handler responsibilities those skills depend on.
 
 ## Handler contract
 
-A skill-backing node handler is one of two purities:
+A skill-backing node handler is one of two node types:
 
 - `COMPUTE_GENERIC` — synchronous compile-then-return. The handler validates
   the input, compiles the worker prompt, persists the dispatch record, and
@@ -32,7 +30,7 @@ A skill-backing node handler is one of two purities:
   topic, performs the same compile + persist + emit-result sequence, and
   publishes the typed result on its event topic.
 
-Both purities adhere to the same input/output contracts and the same
+Both node types adhere to the same input/output contracts and the same
 dispatch-record write step. The only difference is transport.
 
 ## Required input model fields
@@ -68,10 +66,6 @@ Required fields:
 - `collision_fence_embeds` (list[str]) — fence strings embedded in the prompt.
 - `rejected_reason` (str) — non-empty on rejection (e.g., duplicate worker).
 
-For `deterministic_node` and `review_worker` archetypes, the output model
-mirrors this shape but `proposed_agent_spawn_args` stays empty since no spawn
-follows.
-
 ## Dispatch record persistence
 
 Before returning the typed result, the handler persists a `ModelDispatchRecord`
@@ -84,9 +78,11 @@ and the model via
 Both live in `omnimarket.nodes.node_dispatch_worker` — the Phase-1 omniclaude
 home was a temporary staging location and has been removed.
 
-The handler MUST fail loud (raise `RuntimeError`) if the import chain breaks.
-Never silently skip persistence — the dispatch record is the audit trail that
-downstream verification depends on.
+When `ONEX_STATE_DIR` is set (or a state directory is passed to the handler),
+the handler MUST write the record; the writer raises `RuntimeError` if it
+cannot resolve a state directory. With neither set (for example in unit tests),
+persistence is skipped. Never silently skip persistence when it was requested —
+the dispatch record is the audit trail that downstream verification depends on.
 
 ## Why the handler does NOT call Agent()
 
@@ -95,8 +91,8 @@ runtime workers do not have it. Handlers that compile worker prompts cannot
 call `Agent()` themselves; they return `proposed_agent_spawn_args` and the
 foreground caller invokes `Agent(**args)`.
 
-This rule is enforced by the foreground-only Agent() ADR. The handler's role
+This is the foreground-only `Agent()` rule. The handler's role
 is "compile + persist + return"; the foreground's role is "read result + call
 TeamCreate + TaskCreate + Agent()". Handlers that call Agent directly violate
-the ADR and will fail in production whenever the skill is invoked from a
+the rule and will fail in production whenever the skill is invoked from a
 subagent context.

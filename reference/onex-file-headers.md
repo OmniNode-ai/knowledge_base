@@ -35,7 +35,7 @@ File headers in omnibase_core follow a strict ordering to ensure:
 - **SPDX compliance**: Every source file carries canonical SPDX MIT license headers
 - **PEP 257 compliance**: Module docstrings appear after the SPDX header for documentation tools
 - **Future-proof typing**: `from __future__ import annotations` enables PEP 604 union syntax everywhere
-- **Consistent import order**: Standard library, third-party, then local imports (enforced by ruff I001/I002)
+- **Consistent import order**: Standard library, third-party, then local imports (enforced by ruff I001)
 - **Automated validation**: Pre-commit hooks detect violations automatically
 
 ---
@@ -70,7 +70,7 @@ if TYPE_CHECKING:
 
 # Local imports
 from omnibase_core.enums.enum_node_kind import EnumNodeKind
-from omnibase_core.models.errors.model_onex_error import ModelOnexError
+from omnibase_core.errors.model_onex_error import ModelOnexError
 
 
 class MyClass:
@@ -132,7 +132,7 @@ from __future__ import annotations
 
 ### 2. `from __future__ import annotations` Must Follow Docstring
 
-This import MUST appear immediately after the module docstring. It enables:
+`from __future__ import annotations` is the preferred first import after the module docstring for model and enum modules. It is not enforced by ruff or by a hook, and not every module has it. It enables:
 
 - PEP 604 union syntax (`str | None` instead of `Optional[str]`)
 - Forward references without quotes
@@ -144,7 +144,7 @@ This import MUST appear immediately after the module docstring. It enables:
 
 """Module docstring."""
 
-from __future__ import annotations  # MUST be here, right after docstring
+from __future__ import annotations  # preferred position, right after docstring
 
 from typing import TYPE_CHECKING  # Other imports follow
 ```
@@ -194,11 +194,11 @@ from __future__ import annotations
 
 from enum import Enum, unique
 
-from omnibase_core.utils.util_str_enum_base import StrValueHelper
+from omnibase_core.enums.enum_str_enum_base import UtilStrValueHelper
 
 
 @unique
-class EnumNodeKind(StrValueHelper, str, Enum):
+class EnumNodeKind(UtilStrValueHelper, str, Enum):
     """High-level architectural classification for ONEX four-node architecture."""
 
     EFFECT = "effect"
@@ -236,10 +236,12 @@ if TYPE_CHECKING:
     from omnibase_core.types.type_serializable_value import SerializedDict
 
 from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
-from omnibase_core.models.errors.model_onex_error import ModelOnexError
+from omnibase_core.errors.model_onex_error import ModelOnexError
 
 
-class ModelContainerT:
+class ModelContainer[T](
+    BaseModel
+):
     """Generic container for single values with metadata and validation."""
 
     value: T = Field(description="The contained value")
@@ -307,7 +309,7 @@ from collections.abc import Callable
 from typing import Any
 
 from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
-from omnibase_core.models.errors.model_onex_error import ModelOnexError
+from omnibase_core.errors.model_onex_error import ModelOnexError
 
 
 def standard_error_handling(operation_name: str) -> Callable[..., Any]:
@@ -325,11 +327,10 @@ __all__ = ["standard_error_handling"]
 
 ### Pre-commit Hooks
 
-File header conventions are enforced automatically by:
+File header conventions are enforced by:
 
-- **validate-spdx-headers**: Ensures canonical SPDX MIT header is present
+- **validate-spdx-headers**: Ensures canonical SPDX MIT header is present in files under `src/`, `tests/`, `scripts/` and `examples/`. Root-level `.toml` files, `Makefile`, `Dockerfile` and workflow YAML are not covered by the hook; run `uv run onex spdx validate` by hand for those.
 - **ruff I001**: Import block organization (sorting within groups)
-- **ruff I002**: Missing required imports
 - **ruff D100**: Missing module docstring (if docstring rules enabled)
 
 ### Manual Validation
@@ -380,8 +381,5 @@ pre-commit run --all-files
 ## Related Documentation
 
 - CLAUDE.md - Import conventions and development standards
-- File Naming Conventions - Directory-specific prefixes
+- [File Naming Conventions](onex-naming-conventions.md) - Directory-specific prefixes
 
----
-
-**Related PR**: SPDX MIT License Header Rollout

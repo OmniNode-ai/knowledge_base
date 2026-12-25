@@ -94,8 +94,7 @@ concern. No Phase 1 work depends on envelope evolution.
 ### Neutral
 
 - Phase 2 (envelope evolution with `event_type`, `payload_type`,
-  `payload_schema_version`) is a separate concern tracked in
-  through . It enhances routing but is not required for Phase 1.
+  `payload_schema_version`) is a separate concern. It enhances routing but is not required for Phase 1.
 
 ## Open Decisions (resolve before or during Phase 2)
 
@@ -106,17 +105,13 @@ affect Phase 2 ticket scope.
 |---|----------|----------------|-----------|
 | 1 | Routing key format: dot-path string vs enum vs topic segment | Dot-path string | Extensible without code changes; matches topic naming convention |
 | 2 | Payload discriminator: dot-path string vs enum member | Dot-path string | Enums require code changes for each new type; strings allow dynamic registration |
-| 3 | Dead-letter policy: single DLQ vs per-category vs per-source | Per-category DLQ | Already implemented in `topic_constants.py`; category derived from `event_type` domain prefix (`intelligence.*` -> `onex.dlq.intelligence.v1`) |
+| 3 | Dead-letter policy: single DLQ vs per-category vs per-source | Per-category DLQ | Already implemented in `src/omnibase_infra/event_bus/topic_constants.py`; category derived from `event_type` domain prefix (`intelligence.*` -> `onex.dlq.omnibase-infra.intelligence.v1`) |
 | 4 | Spool format: JSON lines vs one file per event vs SQLite WAL | JSON lines | Simplest; append-only; easy to replay with standard tools |
 | 5 | Ordering guarantee: none vs per-topic vs per-partition-key | Partition key = `run_id` | Reducers need per-run ordering for FSM correctness; Kafka partition keys provide this naturally |
 
 ## References
 
-- **Epic**:  — Intelligence Domain Routing + Envelope Evolution
-- **Phase 1 tickets**:  through
-- **Phase 2 tickets**:  through
-- **Measurement work**:  (Workstream M — separate scope)
 - **PluginRegistration template**: `src/omnibase_infra/nodes/node_registration_orchestrator/plugin.py`
-- **MessageDispatchEngine**: `src/omnibase_infra/runtime/service_message_dispatch_engine.py`
+- **MessageDispatchEngine**: `src/omnibase_infra/runtime/message_dispatch_engine.py`
 - **EventBusSubcontractWiring**: `src/omnibase_infra/runtime/event_bus_subcontract_wiring.py`
 - **PluginIntelligence (blocker)**: `omniintelligence/src/omniintelligence/runtime/plugin.py`

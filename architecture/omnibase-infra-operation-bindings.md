@@ -11,8 +11,6 @@ refs: []
 
 # Operation Bindings: Declarative Handler Parameter Resolution
 
-
-
 ## Overview
 
 Operation bindings provide a declarative way to map event envelope fields, payload data, and runtime context into handler parameters. Instead of writing imperative code to extract fields from envelopes, handlers declare their parameter bindings in `contract.yaml` and the dispatch engine resolves them automatically.
@@ -23,8 +21,6 @@ This document covers:
 - Observability and metrics for binding resolution
 - Error behavior and error codes
 - Best practices for context path naming and multi-tenant patterns
-
-**Related**:  (parent feature),  (observability)
 
 ---
 
@@ -98,20 +94,19 @@ operation_bindings:
 
 ### Dispatch Engine Obligation
 
-**This is a contractual obligation.** When a handler declares `additional_context_paths`, the dispatch engine is **obligated** to provide these values in the context dict passed to binding resolution.
+When a handler declares `additional_context_paths`, the contract is that the dispatch engine provides these values in the context dict passed to binding resolution. The declaration is validated when the contract is loaded (`_validate_additional_context_paths` in `operation_bindings_loader.py`), but the engine does not yet supply any extra context values.
 
-The dispatch engine fulfills this contract by populating the context before resolution:
+The engine builds the context in `MessageDispatchEngine._execute_dispatcher()` and it holds only the three base paths:
 
 ```python
-# In MessageDispatchEngine._dispatch_to_entry()
 dispatch_context: dict[str, object] = {
     "now_iso": datetime.now(UTC).isoformat(),
     "dispatcher_id": entry.dispatcher_id,
     "correlation_id": correlation_id,
-    # Additional context paths must be populated here
-    # by the dispatch engine or upstream middleware
 }
 ```
+
+For each declared path that is not in that dict, the engine logs a warning. So today a binding on `${context.tenant_id}` always resolves to `None`: a `required: true` binding fails fast, and an optional one takes its default. Bindings that read from `payload` or `envelope` are not affected.
 
 ### Error Behavior When Context Is Missing
 
@@ -168,12 +163,7 @@ operation_bindings:
         default: "us-east-1"
 ```
 
-The dispatch engine populates tenant context from the incoming request:
-
-```python
-dispatch_context["tenant_id"] = extract_tenant_from_request(envelope)
-dispatch_context["tenant_region"] = lookup_tenant_region(tenant_id)
-```
+This pattern shows the intended direction: it needs a provider of `tenant_id` and `tenant_region` in the dispatch context, and the engine does not supply one yet (see Dispatch Engine Obligation above). Until it does, bind tenant data from `payload` or `envelope` sources instead.
 
 ### Pattern 2: Request Tracing via Context
 
@@ -249,7 +239,7 @@ print(f"Bindings resolved: {m.bindings_resolved_count}")
 
 ### Available Metrics
 
-| Metric | Type | Description | Prometheus Name |
+| Metric | Type | Description | Suggested Prometheus Name |
 |--------|------|-------------|----------------|
 | `total_resolutions` | Counter | Total resolution attempts | `onex_binding_resolutions_total` |
 | `successful_resolutions` | Counter | Successful resolutions | `onex_binding_resolutions_total{status="success"}` |
@@ -260,6 +250,8 @@ print(f"Bindings resolved: {m.bindings_resolved_count}")
 | `per_operation_resolutions` | Counter (labeled) | Resolutions by operation | `onex_binding_resolutions_total{operation="..."}` |
 | `per_operation_errors` | Counter (labeled) | Errors by operation | `onex_binding_resolution_errors_total{operation="..."}` |
 | `missing_context_path_warnings` | Counter | Missing context path warnings | `onex_binding_context_path_warnings_total` |
+
+The metrics model documents these Prometheus names as the intended mapping; omnibase_infra has no built-in exporter that emits `onex_binding_*` series, and `to_dict()` (below) is the only export. Nothing in the engine records `missing_context_path_warnings` yet, so that counter stays at 0.
 
 ### Latency Histogram Buckets
 
@@ -313,6 +305,7 @@ Enable with `logging.getLogger("omnibase_infra.runtime.binding_resolver").setLev
 | `BINDING_LOADER_012` | `PATH_TOO_DEEP` | Path exceeds max segments |
 | `BINDING_LOADER_013` | `EXPRESSION_TOO_LONG` | Expression exceeds max length |
 | `BINDING_LOADER_014` | `EMPTY_PATH_SEGMENT` | Path contains empty segment (e.g., `${payload..field}`) |
+| `BINDING_LOADER_015` | `MISSING_PATH_SEGMENT` | Defined in the loader; not currently raised |
 | `BINDING_LOADER_016` | `INVALID_CONTEXT_PATH` | Context path not in allowlist |
 
 ### Binding Validation Errors (020-029)
@@ -365,7 +358,7 @@ operation_bindings:
 - Declare all required context paths in `additional_context_paths`
 - Use descriptive, lowercase_snake_case names for context paths
 - Provide defaults for optional bindings that may not always be available
-- Monitor `missing_context_path_warnings` metric for contract violations
+- Watch the dispatch engine's warning log for declared context paths that are not provided
 - Use global bindings for parameters shared across all operations
 
 ### DO NOT
@@ -380,7 +373,5 @@ operation_bindings:
 
 ## See Also
 
-- **Error Handling Patterns (internal knowledge base)** -- Error context and `BindingResolutionError`
 - **Correlation ID Tracking (`../architecture/omnibase-infra-correlation-id-tracking.md`)** -- Request tracing with `correlation_id`
 - **Operation Routing (`../architecture/omnibase-infra-operation-routing.md`)** -- Contract-driven operation dispatch
-- **Dispatcher Resilience (internal knowledge base)** -- Dispatcher-owned resilience patterns

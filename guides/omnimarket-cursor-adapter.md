@@ -37,6 +37,10 @@ in the rule.**
 
 Rules are installed by copying them to `.cursor/rules/` in the project root.
 
+The rule only tells Cursor's agent what to do. Publishing requires a runtime and bus
+reachable from the agent's shell, and `omnimarket` installed so the
+`omnimarket.adapters.wrapper_base` helpers import.
+
 ## Wrapper responsibilities
 
 1. **Argument collection and validation** — Parse user intent from the prompt
@@ -47,8 +51,9 @@ Rules are installed by copying them to `.cursor/rules/` in the project root.
    each invocation to track request/response pairs on the bus.
 4. **Event publishing** — Publish the command event to the node's `subscribe_topics`
    topic with the assembled payload and correlation ID.
-5. **Completion monitoring** — Listen on the node's `publish_topics` topic, filtering
-   by correlation ID, with a configurable timeout.
+5. **Completion monitoring** — Listen on the node's completion topic (the contract's
+   `terminal_event`, or `event_bus.publish_topics[0]` when no `terminal_event` is
+   declared), filtering by correlation ID, with a configurable timeout.
 6. **Output formatting** — Transform the completion event payload into a clear
    markdown response for the user.
 7. **Timeout and error handling** — If no completion event arrives within the node's

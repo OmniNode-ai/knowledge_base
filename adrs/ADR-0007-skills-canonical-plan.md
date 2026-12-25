@@ -1,6 +1,6 @@
 ---
 type: adr
-status: accepted
+status: deprecated
 date: "2026-04-28"
 title: "ADR-0007: Canonical Skills Migration Plan"
 adr_id: ADR-0007
@@ -14,6 +14,8 @@ superseded_by: []
 ---
 
 # ADR-0007: Canonical Skills Migration Plan
+
+> **Deprecated.** The plan this record names as canonical was archived as superseded on 2026-09-22, and neither plan file is at the cited path any more. No later decision record replaces it; it is kept as history.
 
 ## Context
 

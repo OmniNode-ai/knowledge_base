@@ -1,6 +1,6 @@
 ---
 type: adr
-status: proposed
+status: accepted
 date: "2026-07-10"
 title: "ADR-0010: Enforcement and Merge-Policy Parity Ratchet"
 adr_id: ADR-0010
@@ -15,6 +15,8 @@ superseded_by: []
 ---
 
 # ADR-0010: Enforcement and Merge-Policy Parity Ratchet
+
+> **Status note.** The manifest and the report-only ratchet are in place. The per-pull-request enforcing gate has not landed. The recorded policy of merge queues disabled on every repository no longer holds: the `omniclaude` and `omnibase_infra` dev branches have an active merge queue.
 
 (Make the full per-repo branch-protection policy — the load-bearing gates we CLAIM
 are enforced AND the decided merge-queue/strict policy — deterministic config-as-data,

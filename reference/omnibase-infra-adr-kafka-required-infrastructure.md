@@ -42,7 +42,8 @@ This replaces the previous rule "Never block on Kafka."
 
 - Callers of `EventBusKafka.start()` and `ProviderKafkaProducer.create()` must not
   swallow connection errors.
-- Integration tests that previously mocked Kafka away need explicit opt-in for
-  Kafka-less testing via markers (`@pytest.mark.no_kafka`).
-- The `localhost:9092` defaults in config models remain as development conveniences but
-  must be overridden in deployed environments (per rule #7: no hardcoded configuration).
+- Tests that need a real broker are marked `@pytest.mark.kafka`; there is no
+  `no_kafka` opt-out marker.
+- There is no implicit broker address: `KAFKA_BOOTSTRAP_SERVERS` must be set, and an
+  unset value fails fast at configuration time instead of falling back to
+  `localhost:9092` (per rule #7: no hardcoded configuration).

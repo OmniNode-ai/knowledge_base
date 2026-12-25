@@ -14,8 +14,10 @@ superseded_by: []
 
 # ADR-0051: Sibling Plugin Strategy (omnigemini, omnimemory, omniintelligence)
 
+> **Status note.** The published `onex` marketplace plugin is now the delegate plugin (`plugins/onex-delegate` in `omniclaude`). `omnigemini`, `omnimemory` and `omniintelligence` are runtime repositories rather than separately installed plugins.
+
 **Date**: 2026-04-23
-**Status**: Recorded (traceable artifact; formal entry in `decision_store` is a follow-up — see "Pending formalization" below)
+**Status**: Accepted (traceable artifact; formal entry in `decision_store` is a follow-up — see "Pending formalization" below)
 **Plan reference**: the omniclaude standalone plugin distribution plan of 2026-04-14, § 10 (historical; the file was removed from the live tree) (Open Question: Sibling Plugin Strategy)
 **Gate**: The standalone marketplace packaging work depends on this decision being recorded in writing before a standalone marketplace install is promoted to users.
 

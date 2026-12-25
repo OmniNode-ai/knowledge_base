@@ -25,6 +25,8 @@ refs: []
 
 This guide walks you through creating a complete mixin from scratch, including the YAML contract, Pydantic model, and integration into a node. You'll create a real-world error handling mixin that can be used across multiple node types.
 
+The YAML contract layer in Steps 2-3 is a planned format; no loader reads it today. Only the Pydantic subcontract and Python mixin parts run.
+
 ## What You'll Build
 
 **Mixin**: Error handling capabilities with circuit breaker and retry logic
@@ -36,6 +38,8 @@ This guide walks you through creating a complete mixin from scratch, including t
 - Error metrics collection
 
 ## Step 1: Plan Your Mixin
+
+This tutorial uses an invented `mixin_error_handling`. omnibase_core already ships `ModelRetrySubcontract` and `ModelCircuitBreakerSubcontract`; read those for real examples. Real subcontracts require a `version: ModelSemVer` field with no default (for example `ModelRetrySubcontract` and `ModelHealthCheckSubcontract`), unlike the `str` defaults used in the example below.
 
 ### Define Purpose and Scope
 
@@ -370,14 +374,15 @@ actions:
 
 ## Step 4: Create Pydantic Backing Model
 
-See 03_PYDANTIC_MODELS.md for detailed instructions.
+See [Pydantic Models for Mixins](onex-mixin-development-03-pydantic-models.md) for detailed instructions.
 
 ### Quick Example
 
 ```python
 # model_error_handling_subcontract.py
-from pydantic import BaseModel, Field
-from typing import Any
+# Each model lives in its own model_*.py file and each enum in its own enum_*.py
+# file (single_class_per_file); the classes are shown together here for brevity.
+from pydantic import BaseModel, ConfigDict, Field
 from enum import Enum
 
 class EnumCircuitBreakerState(str, Enum):
@@ -419,14 +424,16 @@ class ModelErrorHandlingSubcontract(BaseModel):
         default=["AuthenticationError", "ValidationError", "ConfigurationError"]
     )
 
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
             "example": {
                 "enable_circuit_breaker": True,
                 "circuit_failure_threshold": 5,
                 "error_retry_attempts": 3
             }
-        }
+        },
+    )
 ```
 
 ## Step 5: Test Your Mixin
@@ -478,6 +485,8 @@ def test_error_handling_subcontract_custom_error_types():
 ```
 
 ### Integration Test with Node
+
+> **Note**: This block is illustrative pseudo-code, not runnable: node contracts have no `subcontracts` or `error_handling_configuration` field, `NodeCompute` takes a container, and the helper methods are not defined. See [Mixin Integration](onex-mixin-development-04-mixin-integration.md) for integrating mixins into nodes.
 
 ```python
 # tests/integration/test_error_handling_mixin_integration.py
@@ -537,12 +546,14 @@ async def test_error_handling_mixin_integration():
 
 ### Create Mixin README
 
-```markdown
+> **Note**: The `subcontracts:` reference in this README template is part of the planned YAML format; no mixin YAML file exists for it today.
+
+````markdown
 # Error Handling Mixin
 
 **Version**: 1.0.0
 **Applicable**: All node types
-**Status**: Production Ready
+**Status**: Draft
 
 ## Overview
 
@@ -563,7 +574,7 @@ Provides standardized error handling, circuit breaker patterns, and retry logic 
 subcontracts:
   - path: "../../mixins/mixin_error_handling.yaml"
     integration_field: "error_handling_configuration"
-```markdown
+```
 
 ### Advanced Configuration
 
@@ -577,7 +588,7 @@ error_config = ModelErrorHandlingSubcontract(
     error_retry_attempts=5,
     error_retry_delay_ms=2000
 )
-```markdown
+```
 
 ## Best Practices
 
@@ -585,7 +596,7 @@ error_config = ModelErrorHandlingSubcontract(
 2. **Configure Retry Types**: Specify which errors are retriable
 3. **Set Appropriate Thresholds**: Based on your SLA requirements
 4. **Monitor Metrics**: Track error rates and circuit breaker states
-```
+````
 
 ## Common Patterns
 
@@ -641,7 +652,7 @@ applicable_node_types: ["ORCHESTRATOR"]
 1. Verify model file in correct location: `models/contracts/subcontracts/`
 2. Check model class name matches pattern
 3. Ensure `__init__.py` exports your model
-4. Run `poetry install` to update package
+4. Run `uv sync` to update the package
 
 ### Issue: Node Can't Find Mixin Configuration
 
@@ -655,11 +666,11 @@ applicable_node_types: ["ORCHESTRATOR"]
 
 ## Next Steps
 
-- **Mixin YAML Schema**: Complete YAML reference
-- **Pydantic Models**: Detailed model creation guide
-- **Mixin Integration**: Integration patterns
-- **Best Practices**: Advanced patterns and utilities
+- [**Mixin YAML Schema**](onex-mixin-development-02-mixin-yaml-schema.md): Complete YAML reference
+- [**Pydantic Models**](onex-mixin-development-03-pydantic-models.md): Detailed model creation guide
+- [**Mixin Integration**](onex-mixin-development-04-mixin-integration.md): Integration patterns
+- [**Best Practices**](onex-mixin-development-05-best-practices.md): Advanced patterns and utilities
 
 ---
 
-**Congratulations!** You've created a complete mixin. Review Best Practices for optimization tips.
+**Congratulations!** You've created a complete mixin. Review [Best Practices](onex-mixin-development-05-best-practices.md) for optimization tips.

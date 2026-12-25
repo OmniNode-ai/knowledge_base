@@ -40,14 +40,13 @@ Effect contracts use template placeholders (`${...}`) for dynamic value substitu
 - **`${env.VAR}`** - Extract from environment variables
   - Example: `${env.DATABASE_URL}`, `${env.API_VERSION}`
   - Source: System environment variables
+  - Missing variables raise an error unless an inline default (`${env.VAR:default}`) is given
 
-- **`${secret.KEY}`** - Extract from secret management service
+- **`${secret.KEY}`** - Read through the container's `ProtocolSecretService.get_secret(key)`
   - Example: `${secret.API_TOKEN}`, `${secret.DATABASE_PASSWORD}`
-  - Source: Secrets vault (e.g., HashiCorp Vault, AWS Secrets Manager)
+  - Source: A `ProtocolSecretService` implementation you register in the container (it must provide `get_secret(key) -> str | None`); a missing service or missing key raises `ModelOnexError`. omnibase_core does not include Vault or cloud secret-manager backends.
 
-- **`${previous.operation.field}`** - Extract from previous operation results
-  - Example: `${previous.create_user.user_id}`
-  - Source: Result data from earlier operations in the same workflow
+The resolver supports exactly `${input.*}`, `${env.*}` and `${secret.KEY}`; any other prefix raises `ModelOnexError` ("Unknown template prefix"). `${previous.*}` is not resolved by the current runtime; pass earlier results through `operation_data` instead.
 
 ### Security Considerations
 
@@ -76,11 +75,9 @@ validated_input = UserInput(**user_data)
 
 #### 2. Nested Access Depth
 
-**Risk**: The current implementation allows arbitrary nested access (e.g., `${input.user.address.city.street.number}`). Deep nesting could potentially be used for traversal attacks or to extract unintended data.
+**Risk**: Nested access (e.g., `${input.user.address.city.street.number}`) could potentially be used for traversal attacks or to extract unintended data.
 
-**Current Mitigation**: Input data should be flattened or sanitized at API boundaries to prevent nested object injection.
-
-**Future Enhancement**: Consider implementing a maximum nesting depth limit (e.g., 3 levels) in template resolution.
+**Current Mitigation**: Template field paths are restricted to letters, digits, underscore and dot; paths naming Python built-ins or special attributes are rejected with a security error; paths deeper than 10 segments resolve to nothing. Still flatten untrusted input at your API boundary.
 
 **Best Practice**:
 - Keep input data structures flat when possible
@@ -113,7 +110,7 @@ headers:
 
 **Best Practice**:
 - Use `${secret.KEY}` for all sensitive credentials
-- Integrate with enterprise secret management systems (HashiCorp Vault, AWS Secrets Manager, Azure Key Vault)
+- Back your `ProtocolSecretService` implementation with an enterprise secret management system (omnibase_core ships no secret-manager backend)
 - Rotate secrets regularly
 - Audit secret access through observability systems
 - Never hardcode secrets in YAML contracts
@@ -137,7 +134,7 @@ The example contracts include realistic field names that demonstrate proper hand
 
 ### Example PII Fields in Contracts
 
-The example contracts demonstrate handling of various PII types:
+The example contracts in the omnibase_core repository (`examples/contracts/effect/`) demonstrate handling of various PII types:
 
 **User Identity** (`db_query.yaml`, `http_api_call.yaml`):
 - `email` - Email addresses (personal identifier)
@@ -181,10 +178,9 @@ query_params:
 **NEVER** log PII fields in observability outputs.
 
 ```yaml
-observability:
-  log_parameters: false      # ✅ Prevents logging query parameters
-  log_response_body: false   # ✅ Prevents logging response data
-  log_message_body: false    # ✅ Prevents logging Kafka message bodies
+effect_operations:
+  observability:
+    log_response: false   # ✅ Prevents logging response data (the default)
 ```
 
 #### 3. Encryption Requirements
@@ -192,7 +188,7 @@ observability:
 - **In Transit**: Always use TLS/SSL for external connections
   ```yaml
   io_config:
-    verify_ssl: true  # ✅ Enforce SSL/TLS verification
+    verify_ssl: true  # ✅ Enforce SSL/TLS verification (HTTP handlers)
   ```
 
 - **At Rest**: Encrypt databases and message queues containing PII
@@ -261,20 +257,7 @@ This would return ALL users, bypassing authentication!
 
 ### Validation in ModelDbIOConfig
 
-The framework validates database contracts to prevent SQL injection:
-
-```python
-# src/omnibase_core/models/io/model_db_io_config.py
-@model_validator(mode="after")
-def validate_no_sql_injection_risk(self) -> "ModelDbIOConfig":
-    """Prevent SQL injection by ensuring query_template uses $N placeholders."""
-    if "${input." in self.query_template:
-        raise ValueError(
-            "SQL injection risk: query_template contains ${input.*} placeholder. "
-            "Use parameterized queries with $1, $2, ... instead."
-        )
-    return self
-```
+For `operation: raw`, `ModelDbIOConfig` rejects any `${input.*}` placeholder in `query_template` with a `ModelOnexError`, and checks that `query_params` matches the `$1..$N` placeholders. For other operations the check is not applied, so keep user input out of `query_template` by convention and review.
 
 ### Best Practices
 
@@ -290,31 +273,22 @@ def validate_no_sql_injection_risk(self) -> "ModelDbIOConfig":
 
 ### Logging Configuration
 
-Each example contract configures observability settings to prevent sensitive data leakage.
+The `observability` block of an effect contract is a `ModelEffectObservability` with four boolean settings; no other keys are accepted.
 
 #### Safe Logging Patterns
 
 ```yaml
-observability:
-  # ✅ Log operation metadata (safe)
-  log_queries: true
-  log_requests: true
-  log_messages: true
-
-  # ❌ DO NOT log sensitive data
-  log_parameters: false       # Query parameters may contain PII
-  log_response_body: false    # Response may contain sensitive data
-  log_message_body: false     # Kafka messages may contain PII
-
-  # ✅ Emit metrics with generic labels
-  emit_metrics: true
-  metric_labels:
-    operation: "create_user"    # ✅ Generic operation name
-    table: "users"              # ✅ Table name (not sensitive)
-    # ❌ NEVER: user_id: "${input.user_id}"  # Would expose PII in metrics!
+effect_operations:
+  observability:
+    log_request: true         # Request details (URL, method, headers)
+    log_response: false       # ❌ DO NOT log sensitive data; responses may contain PII
+    emit_metrics: true        # ✅ Operational metrics
+    trace_propagation: true   # ✅ Distributed trace context
 ```
 
 #### Metrics Labels Security
+
+The contract has no metric-label setting; this is application-level guidance for any metrics your code emits.
 
 **DO**:
 - Use generic operation names (`create_user`, `update_status`)
@@ -341,16 +315,6 @@ headers:
 - Implement correlation ID rotation for long-running sessions
 
 ### Security Monitoring Events
-
-Example contracts include security-relevant event emissions:
-
-```yaml
-observability:
-  events:
-    on_failure:
-      enabled: true
-      event_type: "payment.processing.failed"  # ✅ Security monitoring
-```
 
 **Best Practice**:
 - Emit events for authentication failures
@@ -387,14 +351,12 @@ Before deploying effect contracts to production, complete this security checklis
 - [ ] PCI-DSS requirements met for payment data (if applicable)
 
 ### Observability Security
-- [ ] `log_parameters: false` for operations with sensitive query parameters
-- [ ] `log_response_body: false` for operations returning sensitive data
-- [ ] `log_message_body: false` for Kafka operations with PII
-- [ ] Metric labels do NOT include PII (user IDs, emails, names)
+- [ ] `log_response: false` for operations returning sensitive data
+- [ ] Application-defined metric labels do NOT include PII (user IDs, emails, names)
 - [ ] Security events configured for monitoring and alerting
 
 ### Connection Security
-- [ ] All external connections use SSL/TLS (`verify_ssl: true`)
+- [ ] All external connections use SSL/TLS (HTTP handlers: `io_config.verify_ssl: true`)
 - [ ] Database connections use encrypted transport
 - [ ] Kafka connections use SSL/SASL authentication
 - [ ] HTTP APIs use HTTPS (not HTTP)
@@ -431,9 +393,9 @@ Before deploying effect contracts to production, complete this security checklis
 ## Additional Resources
 
 ### ONEX Framework Documentation
-- [Effect Node Guide](https://docs.onex.ai/nodes/effect)
-- [Contract Schema Reference](https://docs.onex.ai/contracts/schema)
-- [Security Best Practices](https://docs.onex.ai/security/best-practices)
+- [Effect Node Tutorial](onex-node-building-04-effect-node-tutorial.md)
+- [Effect Subcontracts](onex-effect-subcontracts.md)
+- [Example Contract Security](onex-example-contract-security.md)
 
 ### Regulatory Compliance
 - [GDPR Official Text](https://gdpr-info.eu/)
@@ -445,8 +407,3 @@ Before deploying effect contracts to production, complete this security checklis
 - [OWASP Top 10](https://owasp.org/www-project-top-ten/)
 - [CWE/SANS Top 25](https://cwe.mitre.org/top25/)
 - [NIST Cybersecurity Framework](https://www.nist.gov/cyberframework)
-
----
-
-**Document Version**: 1.0.0
-**Correlation ID**: `d3c7b1a2-8f45-4e29-a6d9-5e2c9b3f1d8a`

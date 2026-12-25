@@ -1,6 +1,6 @@
 ---
 type: adr
-status: proposed
+status: accepted
 date: "2026-07-07"
 title: "ADR-0023: Remove the onex_change_control Merge Queue"
 adr_id: ADR-0023
@@ -11,6 +11,8 @@ superseded_by: []
 ---
 
 # ADR-0023: Remove the onex_change_control Merge Queue
+
+> **Status note.** The change was made: the merge-queue ruleset on the change-control repository is disabled. That repository is being retired.
 
 ## Context
 

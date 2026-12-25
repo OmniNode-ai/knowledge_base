@@ -24,7 +24,8 @@ The routing declarations live under `src/omnimarket/configs/`:
 | File | Role |
 | --- | --- |
 | [bifrost_delegation.yaml](https://github.com/OmniNode-ai/omnimarket/blob/v0.4.317/src/omnimarket/configs/bifrost_delegation.yaml) | Backend definitions, endpoint references, model names, capabilities and output-token ceilings |
-| [routing_tiers.yaml](https://github.com/OmniNode-ai/omnimarket/blob/v0.4.317/src/omnimarket/configs/routing_tiers.yaml) | Tier declarations and task-class escalation order |
+| [routing_tiers.yaml](https://github.com/OmniNode-ai/omnimarket/blob/v0.4.317/src/omnimarket/configs/routing_tiers.yaml) | Tier declarations (`local`, `cheap_cloud`, `cheap_frontier`, `claude`), the models in each tier and which task types each model serves, and each tier's retry and evaluation settings |
+| [task_class_contracts.v1.yaml](https://github.com/OmniNode-ai/omnimarket/blob/v0.4.317/src/omnimarket/configs/task_class_contracts.v1.yaml) | Per task class: required capabilities, `escalation_policy.tier_order` and `max_escalations`, pricing ceilings, quality-gate criteria |
 
 Site-local endpoint and model overrides come from
 `~/.omninode/delegation/bifrost_overrides.yaml`. The quickstart shows its minimal shape.

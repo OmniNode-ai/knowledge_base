@@ -439,9 +439,11 @@ def test_real_manifest_is_inert_except_where_wave_2_has_landed_rows() -> None:
     core_prefixes = ("docs/decisions/", "docs/standards/", "docs/troubleshooting/")
     for row in repos_with_rows["omnibase_core"]:
         assert row["bucket"] == "A"
-        if row["source_path"] == "docs/standards/CI_CD_STANDARDS.md":
-            # Removed from the knowledge base 2026-10-17 instead of staying
-            # published with status: stale; its source is gone from the repo too.
+        if row["source_path"] in {"docs/standards/CI_CD_STANDARDS.md", "docs/standards/STANDARD_DOC_LAYOUT.md"}:
+            # CI_CD_STANDARDS was removed from the knowledge base 2026-10-17
+            # instead of staying published with status: stale; its source is
+            # gone from the repo too. STANDARD_DOC_LAYOUT was removed
+            # 2026-12-09: it described a docs/ tree no source repository has.
             assert row["cutover_state"] == "deleted"
             assert row["triage_verdict"] == "DELETE"
         else:
@@ -449,9 +451,26 @@ def test_real_manifest_is_inert_except_where_wave_2_has_landed_rows() -> None:
         assert row["source_path"].startswith(core_prefixes)
 
     assert len(repos_with_rows["omniclaude"]) == 21
+    # Four omniclaude rows were removed from the knowledge base 2026-12-09: the
+    # shared layout page described a docs/ tree no source repository has, and
+    # the three architecture pages documented a bridge that is not wired and a
+    # routing service that was never built. Like every deleted row they carry
+    # a DELETE verdict and no pointer_redirect.
+    claude_deleted_sources = {
+        "docs/architecture/DELEGATION_ARCHITECTURE.md",
+        "docs/architecture/EVENT_DRIVEN_ROUTING_PROPOSAL.md",
+        "docs/architecture/ROUTING_ARCHITECTURE_COMPARISON.md",
+        "docs/standards/STANDARD_DOC_LAYOUT.md",
+    }
+    claude_deleted = {r["source_path"] for r in repos_with_rows["omniclaude"] if r["cutover_state"] == "deleted"}
+    assert claude_deleted == claude_deleted_sources
     for row in repos_with_rows["omniclaude"]:
         assert row["bucket"] == "A"
-        assert row["cutover_state"] == "moved"
+        if row["source_path"] in claude_deleted_sources:
+            assert row["triage_verdict"] == "DELETE"
+            assert "pointer_redirect" not in row
+        else:
+            assert row["cutover_state"] == "moved"
         assert row["source_path"].startswith(("docs/architecture/", "docs/guides/", "docs/standards/"))
 
     # 5 rows from the curated catalog pass (all correctness_status "broken",
@@ -492,7 +511,7 @@ def test_real_manifest_is_inert_except_where_wave_2_has_landed_rows() -> None:
     infra_prefixes = ("docs/architecture/", "docs/guides/", "docs/runbooks/", "docs/standards/")
     for row in infra_rows:
         assert row["bucket"] in {"A", "B", "C", "D"}
-        assert row["cutover_state"] in {"moved", "not-started", "pointer-live"}
+        assert row["cutover_state"] in {"moved", "not-started", "pointer-live", "deleted"}
         assert row["source_path"].startswith(infra_prefixes)
     pointer_live = [r for r in infra_rows if r["cutover_state"] == "pointer-live"]
     not_started = [r for r in infra_rows if r["cutover_state"] == "not-started"]
@@ -511,6 +530,11 @@ def test_real_manifest_is_inert_except_where_wave_2_has_landed_rows() -> None:
     # fleet and agent-lane operations, which the README charter excludes.
     assert len(pointer_live) == 27
     assert len(not_started) == 23
+    # The one deleted row is the shared layout page, removed from the knowledge
+    # base 2026-12-09 because it described a docs/ tree no source repository has.
+    infra_deleted = [r for r in infra_rows if r["cutover_state"] == "deleted"]
+    assert [r["source_path"] for r in infra_deleted] == ["docs/standards/STANDARD_DOC_LAYOUT.md"]
+    assert "pointer_redirect" not in infra_deleted[0]
     # Every not-started row is quarantined for a documented reason, never silently dropped.
     for row in not_started:
         assert row["sensitivity"] in {"needs-review", "public", "restricted"}
