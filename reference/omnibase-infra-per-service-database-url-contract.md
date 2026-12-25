@@ -73,15 +73,15 @@ and `POSTGRES_POOL_MAX_SIZE` (default 10); `POSTGRES_SSL_MODE` and
 
 ## Fail-Fast Behavior
 
-The implicit `omninode_bridge` default has been removed. Code that previously
-connected to the shared `omninode_bridge` database by default now raises an
+The implicit shared-database default has been removed. Code that previously
+connected to the shared database by default now raises an
 error unless explicitly configured.
 
 The conceptual change is:
 
 ```python
 # Before
-database = os.getenv("POSTGRES_DATABASE", "omninode_bridge")  # silent coupling
+database = os.getenv("POSTGRES_DATABASE", "<legacy-shared-database>")  # silent coupling
 
 # After — production code requires OMNIBASE_INFRA_DB_URL with no
 # fallback.  The test helper (PostgresConfig.from_env) is equally strict.
@@ -90,13 +90,13 @@ if not db_url:
     raise ValueError("Set OMNIBASE_INFRA_DB_URL")
 ```
 
-## Migration from `omninode_bridge`
+## Migration from the legacy shared database
 
 ### For `.env` files
 
 ```bash
 # Old
-POSTGRES_DATABASE=omninode_bridge
+POSTGRES_DATABASE=<legacy-shared-database>
 
 # New (preferred)
 OMNIBASE_INFRA_DB_URL=postgresql://role_omnibase:<password>@<host>:5432/omnibase_infra
@@ -108,7 +108,7 @@ POSTGRES_DATABASE=omnibase_infra
 ### For Docker Compose
 
 Docker Compose files use the standard PostgreSQL image variable `POSTGRES_DB`
-(not `POSTGRES_DATABASE`). Defaults have been updated from `omninode_bridge`
+(not `POSTGRES_DATABASE`). Defaults have been updated from the legacy shared database
 to `omnibase_infra`:
 
 ```yaml

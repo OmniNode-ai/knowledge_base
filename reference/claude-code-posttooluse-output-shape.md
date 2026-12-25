@@ -241,7 +241,7 @@ failing against a newer installed CLI.
 
 | Artifact | Location |
 |----------|----------|
-| Scratch project + hook scripts + raw captures | `$OMNI_HOME/omni_worktrees/probe-scratch/` (throwaway; key excerpts inlined above) |
+| Scratch project + hook scripts + raw captures | A scratch worktree (throwaway; key excerpts inlined above) |
 | String-form session transcript | `<Claude Code project transcript directory>/probe-scratch/b00e4a65-c876-4768-baa6-1c6da9def8a9.jsonl` |
 | Object-form session transcript | `.../73a7636d-0d67-419c-9c03-d626aefb4c47.jsonl` |
 | Ordering run A / B transcripts | `.../6f6ee8ca-8582-42b9-8571-484c7a6ed4d2.jsonl` / `.../9b1d3ee7-fdd1-44f5-8d20-a38e4fb1769d.jsonl` |

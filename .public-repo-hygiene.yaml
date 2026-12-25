@@ -18,6 +18,12 @@
 # hygiene programme exists to remove.
 
 mode: report
+# Classes whose residue is already zero fail the run even in report mode, so
+# they cannot regrow while the rest is being fixed. Add a class here when its
+# count reaches zero.
+enforce_classes:
+  - "internal-kb-prose"
+  - "secret-shaped"
 suppression_registry: ".public-repo-hygiene-suppressions.yaml"
 
 allowed_top_level:

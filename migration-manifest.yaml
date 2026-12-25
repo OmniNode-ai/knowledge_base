@@ -1783,7 +1783,7 @@ repos:
           Backtick-quoted file/path references in this document (hooks/lib
           modules, config paths) checked against omniclaude@dev; all resolve.
           No hygiene-class literals found (grep for LAN/Tailscale IPs,
-          /Volumes/, /Users/ — zero hits).
+          or operator machine paths — zero hits).
         pointer_redirect: "Full documentation → https://github.com/OmniNode-ai/knowledge-base"
         cutover_state: moved
       - source_path: docs/architecture/charter.md
@@ -2079,8 +2079,8 @@ repos:
         sensitivity: public
         correctness_status: current
         verification_evidence: >-
-          Referenced omni_home/docs/audits/2026-06-19-ratchet-enforcement-audit.md
-          and omni_home/docs/standards/OMNINODE_DETERMINISTIC_TRUTH_DOCTRINE.md
+          Referenced the workspace registry's docs/audits/2026-06-19-ratchet-enforcement-audit.md
+          and docs/standards/OMNINODE_DETERMINISTIC_TRUTH_DOCTRINE.md
           confirmed to exist; omnibase_infra/scripts/pull-all.sh confirmed to
           exist.
         pointer_redirect: "Full documentation → https://github.com/OmniNode-ai/knowledge-base"
@@ -2221,7 +2221,7 @@ repos:
           Dated dev-lab proof/evidence content describing a namespaced
           canary feature; internally consistent, no contradicting live-code
           evidence found. Migrated with an internal ticket reference and a
-          private omni_home path reference removed (sanitization); content
+          private workspace path reference removed (sanitization); content
           otherwise unchanged.
         pointer_redirect: >-
           Migrated to the OmniNode knowledge base:
@@ -2699,7 +2699,7 @@ registry_reconciliation:
     omnibase/repos.yaml (10 platform-component rows as of this cutover) plus
     a supplementary "other public repositories" section (omnibase itself,
     knowledge-base, omnigemini) and a "private repositories" section
-    (omninode_infra, omniweb — annotated, no URL). OmniNode-ai/.github
+    (two private repositories — annotated, no URL). OmniNode-ai/.github
     profile/README.md's Core Repositories table was regenerated from the
     same rows in the same change, replacing its independently-maintained
     descriptions.

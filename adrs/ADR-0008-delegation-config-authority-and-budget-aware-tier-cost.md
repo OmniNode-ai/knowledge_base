@@ -273,7 +273,7 @@ Verified 2026-06-18 against live source in the `omnimarket` repo:
 - `omnimarket/src/omnimarket/nodes/node_llm_delegation_call_effect/handlers/handler_inference_intent.py:31, 38, 121-122`
 - `omnimarket/src/omnimarket/nodes/node_projection_delegation/api_contract.yaml:1-40`
 - `omnimarket/src/omnimarket/nodes/node_projection_delegation/handlers/handler_projection_delegation.py` (`cost_n_usd`, pricing manifest)
-- Runtime state: the 2026-06-17 runtime delegation/SEA state report in the omni_home repo (`docs/research/2026-06-17-runtime-delegation-sea-state-report.md`), flagged there for re-verification.
+- Runtime state: the 2026-06-17 runtime delegation/SEA state report in the workspace registry repository (`docs/research/2026-06-17-runtime-delegation-sea-state-report.md`), flagged there for re-verification.
 
 ## Supersedes
 

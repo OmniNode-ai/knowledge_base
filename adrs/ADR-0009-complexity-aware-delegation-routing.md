@@ -439,7 +439,7 @@ State these explicitly so they are not re-introduced:
    omnimarket source and found the omnimarket-namespace terminal
    `onex.evt.omnimarket.delegation-call-completed.v1` (consumed by the feedback
    reducer). But the 2026-06-17 live runtime probe (the runtime delegation/SEA
-   state report in the omni_home repo) watched — and got terminal records on —
+   state report in the workspace registry repository) watched — and got terminal records on —
    `onex.evt.omnibase-infra.delegation-completed.v1`, a **different** namespace.
    Either both exist (an omnibase_infra runtime-side delegation event *and* the
    omnimarket node-side event) or one is stale. The async learner (D3) and the

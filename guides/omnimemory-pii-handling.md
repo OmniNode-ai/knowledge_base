@@ -605,12 +605,12 @@ class TestPIIDetector:
 
     def test_detects_api_keys(self):
         # OpenAI key pattern
-        result = self.detector.detect_pii("key: sk-abcdefghijklmnopqrstuvwxyz123456")
+        result = self.detector.detect_pii("key: " + EXAMPLE_OPENAI_KEY)
         assert result.has_pii
         assert PIIType.API_KEY in result.pii_types_detected
 
         # GitHub token pattern
-        result = self.detector.detect_pii("token: ghp_abcdefghijklmnopqrstuvwxyz1234567890")
+        result = self.detector.detect_pii("token: " + EXAMPLE_GITHUB_TOKEN)
         assert result.has_pii
 ```
 
