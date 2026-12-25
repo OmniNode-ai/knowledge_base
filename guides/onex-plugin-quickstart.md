@@ -33,7 +33,7 @@ There are two ways to use it, and both use the same `onex` command-line tool:
 
 | You need | How to get it |
 |----------|---------------|
-| A supported computer | Apple Silicon Mac or Linux (x86_64, arm64) installs from prebuilt wheels. **Intel Mac: supported by building from source**, which needs a few extra steps; read [Supported platforms](supported-platforms.md) before step 1. |
+| A supported computer | Apple Silicon Mac or Linux (x86_64, arm64) installs from prebuilt wheels. **Intel Mac: not supported yet**; run these steps inside a Linux container instead, as [Supported platforms](supported-platforms.md) explains. |
 | A terminal | macOS: the **Terminal** app (Applications → Utilities). Linux: any shell. |
 | `curl`, `ca-certificates` and `git` | A clean Ubuntu or Debian install has none of them, and the `uv` install line below fails with `curl: command not found`. Install them first: `sudo apt-get update && sudo apt-get install -y curl ca-certificates git` (as root, for example in a container, leave out `sudo`). macOS already has `curl`; `git` comes with Apple's developer tools. |
 | `uv` (it can install Python 3.12) | macOS and Linux: run `curl -LsSf https://astral.sh/uv/install.sh \| sh` (see [uv's install page](https://docs.astral.sh/uv/getting-started/installation/) for other systems). If you already use Homebrew, `brew install uv` also works, but on an older macOS it can try to build `uv` from source and stop on outdated Apple command line tools, so the curl installer is the safer first choice. |
@@ -62,11 +62,9 @@ Check that `uv` is ready: `uv --version` prints a version number.
 
 ## Step 1 — Install the `onex` tool
 
-> **Intel Mac?** Run `uname -m`. If it prints `x86_64`, use the [Intel macOS from-source
-> install](supported-platforms.md#intel-macos-build-from-source) instead of the command below:
-> three Homebrew packages, one environment variable, and the same install line without
-> `--no-build`, because `cryptography` is compiled from source there. Without that setup the
-> install fails while compiling `cryptography`.
+> **Intel Mac?** Run `uname -m`. If it prints `x86_64`, the command below stops, because Intel
+> Macs are [not supported yet](supported-platforms.md#intel-macos-not-supported-yet). Run these
+> steps inside a Linux container instead.
 
 ```bash
 uv tool install --python 3.12 --no-build omninode-onex

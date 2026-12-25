@@ -68,7 +68,7 @@ python3.12 -m venv .venv
 ./.venv/bin/pip install omninode-onex
 ```
 
-On an Intel Mac this builds from source; see [Supported platforms](supported-platforms.md).
+Intel Macs are not supported yet; [Supported platforms](supported-platforms.md) names the Linux container alternative.
 
 The package you install is `omninode-onex`; the module you import is `omnibase_core` (underscore), which it installs. Installing `omnibase-core` on its own no longer gives you an `onex` command. On 2026-12-04 both installs were re-run on Linux with `omninode-onex` 0.0.2, and the confirm commands, the fixture run, its projection row (read back with Python's `sqlite3` module), the negative control, `onex init` and `onex new node` all gave the results described here. Both installs were run from a clean, empty environment against the public package index — no source checkout, no private index, no git dependency.
 

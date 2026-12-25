@@ -26,7 +26,7 @@ This guide walks you through setting up your development environment for buildin
 - **uv** (required package manager)
 - **Git** (for version control)
 
-Apple Silicon Mac or Linux installs from prebuilt wheels. Intel Mac builds `cryptography` from source; see [Supported platforms](supported-platforms.md).
+Apple Silicon Mac or Linux installs from prebuilt wheels. Intel Macs are not supported yet; see [Supported platforms](supported-platforms.md).
 
 ## Installation Methods
 

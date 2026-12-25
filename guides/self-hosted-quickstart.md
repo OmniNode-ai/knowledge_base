@@ -93,7 +93,7 @@ flowchart LR
 
 | You need | Path | Detail |
 |---|---|---|
-| A supported computer | 1 and 2 | Apple Silicon Mac, or Linux on x86_64 or arm64, install from prebuilt wheels. Intel Mac builds from source. Windows is not tested. See [Supported platforms](supported-platforms.md). |
+| A supported computer | 1 and 2 | Apple Silicon Mac, or Linux on x86_64 or arm64, install from prebuilt wheels. Intel Mac is not supported yet; use a Linux container. Windows is not tested. See [Supported platforms](supported-platforms.md). |
 | `uv` | 1 and 2 | Installs the tool and fetches Python 3.12 for it. `curl -LsSf https://astral.sh/uv/install.sh \| sh`, then `uv tool update-shell` and a new terminal window if `uv` is not found. |
 | A model to send work to | 1 and 2 | Either a server you run that speaks the OpenAI chat-completions API (llama.cpp, vLLM or similar), or your own key with a provider such as OpenRouter. OmniNode does not sell inference. |
 | Docker with Compose v2, `make` and `openssl` | 2 only | The stack and its generated passwords. |
@@ -112,8 +112,8 @@ onex --version
 ```
 
 The second command prints `onex version 0.0.2` on 2026-12-04; a later release prints its own
-number. Keep `--python 3.12` and `--no-build` as written. On an Intel Mac, use the from-source
-install in [Supported platforms](supported-platforms.md#intel-macos-build-from-source) instead; it leaves out `--no-build`.
+number. Keep `--python 3.12` and `--no-build` as written. On an Intel Mac this line stops, because
+Intel Macs are [not supported yet](supported-platforms.md#intel-macos-not-supported-yet); run it inside a Linux container instead.
 
 **2. Give the machine its identity, once.**
 
@@ -305,7 +305,7 @@ describes this profile next to the larger operator stack and its limits.
   first-time setup and `onex dashboard start` (step 5) for the dashboard.
 - **The hosted service is not open.** Accounts are granted from a waitlist, and nothing above
   needs one except opening the local dashboard page (step 5). See [Connecting to the cloud](connecting-to-the-cloud.md).
-- **Windows is not tested.** Intel Mac works only by building from source.
+- **Windows is not tested.** Intel Macs are not supported yet; use a Linux container.
 - **One machine only.** Both paths are single-machine. Running the broker and the runtime across
   several machines is the larger stack in [Self-hosting the full stack](getting-started-self-hosted.md),
   which needs credentials and model addresses that this page does not provision.
