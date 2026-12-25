@@ -64,8 +64,8 @@ public installer never referencing private repos by name (see "Why
 
 | Repository | Description |
 |---|---|
-| `omninode_infra` *(private)* | API service, Kubernetes manifests, and Terraform infrastructure |
-| `omniweb` *(private)* | Public landing page and waitlist site |
+| Infrastructure repository *(private)* | API service, Kubernetes manifests, and Terraform infrastructure |
+| Web repository *(private)* | Public landing page and waitlist site |
 
 ## Why no repository links
 
@@ -80,7 +80,7 @@ implicit.
 ## Why `repos.yaml` and not the org profile or the README table
 
 Before this reconciliation, `repos.yaml` itself carried two private-repo
-rows (`omninode_infra`, `omniweb`) that made the public installer's first
+rows (the two private ones) that made the public installer's first
 command — `git clone` against a private URL — fail for every public user.
 The 2026-08-18 operator resolution for that defect was to **remove private
 repos from the public installer manifest entirely**, not merely tolerate the

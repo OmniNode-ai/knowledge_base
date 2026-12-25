@@ -400,6 +400,4 @@ When migrating from singletons to container-based injection:
 
 ## Related Patterns
 
-- Error Handling Patterns (internal knowledge base) - Using services in error handling
-- Error Recovery Patterns (internal knowledge base) - Service-based retry logic
 - Correlation ID Tracking (`../architecture/omnibase-infra-correlation-id-tracking.md`) - Passing context through services

@@ -565,7 +565,7 @@ All three must be checked and confirmed before marking the run complete.
 
 | Failure mode | Recovery action |
 |---|---|
-| gap-analysis errors | Read the `.md` report; fix root cause in a repo worktree (`omni_worktrees/<ticket>/<repo>`); re-run skill before proceeding to gap-fix |
+| gap-analysis errors | Read the `.md` report; fix root cause in a repo worktree; re-run skill before proceeding to gap-fix |
 | pipeline-audit GAP findings | Tickets created automatically; work via `/ticket-work`; verify assignee is set before Phase 1 gate |
 | gap-fix BLOCK decision | Read `decisions.json`; implement via `/ticket-work` or suppress with explicit written justification |
 | golden-path **fail** | Check consumer groups first (Task 7-1); check `docker logs omninode-runtime`; re-run after fixing root cause |

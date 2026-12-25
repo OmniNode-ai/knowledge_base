@@ -23,7 +23,7 @@ The deploy script this runbook was written against, `scripts/deploy-runtime.sh`,
 
 > **Scope (corrected — see "Partially cold governed lanes" below).**
 > `--cold` is available on the **dev** lane (compose project `omnibase-infra`,
-> the fully mutable test platform) and on the **stability-test** lane. It is
+> the fully mutable test platform) and on the **verification** lane. It is
 > **refused** for **prod** — a cold build is a workspace (non-main-lineage) image
 > that the prod-promotion gate rejects, so promote a clean-main release via the
 > gated node path (`node_redeploy_orchestrator`), never via `--cold` — and for
@@ -32,7 +32,7 @@ The deploy script this runbook was written against, `scripts/deploy-runtime.sh`,
 > **resolved** lane rather than on flags.
 >
 > An earlier revision of this runbook scoped `--cold` to dev alone and grouped
-> stability-test with prod. That was wrong, and it cost a month of lane rot —
+> the verification lane with prod. That was wrong, and it cost a month of lane rot —
 > see the section below.
 
 ---
@@ -83,7 +83,7 @@ image from the **published PyPI packages**. A release image cannot carry
 must be rebuilt from. Workspace mode needs explicit build-args:
 
 - `BUILD_SOURCE=workspace`
-- `OMNI_HOME=<omni_home>`
+- `OMNI_HOME=<workspace-root>`
 - the sibling REF arg (`OMNIMARKET_REF`) + `RUNTIME_VERSION`
 - `DEPLOY_REF=<the ref to build, e.g. origin/dev>` — a workspace build with `DEPLOY_REF`
   unset is refused (`stage_workspace.sh` exits 5, "refusing to stage the AMBIENT host
@@ -198,12 +198,12 @@ both rejected by the raw-bypass CI gate) or a preflight bypass. All prohibited.
 So a partially-cold governed lane had **no sanctioned recovery path at all**, and
 one sat degraded for a month with every refresh attempt failing closed.
 
-### Why stability-test is allowed and prod is not
+### Why the verification lane is allowed and prod is not
 
 The old scope note gave one rationale for excluding all three governed lanes: a
 cold build produces a workspace, non-main-lineage image the prod-promotion gate
 refuses. That rationale is **correct for prod and does not transfer to
-stability-test**. The stability lane is built in workspace mode *by design* — its
+verification**. The stability lane is built in workspace mode *by design* — its
 own sanctioned refresh script sets `BUILD_SOURCE=workspace` and builds from the pinned
 release tags of its release set; it never runs a dev ref and has no default ref. A workspace image is precisely what the candidate-proving lane is supposed to
 run; that is the lane's whole purpose. Judge stays excluded on separate grounds
@@ -229,7 +229,7 @@ project:
 ```bash
 ONEX_DEPLOY_REASON="repair partially-cold stability lane — <what is missing>" \
 OMNI_HOME="$OMNI_HOME" \
-OMNIBASE_INFRA_COMPOSE_PROJECT=omnibase-infra-stability-test \
+OMNIBASE_INFRA_COMPOSE_PROJECT=omnibase-infra-<verification-lane> \
 BUILD_SOURCE=workspace \
 DEPLOY_REF=<pinned omnibase_infra release tag> \
 RUNTIME_BUILD_SERVICES_OVERRIDE="omninode-runtime runtime-worker projection-api" \

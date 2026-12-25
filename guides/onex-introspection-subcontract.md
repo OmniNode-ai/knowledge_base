@@ -409,7 +409,7 @@ introspection:
   require_authentication: true
   allowed_introspection_sources:
     - "192.0.2.0/24"
-    - "10.0.0.0/8"  # doc-content-ok illustrative RFC1918 CIDR range in a config example, not a host trace
+    - "198.51.100.0/24"
   exclude_field_patterns:
     - password
     - secret

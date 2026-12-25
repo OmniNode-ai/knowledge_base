@@ -38,7 +38,7 @@ its own for an ad hoc receipt.
 
 - `git` on PATH
 - `$OMNI_HOME` set (or pass `--omni-home`; the script's own default is `$OMNI_HOME`, then the current directory, while `pull-all.sh` requires `OMNI_HOME`)
-- `.repowise-workspace.yaml` present at the omni_home root
+- `.repowise-workspace.yaml` present at the workspace root
 
 The script is **stdlib-only** — no venv or `uv` required.
 
@@ -54,7 +54,7 @@ python3 "$OMNI_HOME/omnibase_infra/scripts/emit_repowise_freshness_receipt.py"
 
 ```bash
 python3 /path/to/omnibase_infra/scripts/emit_repowise_freshness_receipt.py \
-  --omni-home /path/to/omni_home
+  --omni-home /path/to/workspace-root
 ```
 
 ### Machine-readable output only
@@ -115,7 +115,7 @@ A `latest-freshness.json` symlink is updated in the same directory on each run.
     "failures": 1
   },
   "failure_summaries": [
-    "omnistream: never indexed by Repowise"
+    "<repository>: never indexed by Repowise"
   ]
 }
 ```
@@ -125,7 +125,7 @@ A `latest-freshness.json` symlink is updated in the same directory on each run.
 | Field | Type | Description |
 |-------|------|-------------|
 | `alias` | string | Repo alias from `.repowise-workspace.yaml` |
-| `path` | string | Path relative to `omni_home` |
+| `path` | string | Path relative to the workspace root |
 | `exists` | bool | Whether the repo directory exists on disk |
 | `branch` | string \| null | Current git branch |
 | `head_sha` | string \| null | Live `HEAD` SHA |

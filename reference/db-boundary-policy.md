@@ -40,7 +40,7 @@ Cross-service data access MUST go through the owning service's API or event bus.
 | `omnidash` | `omnidash_analytics` (read model) | Yes -- owns the read model |
 | `omnimarket` | Its own database (node-level migrations), plus direct reads of the `omnibase_infra` and `omnidash_analytics` URLs | **Unregistered** -- reads two other services' DB URLs by design; not present in the exception registry as of 2026-08-25 |
 | `omniclaude` | Its own database (session and hook-event tables) | Yes -- owns the DB |
-| `omniweb` | Its own database (waitlist, admin events) | Yes -- owns the DB |
+| Web property | Its own database (waitlist, admin events) | Yes -- owns the DB |
 | `omnibase_core` | None (pure models/contracts) | N/A |
 | `omnibase_spi` | None (interface definitions) | N/A |
 | `onex_change_control` | None (governance tooling) | N/A |
@@ -71,7 +71,7 @@ from omnimemory.repositories import DocumentRepository
 ### 3. Shared Database Access
 
 Services MUST NOT share a single database connection pool or use a common "bridge" database
-for cross-service communication. The legacy `omninode_bridge` database pattern is deprecated.
+for cross-service communication. The legacy shared-database pattern is deprecated.
 
 ## Allowed Shared Variables
 

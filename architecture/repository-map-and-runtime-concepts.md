@@ -77,7 +77,7 @@ Above the substrate sit the repositories carrying product behaviour. They sit on
 | `omniintelligence` | Intelligence capabilities: intent, drift, and review nodes. | Nodes on the bus, like any other node population. |
 | `omnimemory` | Document ingestion and semantic retrieval. | Nodes on the bus; provider integrations sit behind protocol-shaped adapters. |
 | `omnidash` | The dashboard — a composable widget surface. | Renders **projections**. User interface only. |
-| `omniweb` *(private)* | The public web property. | Independent of the runtime data path. |
+| Web property *(private)* | The public web property. | Independent of the runtime data path. |
 | `onex_change_control` | Governance and drift detection. The repository is being retired; its checks are moving into `omnibase_core` and `omnimarket`. | Nothing depends on it, and new work adds no dependency on it. |
 
 Two rules about this tier are worth stating explicitly, because both are frequently violated by newcomers:

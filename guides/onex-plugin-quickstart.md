@@ -201,7 +201,7 @@ exits with code 1. With `--verbose` it also prints the cause, shortened; the run
 ```
 [ONEX_CORE_041_INVALID_CONFIGURATION] No local model is declared on this computer: no local
 rung (local-coder, local-heavy-reasoning) has an endpoint. Declare yours in
-/home/you/.omninode/delegation/bifrost_overrides.yaml, e.g. 'backends: [{backend_id:
+<your-home>/.omninode/delegation/bifrost_overrides.yaml, e.g. 'backends: [{backend_id:
 local-coder, endpoint_url: http://127.0.0.1:8000/v1/chat/completions, model_name: <served
 model id>}]', or register your own provider key on this computer, then retry.
 ```

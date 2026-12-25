@@ -398,7 +398,7 @@ LLM_ENDPOINT_CIDR_ALLOWLIST=<your-lan-cidr>      # comma-separated CIDRs
 ### CIDR allowlist configuration details
 
 - Parsed once, on first use, and cached on the class
-- Multiple CIDRs: comma-separated (e.g. `10.0.0.0/8,172.16.0.0/12`)
+- Multiple CIDRs: comma-separated (e.g. `192.0.2.0/24,198.51.100.0/24`)
 - Malformed entries are logged and skipped; if the variable is unset, or all entries are malformed or empty, the first allowlist check raises `RuntimeError` (there is no default CIDR)
 - To change the allowlist, restart the process; `MixinLlmHttpTransport._reload_cidr_allowlist()` exists but is intended for testing
 
